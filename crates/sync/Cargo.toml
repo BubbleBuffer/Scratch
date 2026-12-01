@@ -27,7 +27,7 @@ tiny_http = { version = "0.12", default-features = false }
 # same on Windows, Linux and Android. Exact pin: src/tls.rs builds the agent
 # from ureq's unversioned transport API (no semver guarantee) to verify with
 # pinned hub certificates; re-check that file before moving it.
-ureq = { version = "=3.5.0", default-features = false, features = ["rustls"] }
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 # The pinning certificate verifier (src/tls.rs): the same rustls, ring
 # provider and webpki roots ureq uses.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

@@ -23,7 +23,7 @@ notes_agent_wire = { path = "../../crates/agent_wire" }
 scratch_packages = { path = "../../crates/packages" }
 serde = "1"
 serde_json = "1"
-jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+jiff = { version = "1.0", features = ["tzdb-bundle-always"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
