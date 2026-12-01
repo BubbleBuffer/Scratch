@@ -29,7 +29,7 @@ anyhow = "1"
 toml = "1.1"
 serde_yaml = "0.9"
 # Pinned: attach_file uses ureq's unversioned resolver API (no semver guarantee).
-ureq = { version = "=3.5.0", default-features = false, features = ["rustls"] }
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 url = "2"
 base64 = "0.23"
 tar = "0.4"
