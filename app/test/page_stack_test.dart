@@ -11,8 +11,9 @@ import 'package:notes_app/shell/navigation.dart';
 
 import 'harness.dart';
 
-Finder screen(String id) => find.byWidgetPredicate(
+Finder screen(String id, {bool skipOffstage = true}) => find.byWidgetPredicate(
   (w) => w is PageScreen && w.pageId == id && w.snapshot == null,
+  skipOffstage: skipOffstage,
 );
 PageEditorState editor(WidgetTester t, String id) =>
     t.state<PageEditorState>(screen(id));
@@ -135,7 +136,7 @@ void main() {
     expect(lowerTitle, findsNothing);
     expect(
       find.descendant(
-        of: screen(s.showcaseId),
+        of: screen(s.showcaseId, skipOffstage: false),
         matching: find.byKey(const ValueKey('page-title')),
         skipOffstage: false,
       ),
