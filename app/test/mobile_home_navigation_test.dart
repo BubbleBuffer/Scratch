@@ -124,6 +124,9 @@ void main() {
     ) async {
       final f = await pumpPhone(tester);
       expect(key('today-back'), findsNothing);
+      final firstDay = f.app.agenda.days.first;
+      final firstDayKey =
+          'today-date-${firstDay.year.toString().padLeft(4, '0')}-${firstDay.month.toString().padLeft(2, '0')}-${firstDay.day.toString().padLeft(2, '0')}';
       for (final day in f.app.agenda.days) {
         final keyStr =
             'today-date-${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
@@ -132,10 +135,12 @@ void main() {
         expect(rect.right, lessThanOrEqualTo(390));
       }
       await tapAndSettle(tester, key('today-strip-next'));
-      expect(f.app.agenda.isToday, isFalse);
+      expect(f.app.agenda.isToday, isTrue);
+      expect(key(firstDayKey), findsNothing);
       expect(key('today-back'), findsOneWidget);
       await tapAndSettle(tester, key('today-back'));
       expect(f.app.agenda.isToday, isTrue);
+      expect(key(firstDayKey), findsOneWidget);
       expect(key('today-back'), findsNothing);
     });
 

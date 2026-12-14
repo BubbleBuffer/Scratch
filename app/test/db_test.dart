@@ -381,7 +381,7 @@ void main() {
       await hover(tester, byKey('title-Quarterly report'));
       await tapKey(tester, 'open-Quarterly report');
       final row = await rowNamed(tester, 'Quarterly report');
-      final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView).first));
+      final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView, skipOffstage: false).first));
       expect(stack.pages.map(stack.idOf), [db.projects, row.id]);
       // No peek: nothing narrows the database or sits over the sheet.
       expect(byKey('side-peek'), findsNothing);
@@ -407,7 +407,7 @@ void main() {
       ]) {
         await openView(tester, view);
         await tapKey(tester, key);
-        final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView).first));
+        final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView, skipOffstage: false).first));
         expect(stack.topId, row.id, reason: view);
         await closeRowSheet(tester);
       }

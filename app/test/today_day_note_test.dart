@@ -298,7 +298,7 @@ void main() {
           editableWith('Plan the garden tomorrow'),
           'Plan the garden tomorrow morning',
         );
-        await tapAndSettle(tester, key('nav-back'));
+        await tapAndSettle(tester, key(mobile ? 'back' : 'nav-back'));
         await settleUntil(
           tester,
           () => find.byType(PageScreen).evaluate().isNotEmpty,

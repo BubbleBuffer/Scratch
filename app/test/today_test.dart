@@ -4,6 +4,7 @@ import 'package:notes_app/core/clock.dart';
 import 'package:notes_app/core/models.dart';
 import 'package:notes_app/editor/page_screen.dart';
 import 'package:notes_app/editor/mention_menu.dart' show isoDate, longDate;
+import 'package:notes_app/features/today_view.dart' show TodayView;
 import 'package:notes_app/state/agenda_store.dart';
 import 'package:notes_app/ui/ui.dart' show StacksCheckbox;
 
@@ -141,7 +142,13 @@ void main() {
           await reveal(tester, key('today-more'));
           await tapAndSettle(tester, key('today-more'));
         }
-        expect(find.text('Buy coffee beans'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(TodayView),
+            matching: find.text('Buy coffee beans'),
+          ),
+          findsOneWidget,
+        );
 
         if (key('today-overdue-move-all').evaluate().isNotEmpty) {
           final before = f.app.agenda.overdueCount;

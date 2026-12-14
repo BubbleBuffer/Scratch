@@ -216,32 +216,34 @@ class AgentPanelToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.maybeOf(context);
-    if (app == null || !AgentStore.of(app).enabled) {
-      return const SizedBox.shrink();
-    }
+    if (app == null) return const SizedBox.shrink();
+    final store = AgentStore.of(app);
     final mobile = context.sizeClass.isCompact;
-    return Actions(
-      actions: {
-        _ToggleAgentPanelIntent: IntentAction<_ToggleAgentPanelIntent>(
-          (_, ctx) => unawaited(toggleAgentPanel(ctx)),
-        ),
+    return ListenableBuilder(
+      listenable: Listenable.merge([app.ui, store]),
+      builder: (context, _) {
+        if (!store.enabled) return const SizedBox.shrink();
+        return Actions(
+          actions: {
+            _ToggleAgentPanelIntent: IntentAction<_ToggleAgentPanelIntent>(
+              (_, ctx) => unawaited(toggleAgentPanel(ctx)),
+            ),
+          },
+          child: IconBtn(
+            Ico.sparkles,
+            key: const ValueKey('agent-panel-toggle'),
+            size: mobile ? ControlSize.xl : ControlSize.sm,
+            glyph: IconSize.lg,
+            semanticLabel: mobile
+                ? 'Open agent'
+                : 'Toggle agent panel (${shortcutHint('Ctrl+J')})',
+            tooltip: mobile ? 'Open agent' : 'Toggle agent panel',
+            command: 'agent.open',
+            selected: !mobile && app.ui.agentPanelOpen,
+            intent: const _ToggleAgentPanelIntent(),
+          ),
+        );
       },
-      child: ListenableBuilder(
-        listenable: app.ui,
-        builder: (context, _) => IconBtn(
-          Ico.sparkles,
-          key: const ValueKey('agent-panel-toggle'),
-          size: mobile ? ControlSize.xl : ControlSize.sm,
-          glyph: IconSize.lg,
-          semanticLabel: mobile
-              ? 'Open agent'
-              : 'Toggle agent panel (${shortcutHint('Ctrl+J')})',
-          tooltip: mobile ? 'Open agent' : 'Toggle agent panel',
-          command: 'agent.open',
-          selected: !mobile && app.ui.agentPanelOpen,
-          intent: const _ToggleAgentPanelIntent(),
-        ),
-      ),
     );
   }
 }

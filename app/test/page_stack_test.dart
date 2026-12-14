@@ -132,8 +132,15 @@ void main() {
       of: screen(s.showcaseId),
       matching: find.byKey(const ValueKey('page-title')),
     );
-    await t.tap(lowerTitle, warnIfMissed: false);
-    await settle(t);
+    expect(lowerTitle, findsNothing);
+    expect(
+      find.descendant(
+        of: screen(s.showcaseId),
+        matching: find.byKey(const ValueKey('page-title')),
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
     expect(lower.titleFocus.hasFocus, isFalse);
     expect(lower.titleCtl.text, title);
   });
