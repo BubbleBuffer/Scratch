@@ -46,6 +46,8 @@ class _TodayDateStripState extends State<TodayDateStrip> {
   final _debounce = Debounce();
   AppState? _app;
   DateTime? _loadedWeek;
+  DateTime? _weekStart;
+  DateTime? _lastSelectedDay;
   int _generation = 0;
   bool _jumpOpen = false;
   bool _failed = false;
@@ -84,7 +86,7 @@ class _TodayDateStripState extends State<TodayDateStrip> {
   Future<void> _loadWeek({bool force = false}) async {
     final app = _app;
     if (!mounted || app == null || app.vault.isClosed) return;
-    final first = app.agenda.weekStart;
+    final first = _weekStart ?? app.agenda.weekStart;
     if (!force && _loadedWeek != null && sameDay(_loadedWeek!, first)) return;
     _loadedWeek = first;
     final last = _add(first, 7);
@@ -134,7 +136,9 @@ class _TodayDateStripState extends State<TodayDateStrip> {
   }
 
   void _stepWeek(int delta) {
-    _app!.agenda.moveWeek(delta);
+    setState(() {
+      _weekStart = _add(_weekStart ?? _app!.agenda.weekStart, delta * 7);
+    });
     _focus.requestFocus();
     unawaited(_loadWeek());
   }
@@ -272,31 +276,37 @@ class _TodayDateStripState extends State<TodayDateStrip> {
               const Gap(Space.xxs),
               SizedBox(
                 height: DateStrip.dotRow,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (final color in colors.values)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.hair),
-                        child: Container(
-                          width: DateStrip.dot,
-                          height: DateStrip.dot,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final color in colors.values)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.hair,
+                          ),
+                          child: Container(
+                            width: DateStrip.dot,
+                            height: DateStrip.dot,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
-                      ),
-                    if (hasNote) ...[
-                      const Gap(Space.xxs),
-                      Icon20(
-                        Ico.page,
-                        key: ValueKey('today-note-mark-${todayDateKey(day)}'),
-                        size: IconSize.xs,
-                        color: selected ? ink : c.iconSecondary,
-                      ),
+                      if (hasNote) ...[
+                        const Gap(Space.xxs),
+                        Icon20(
+                          Ico.page,
+                          key: ValueKey('today-note-mark-${todayDateKey(day)}'),
+                          size: IconSize.xs,
+                          color: selected ? ink : c.iconSecondary,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -309,16 +319,31 @@ class _TodayDateStripState extends State<TodayDateStrip> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AgendaStore>();
-    if (_loadedWeek == null || !sameDay(_loadedWeek!, store.weekStart)) {
+    if (_weekStart == null ||
+        _lastSelectedDay == null ||
+        !sameDay(_lastSelectedDay!, store.selectedDay)) {
+      _weekStart = store.weekStart;
+      _lastSelectedDay = store.selectedDay;
+    }
+    final shownWeek = _weekStart!;
+    if (_loadedWeek == null || !sameDay(_loadedWeek!, shownWeek)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_loadWeek());
       });
     }
+    final labelDay =
+        !store.selectedDay.isBefore(shownWeek) &&
+            store.selectedDay.isBefore(_add(shownWeek, 7))
+        ? store.selectedDay
+        : _add(shownWeek, 3);
+    final showBack = !store.isToday || !sameDay(shownWeek, store.weekStart);
+    final days = [for (var i = 0; i < 7; i++) _add(shownWeek, i)];
     final c = context.colors;
     return Actions(
       actions: {
         _JumpMonthIntent: IntentAction<_JumpMonthIntent>((_, _) => _jump()),
         _BackToTodayIntent: IntentAction<_BackToTodayIntent>((_, _) {
+          setState(() => _weekStart = null);
           store.backToToday();
           _focus.requestFocus();
           unawaited(_loadWeek());
@@ -344,14 +369,14 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: TextBtn(
-                      '${months[store.selectedDay.month - 1]} ${store.selectedDay.year}',
+                      '${months[labelDay.month - 1]} ${labelDay.year}',
                       key: const ValueKey('today-jump'),
                       intent: const _JumpMonthIntent(),
                       color: c.textSecondary,
                     ),
                   ),
                 ),
-                if (!store.isToday)
+                if (showBack)
                   TextBtn(
                     'Today',
                     key: const ValueKey('today-back'),
@@ -377,7 +402,7 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                     height: DateStrip.height,
                     child: Row(
                       children: [
-                        for (final day in store.days)
+                        for (final day in days)
                           Expanded(child: _tile(day, store)),
                       ],
                     ),

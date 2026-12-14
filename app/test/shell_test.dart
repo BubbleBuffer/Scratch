@@ -308,12 +308,12 @@ void main() {
       final s = await pumpApp(tester, mobile: false);
       await expandAllPages(tester);
       final soups = s.pages['Soups']!;
-      await tester.enterText(fieldIn(key('search-field')), 'soups');
+      await tester.enterText(fieldIn(key('search-overlay-field')), 'soups');
       await settle(tester);
       expect(key('hit-$soups'), findsOneWidget);
       expect(tester.widget<Text>(key('hit-path-$soups')).data, 'Recipes');
       // A top-level page has no path line.
-      await tester.enterText(fieldIn(key('search-field')), 'budget');
+      await tester.enterText(fieldIn(key('search-overlay-field')), 'budget');
       await settle(tester);
       final budget = s.pages['Budget']!;
       expect(key('hit-$budget'), findsOneWidget);

@@ -3914,17 +3914,21 @@ class PageEditorState extends State<PageScreen>
     }
     final sheets = PageStackScope.of(context);
     final covered = sheets.topId != widget.pageId;
-    return Row(
-      children: [
-        Sidebar(currentPageId: widget.pageId, currentTitle: titleCtl.text),
-        Expanded(
-          child: ColoredBox(
-            key: ValueKey('stack-sheet-${widget.pageId}'),
-            color: c.bgPrimary,
-            child: SheetCover(covered: covered, child: column),
+    final offstage = sheets.isCoveredByPage(ModalRoute.of(context));
+    return Offstage(
+      offstage: offstage,
+      child: Row(
+        children: [
+          Sidebar(currentPageId: widget.pageId, currentTitle: titleCtl.text),
+          Expanded(
+            child: ColoredBox(
+              key: ValueKey('stack-sheet-${widget.pageId}'),
+              color: c.bgPrimary,
+              child: SheetCover(covered: covered, child: column),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

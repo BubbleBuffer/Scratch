@@ -41,6 +41,18 @@ class PageStackNavigator extends NavigatorObserver with ChangeNotifier {
   final List<Route<dynamic>> _routes = [];
   Route<dynamic>? get currentRoute => _routes.isEmpty ? null : _routes.last;
 
+  /// Topmost non-popup [PageRoute] on the navigator.
+  Route<dynamic>? get topPageRoute {
+    for (var i = _routes.length - 1; i >= 0; i--) {
+      if (_routes[i] is PageRoute) return _routes[i];
+    }
+    return null;
+  }
+
+  /// Whether [route] sits underneath another non-popup [PageRoute].
+  bool isCoveredByPage(ModalRoute<dynamic>? route) =>
+      route != null && topPageRoute != null && !identical(topPageRoute, route);
+
   /// Every route on the navigator, bottom first.
   List<Route<dynamic>> get routes => List.unmodifiable(_routes);
   final Map<String, String> titles = {};

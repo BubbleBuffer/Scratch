@@ -332,7 +332,7 @@ void main() {
       expect(find.byKey(const ValueKey('search-field')), findsNothing);
       await expandAllPages(tester);
       await tester.enterText(
-          find.descendant(of: find.byKey(const ValueKey('search-field')), matching: find.byType(EditableText)), 'garden');
+          find.descendant(of: find.byKey(const ValueKey('search-overlay-field')), matching: find.byType(EditableText)), 'garden');
       await settle(tester);
       expect(find.byKey(ValueKey('hit-${s.pages['Garden plan']}')), findsOneWidget);
       expect(find.byKey(ValueKey('hit-${s.showcaseId}')), findsNothing);
@@ -346,7 +346,7 @@ void main() {
       expect(tester.widget<EditableText>(find.byKey(const ValueKey('page-title'))).focusNode.hasFocus, isTrue);
       await tester.enterText(find.byKey(const ValueKey('page-title')), 'Fresh page');
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('back')));
+      await tester.tap(find.byKey(const ValueKey('nav-back')));
       await settle(tester);
       expect(title, findsNothing);
       final first = await core(tester, (v) => v.listPages(offset: 0, limit: 1));
@@ -409,7 +409,7 @@ void main() {
       await g.removePointer();
       await tester.enterText(find.byKey(const ValueKey('page-title')), 'Taxes');
       await tester.pump(const Duration(milliseconds: 400));
-      await tapAndSettle(tester, find.byKey(const ValueKey('back')));
+      await tapAndSettle(tester, find.byKey(const ValueKey('nav-back')));
       final kids = await core(tester, (v) => v.listChildren(budget));
       expect(kids.map((p) => p.title), ['Taxes']);
       expect(find.text('Taxes'), findsWidgets);

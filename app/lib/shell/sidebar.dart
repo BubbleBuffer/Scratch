@@ -911,7 +911,7 @@ class _RecentRowState extends State<_RecentRow> {
           height: Layout.sidebarRowHeight - 2,
           child: Row(
             children: [
-              if (spaceName != null) ...[
+              if (spaceName != null && spaceName != 'none') ...[
                 SpaceColorDot(spaceName),
                 const Gap(Space.xs),
               ],
@@ -1256,7 +1256,7 @@ class _TreeRowViewState extends State<_TreeRowView> {
     final icon = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (p.parent == null && color != null) ...[
+        if (p.parent == null && color != null && color != 'none') ...[
           SpaceColorDot(color),
           const Gap(Space.xs),
         ],

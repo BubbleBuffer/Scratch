@@ -77,7 +77,7 @@ void main() {
   testWidgets('page route durations honour reduced motion and desktop swaps', (
     tester,
   ) async {
-    late PageRouteBuilder<void> route;
+    late PageRoute<void> route;
     Widget sample({required bool reduced, required bool mobile}) => fixture(
       Builder(
         builder: (context) {
@@ -85,7 +85,7 @@ void main() {
             (_) => const SizedBox(),
             slide: mobile,
             motion: Motion.of(context),
-          ) as PageRouteBuilder<void>;
+          ) as PageRoute<void>;
           return const SizedBox();
         },
       ),

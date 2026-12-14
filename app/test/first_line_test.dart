@@ -70,7 +70,7 @@ void main() {
     await expandAllPages(tester);
     await tester.enterText(
       find.descendant(
-        of: key('search-field'),
+        of: key('search-overlay-field'),
         matching: find.byType(EditableText),
       ),
       'Groceries',

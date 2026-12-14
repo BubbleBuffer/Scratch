@@ -175,20 +175,12 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
     String label,
     bool value,
     Intent Function(bool) intent,
-    VoidCallback action,
-  ) => Semantics(
-    label: label,
-    toggled: value,
-    child: Hover(
-      onTap: _busy ? null : action,
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xs),
-        child: Toggle(
-          value: value,
-          intent: intent,
-          semanticLabel: label,
-        ),
-      ),
+  ) => Padding(
+    padding: const EdgeInsets.all(Space.xs),
+    child: Toggle(
+      value: value,
+      intent: intent,
+      semanticLabel: label,
     ),
   );
 
@@ -314,21 +306,11 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                             'Show ${c.name} in calendar',
                             c.showInCalendar,
                             (next) => _SetCalendarVisibilityIntent(c, next),
-                            () => _write(
-                              () => widget.vault.updateCalendar(
-                                _copy(c, calendar: !c.showInCalendar),
-                              ),
-                            ),
                           ),
                           _toggle(
                             'Show ${c.name} in Today',
                             c.showInToday,
                             (next) => _SetCalendarTodayIntent(c, next),
-                            () => _write(
-                              () => widget.vault.updateCalendar(
-                                _copy(c, today: !c.showInToday),
-                              ),
-                            ),
                           ),
                           IconBtn(
                             Ico.more,
@@ -372,14 +354,6 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                               (d) => d.id == db.id && !d.showInCalendar,
                             ),
                             (next) => _SetDatabaseVisibilityIntent(db.id, next),
-                            () => _write(
-                              () => widget.vault.setDatabaseCalendarVisibility(
-                                db.id,
-                                showInCalendar: settings.databases.any(
-                                  (d) => d.id == db.id && !d.showInCalendar,
-                                ),
-                              ),
-                            ),
                           ),
                           // The room of the Today toggle and the menu button.
                           Gap(Sizes.switchWidth + 2 * Space.xs + ControlSize.sm.height),

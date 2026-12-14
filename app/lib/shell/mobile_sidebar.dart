@@ -468,7 +468,7 @@ class _MobileTreeTile extends StatelessWidget {
     final p = row.page;
     final scope = fav ? 'pages-fav-${row.root}-' : 'pages-';
     final ancestors = pages.ancestors(p.id);
-    final spaceName = p.parent == null
+    final spaceName = p.parent == null || ancestors.isEmpty
         ? pages.meta(p.id)?.color
         : ancestors.first.color;
     final expanded = tree.isExpanded(p.id, fav: fav);
@@ -510,7 +510,7 @@ class _MobileTreeTile extends StatelessWidget {
                 )
               else
                 const Gap(Layout.minTapTarget),
-              if (p.parent == null && spaceName != null) ...[
+              if (p.parent == null && spaceName != null && spaceName != 'none') ...[
                 SpaceColorDot(spaceName),
                 const Gap(Space.sm),
               ],

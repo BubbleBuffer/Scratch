@@ -290,7 +290,7 @@ void main() {
       final m = blk.marks.firstWhere((m) => m.kind == BMarkKind.pageLink);
       expect(m.url, s.pages['Budget']);
       // Backlinks on Budget list the showcase.
-      await tapAndSettle(tester, find.byKey(const ValueKey('back')));
+      await tapAndSettle(tester, find.byKey(const ValueKey('nav-back')));
       await openByTitle(tester, 'Budget');
       expect(find.byKey(ValueKey('backlink-${s.showcaseId}')), findsOneWidget);
     });

@@ -56,7 +56,7 @@ class TodayCalendarSwitch extends StatelessWidget {
         options: const [
           SegmentOption(
             value: TodayMode.day,
-            label: 'Day',
+            label: 'Today',
             key: ValueKey('switch-day'),
           ),
           SegmentOption(

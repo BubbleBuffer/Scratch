@@ -20,6 +20,7 @@ import '../state/reminder_store.dart';
 import '../ui/ui.dart';
 import '../ui/toast.dart';
 import 'mobile_bar.dart';
+import 'mobile_page_history.dart';
 import 'navigation.dart';
 import 'page_links.dart';
 import 'search.dart';
@@ -57,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       BootTiming.mark('home first frame');
+      _pages.rowAt(0);
       final s = widget.startedAtUs;
       final ms = s == null
           ? -1
@@ -157,8 +159,20 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final pages = context.watch<PagesStore>();
+    final stack = PageStackScope.maybeOf(context);
+    final route = ModalRoute.of(context);
     _logLayout(mq, pages);
-    return context.sizeClass.isCompact ? _mobile(context, mq) : _desktop(context);
+    final body = context.sizeClass.isCompact
+        ? _mobile(context, mq)
+        : _desktop(context);
+    return ValueListenableBuilder<bool>(
+      valueListenable: MobilePageHistoryRoute.homeRevealing,
+      builder: (_, revealing, child) => Offstage(
+        offstage: (stack?.isCoveredByPage(route) ?? false) && !revealing,
+        child: child,
+      ),
+      child: body,
+    );
   }
 
   NotificationListener<ScrollNotification> _scrollView(List<Widget> slivers) =>

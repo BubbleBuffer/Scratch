@@ -22,13 +22,15 @@ Future<void> openAgent(BuildContext context) async {
       PageStackScope.maybeOf(context)?.navigator ?? Navigator.of(context);
   final sheets = PageStackScope.of(context);
   if (sheets.currentRoute?.settings.name == agentRouteName) return;
-  if (!context.sizeClass.isCompact) {
+  final compact = context.sizeClass.isCompact;
+  final motion = Motion.of(context);
+  if (!compact) {
     nav.popUntil((r) => r.isFirst);
   }
   await nav.push(
     pageRoute(
       (ctx) => RouteDismissActions(
-        child: context.sizeClass.isCompact && hubAgentPlatform
+        child: ctx.sizeClass.isCompact && hubAgentPlatform
             ? ColoredBox(
                 color: ctx.colors.desk,
                 child: Padding(
@@ -40,8 +42,8 @@ Future<void> openAgent(BuildContext context) async {
               )
             : const AgentScreen(),
       ),
-      motion: Motion.of(context),
-      slide: context.sizeClass.isCompact,
+      motion: motion,
+      slide: compact,
       settings: const RouteSettings(name: agentRouteName),
     ),
   );

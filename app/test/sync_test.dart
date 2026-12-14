@@ -237,13 +237,12 @@ void main() {
       expect(current.app.settings.clientUrl, 'http://$bound');
       expect(find.textContaining('Connected to http://$bound'), findsOneWidget);
 
-      // Home lists the hub's page and shows the indicator.
-      // Return from connection/settings, then close the tree before Home.
+      // Sidebar shows the indicator; returning home shows Today.
       await tapAndSettle(tester, key('back'));
       await tapAndSettle(tester, key('back'));
+      expect(key('sync-indicator'), findsOneWidget);
       await closeMobileTreeWithBack(tester);
       expect(key('today-note-card'), findsOneWidget);
-      expect(key('sync-indicator'), findsOneWidget);
       await expandAllPages(tester);
       await settleUntil(tester, () => find.text('Made on the desktop').evaluate().isNotEmpty);
       expect(find.text('Made on the desktop'), findsWidgets);

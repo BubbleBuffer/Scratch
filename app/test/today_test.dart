@@ -137,6 +137,10 @@ void main() {
           tester,
           () => f.app.agenda.items.any((i) => i.title == 'Buy coffee beans'),
         );
+        while (key('today-more').evaluate().isNotEmpty) {
+          await reveal(tester, key('today-more'));
+          await tapAndSettle(tester, key('today-more'));
+        }
         expect(find.text('Buy coffee beans'), findsOneWidget);
 
         if (key('today-overdue-move-all').evaluate().isNotEmpty) {

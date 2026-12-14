@@ -388,8 +388,8 @@ void main() {
       expect(byKey('center-peek'), findsNothing);
       expect(byKey('peek-next'), findsNothing);
       final sheet = tester.getRect(byKey('stack-sheet-${row.id}'));
-      expect(sheet.left, 240 + 12 + 58);
-      expect(sheet.top, 12);
+      expect(sheet.left, 240);
+      expect(sheet.top, 0);
       expect(sheet.right, 1440);
       // The row sheet's breadcrumb leads back to its database.
       expect(find.descendant(of: byKey('stack-sheet-${row.id}'), matching: byKey('crumb-${db.projects}')), findsOneWidget);
