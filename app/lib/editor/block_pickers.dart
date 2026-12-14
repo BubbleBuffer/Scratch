@@ -177,13 +177,19 @@ class _FieldPickerState extends State<_FieldPicker> {
         child: PrimaryButton(
           key: const ValueKey('picker-submit'),
           label: widget.button,
-          onTap: choose != null ? () => _do(choose) : _submit,
+          intent: const _SubmitFieldPickerIntent(),
         ),
       ),
     );
     // With a file dialog the button opens it and the field is the fallback.
     final (first, second) = choose != null ? (button, field) : (field, button);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Actions(
+      actions: {
+        _SubmitFieldPickerIntent: IntentAction<_SubmitFieldPickerIntent>(
+          (_, _) => choose != null ? _do(choose) : _submit(),
+        ),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         height: PickerTabs.height,
         padding: const EdgeInsets.symmetric(horizontal: Space.sm),
@@ -205,7 +211,8 @@ class _FieldPickerState extends State<_FieldPicker> {
         child: Text(_error ?? widget.hint,
             textAlign: TextAlign.center, style: ts(ty.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
       ),
-    ]);
+    ]),
+    );
   }
 }
 
@@ -293,38 +300,45 @@ class _PageSearchListState extends State<PageSearchList> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    return Padding(
-      padding: const EdgeInsets.all(Space.xs),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          height: ControlSize.md.height,
-          margin: const EdgeInsets.fromLTRB(Space.hair, Space.hair, Space.hair, Space.xs),
-          padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: c.bgHover,
-            borderRadius: BorderRadius.circular(Radii.md),
-            border: Border.all(color: c.border),
-          ),
-          child: PlainField(
-            key: const ValueKey('page-picker-field'),
-            controller: _ctl,
-            focusNode: _focus,
-            autofocus: true,
-            style: ts(ty.ui, c.textPrimary, weight: Weight.regular),
-            placeholder: 'Search for a page…',
-            onChanged: (_) {
-              _debounce?.cancel();
-              _debounce = Timer(Debounce.testDelay(const Duration(milliseconds: 150)), _search);
-            },
-            onSubmitted: (_) {
-              if (_hits.isNotEmpty) widget.onPick(_hits.first.id);
-            },
-          ),
+    return Actions(
+      actions: {
+        _PickPageIntent: IntentAction<_PickPageIntent>(
+          (intent, _) => widget.onPick(intent.pageId),
         ),
-        MenuHeader(_ctl.text.trim().isEmpty ? 'Recent pages' : (_hits.isEmpty ? 'No results' : 'Pages')),
-        for (final h in _hits) _row(h),
-      ]),
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xs),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            height: ControlSize.md.height,
+            margin: const EdgeInsets.fromLTRB(Space.hair, Space.hair, Space.hair, Space.xs),
+            padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: c.bgHover,
+              borderRadius: BorderRadius.circular(Radii.md),
+              border: Border.all(color: c.border),
+            ),
+            child: PlainField(
+              key: const ValueKey('page-picker-field'),
+              controller: _ctl,
+              focusNode: _focus,
+              autofocus: true,
+              style: ts(ty.ui, c.textPrimary, weight: Weight.regular),
+              placeholder: 'Search for a page…',
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(Debounce.testDelay(const Duration(milliseconds: 150)), _search);
+              },
+              onSubmitted: (_) {
+                if (_hits.isNotEmpty) widget.onPick(_hits.first.id);
+              },
+            ),
+          ),
+          MenuHeader(_ctl.text.trim().isEmpty ? 'Recent pages' : (_hits.isEmpty ? 'No results' : 'Pages')),
+          for (final h in _hits) _row(h),
+        ]),
+      ),
     );
   }
 
@@ -336,7 +350,19 @@ class _PageSearchListState extends State<PageSearchList> {
       label: label.text,
       firstLine: label.firstLine,
       leading: PageIcon(icon: h.icon, size: context.metrics.icon.px),
-      onTap: () => widget.onPick(h.id),
+      intent: _PickPageIntent(h.id),
     );
   }
+}
+
+class _SubmitFieldPickerIntent extends Intent {
+  const _SubmitFieldPickerIntent();
+}
+
+class _PickPageIntent extends ValueIntent {
+  const _PickPageIntent(this.pageId);
+  final String pageId;
+
+  @override
+  List<Object?> get props => [pageId];
 }

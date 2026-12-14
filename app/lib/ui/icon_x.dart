@@ -50,6 +50,7 @@ enum Ix {
   select,
   folder,
   reposition,
+  arrowLeft,
   arrowRight,
   table,
 
@@ -92,6 +93,7 @@ const ixGlyphs = <Ix, LucideGlyph>{
   Ix.select: (LucideIcons.squareCheckBig300, LucideIcons.squareCheckBig, LucideIcons.squareCheckBig500), // square-check-big
   Ix.folder: (LucideIcons.folder300, LucideIcons.folder, LucideIcons.folder500), // folder
   Ix.reposition: (LucideIcons.move300, LucideIcons.move, LucideIcons.move500), // move
+  Ix.arrowLeft: (LucideIcons.arrowLeft300, LucideIcons.arrowLeft, LucideIcons.arrowLeft500), // arrow-left
   Ix.arrowRight: (LucideIcons.arrowRight300, LucideIcons.arrowRight, LucideIcons.arrowRight500), // arrow-right
   Ix.table: (LucideIcons.table300, LucideIcons.table, LucideIcons.table500), // table
   Ix.feedback: (LucideIcons.messageSquareWarning300, LucideIcons.messageSquareWarning, LucideIcons.messageSquareWarning500), // message-square-warning

@@ -158,7 +158,7 @@ class RuntimePackageCard extends StatelessWidget {
             key: const ValueKey('agent-runtime-action'),
             label: action,
             size: ControlSize.md,
-            onTap: () => packages.install(name),
+            intent: const _InstallRuntimeIntent(),
           );
     final text = Text(
       line,
@@ -170,7 +170,13 @@ class RuntimePackageCard extends StatelessWidget {
         failed != null ? c.textPrimary : c.textSecondary,
       ),
     );
-    return Padding(
+    return Actions(
+      actions: {
+        _InstallRuntimeIntent: IntentAction<_InstallRuntimeIntent>(
+          (_, _) => packages.install(name),
+        ),
+      },
+      child: Padding(
       padding: const EdgeInsets.only(bottom: Space.sm),
       child: Container(
       key: ValueKey(
@@ -211,8 +217,13 @@ class RuntimePackageCard extends StatelessWidget {
         ],
       ),
     ),
+    ),
     );
   }
+}
+
+class _InstallRuntimeIntent extends Intent {
+  const _InstallRuntimeIntent();
 }
 
 /// "Downloading 42%", then the step it is on. [update] says "Updating".

@@ -224,30 +224,18 @@ void main() {
     for (final mobile in [false, true]) {
       for (final color in ['moss', 'none']) {
         appTest(
-          'page space band, icon and tick follow root colour $color dark=$dark mobile=$mobile',
+          'page icon and tick follow root colour $color dark=$dark mobile=$mobile without top band',
           (tester) async {
             await pumpApp(tester, mobile: mobile, dark: dark, empty: true);
             final f = await seedCalico(tester, color: color);
             await openCalico(tester, f.page, 'Weekend reading');
-            final band = find.byKey(ValueKey('page-space-band-${f.page}'));
+            expect(
+              find.byKey(ValueKey('page-space-band-${f.page}')),
+              findsNothing,
+            );
             final brightness = dark ? Brightness.dark : Brightness.light;
             final colors = dark ? AppColors.darkTheme : AppColors.light;
             final patch = spacePatch(color, brightness);
-            expect(band, patch == null ? findsNothing : findsOneWidget);
-            if (patch != null) {
-              expect(tester.getSize(band).height, 6);
-              expect(
-                tester
-                    .widget<ColoredBox>(
-                      find.descendant(
-                        of: band,
-                        matching: find.byType(ColoredBox),
-                      ),
-                    )
-                    .color,
-                patch.fill,
-              );
-            }
             final box = tester.widget<StacksCheckbox>(
               find.byKey(const ValueKey('check-calico-one')),
             );
@@ -265,19 +253,10 @@ void main() {
               (titleTile.decoration! as BoxDecoration).color,
               patch?.fill ?? colors.bgPrimary,
             );
-            final tileFinder = find.byKey(
-              ValueKey('rail-space-tile-${f.space}'),
-            );
             expect(
-              tileFinder,
-              patch == null || mobile ? findsNothing : findsOneWidget,
+              find.byKey(ValueKey('rail-space-tile-${f.space}')),
+              findsNothing,
             );
-            if (patch != null && !mobile) {
-              expect(
-                tester.widget<SpaceIconTile>(tileFinder).patch!.fill,
-                patch.fill,
-              );
-            }
             final mention =
                 tester
                         .widget<EditableText>(
@@ -298,41 +277,23 @@ void main() {
             );
             await settle(tester);
             expect(mention.pageLinkFill?.call(f.target), isNull);
-            if (!mobile) {
-              await openCalico(tester, f.target, 'Trips', from: f.page);
-              final spine = tester.widget<Container>(
-                find
-                    .descendant(
-                      of: find.byKey(ValueKey('stack-spine-${f.page}')),
-                      matching: find.byType(Container),
-                    )
-                    .first,
-              );
-              expect(
-                (spine.decoration! as BoxDecoration).color,
-                patch?.fill ?? colors.bgPrimary,
-              );
-              // Home has no spine: the pile shows only the sheet below.
-              expect(
-                find.byKey(const ValueKey('stack-spine-home')),
-                findsNothing,
-              );
-            }
           },
         );
       }
     }
   }
 
-  appTest('rail duvet tile stays visible in the light theme', (tester) async {
+  appTest('sidebar uses quiet space dot rather than solid tile', (tester) async {
     await pumpApp(tester, mobile: false, empty: true);
     final f = await seedCalico(tester, color: 'duvet');
-    final tile = tester.widget<SpaceIconTile>(
-      find.byKey(ValueKey('rail-space-tile-${f.space}')),
+    expect(find.byKey(ValueKey('rail-space-tile-${f.space}')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('tree-${f.space}')),
+        matching: find.byType(SpaceColorDot),
+      ),
+      findsOneWidget,
     );
-    expect(tile.size, 22);
-    expect(tile.patch!.fill, const Color(0xFFDCD4C8));
-    expect(tile.patch!.ink, const Color(0xFF282A2F));
   });
 
   appTest('cat leaves an empty page after first-line typing', (tester) async {

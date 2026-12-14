@@ -141,7 +141,20 @@ class _TaskNoteState extends State<TaskNote> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      _ToggleTaskNoteIntent: IntentAction<_ToggleTaskNoteIntent>(
+        (_, _) => unawaited(_toggle()),
+        enabled: (_) => !_busy,
+      ),
+      _RetryTaskNoteIntent: IntentAction<_RetryTaskNoteIntent>(
+        (_, _) => unawaited(_load()),
+      ),
+    },
+    child: _buildBody(context),
+  );
+
+  Widget _buildBody(BuildContext context) {
     final args = widget.args;
     final data = _task;
     if (widget.presentation == TaskPresentation.page) {
@@ -191,7 +204,7 @@ class _TaskNoteState extends State<TaskNote> {
               StacksCheckbox(
                 checked: data.done,
                 size: IconSize.sm.px,
-                onChanged: _busy ? null : (_) => _toggle(),
+                intent: (done) => _ToggleTaskNoteIntent(args.pageId, done),
               )
             else
               Icon20(Ico.todo, size: IconSize.sm, color: context.colors.iconTertiary),
@@ -245,8 +258,20 @@ class _TaskNoteState extends State<TaskNote> {
             style: ts(context.type.uiSmall, context.colors.textTertiary),
           ),
         ),
-        if (_error != null) TextBtn('Try again', onTap: _load),
+        if (_error != null) TextBtn('Try again', intent: const _RetryTaskNoteIntent()),
       ],
     ),
   );
+}
+
+class _ToggleTaskNoteIntent extends ValueIntent {
+  const _ToggleTaskNoteIntent(this.pageId, this.done);
+  final String pageId;
+  final bool done;
+  @override
+  List<Object?> get props => [pageId, done];
+}
+
+class _RetryTaskNoteIntent extends Intent {
+  const _RetryTaskNoteIntent();
 }

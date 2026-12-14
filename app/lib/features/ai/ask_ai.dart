@@ -43,7 +43,6 @@ Future<String?> showAskAi(BuildContext context, {required String pageId, String?
         final id = await store.ask(askAiPrompt(prompt, selection), pageId, after: after);
         if (ctx.mounted) Navigator.of(ctx).pop(id);
       },
-      onCancel: () => Navigator.of(ctx).pop(),
     ),
     width: SmallPanels.askAi,
     shrink: true,
@@ -71,15 +70,17 @@ String askAiNote(AiStore s) {
       : 'A desktop with the agent on (Settings > AI) answers when it is open, and writes into the page.';
 }
 
+class _AskIntent extends Intent {
+  const _AskIntent();
+}
+
 class AskAiBox extends StatefulWidget {
-  const AskAiBox(
-      {super.key, required this.store, required this.onSubmit, required this.onCancel, this.selection});
+  const AskAiBox({super.key, required this.store, required this.onSubmit, this.selection});
   final AiStore store;
 
   /// The selected text the prompt is about (shown above the field).
   final String? selection;
   final Future<void> Function(String prompt) onSubmit;
-  final VoidCallback onCancel;
 
   @override
   State<AskAiBox> createState() => _AskAiBoxState();
@@ -121,41 +122,50 @@ class _AskAiBoxState extends State<AskAiBox> {
     final s = widget.store;
     final where = askAiNote(s);
     final sel = widget.selection?.trim() ?? '';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          AiMark(size: IconSize.md.px),
+    return Actions(
+      actions: {
+        _AskIntent: IntentAction<_AskIntent>((_, _) => _submit()),
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            AiMark(size: IconSize.md.px),
+            const Gap(Space.sm),
+            Text('Ask AI', style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
+          ]),
+          const Gap(Space.md),
+          if (sel.isNotEmpty) ...[
+            Text(sel.length > 160 ? '“${sel.substring(0, 160)}…”' : '“$sel”',
+                key: const ValueKey('ask-ai-selection'),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
+            const Gap(Space.sm),
+          ],
+          SettingsField(
+            fieldKey: const ValueKey('ask-ai-field'),
+            controller: _prompt,
+            placeholder: 'Write a summary, add a table of tasks, …',
+            autofocus: true,
+            onSubmitted: (_) => _submit(),
+          ),
           const Gap(Space.sm),
-          Text('Ask AI', style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
+          Text(_error ?? where,
+              key: const ValueKey('ask-ai-note'),
+              style: ts(context.type.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
+          const Gap(Space.lg),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextBtn('Cancel', intent: const DismissIntent(), color: c.textSecondary),
+            const Gap(Space.sm),
+            PrimaryButton(
+              key: const ValueKey('ask-ai-send'),
+              label: _sending ? 'Asking…' : 'Ask',
+              intent: const _AskIntent(),
+            ),
+          ]),
         ]),
-        const Gap(Space.md),
-        if (sel.isNotEmpty) ...[
-          Text(sel.length > 160 ? '“${sel.substring(0, 160)}…”' : '“$sel”',
-              key: const ValueKey('ask-ai-selection'),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
-          const Gap(Space.sm),
-        ],
-        SettingsField(
-          fieldKey: const ValueKey('ask-ai-field'),
-          controller: _prompt,
-          placeholder: 'Write a summary, add a table of tasks, …',
-          autofocus: true,
-          onSubmitted: (_) => _submit(),
-        ),
-        const Gap(Space.sm),
-        Text(_error ?? where,
-            key: const ValueKey('ask-ai-note'),
-            style: ts(context.type.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
-        const Gap(Space.lg),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextBtn('Cancel', onTap: widget.onCancel, color: c.textSecondary),
-          const Gap(Space.sm),
-          PrimaryButton(key: const ValueKey('ask-ai-send'), label: _sending ? 'Asking…' : 'Ask', onTap: _submit),
-        ]),
-      ]),
+      ),
     );
   }
 }

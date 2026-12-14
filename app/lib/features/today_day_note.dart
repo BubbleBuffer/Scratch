@@ -33,6 +33,14 @@ class _DayNote extends StatefulWidget {
   State<_DayNote> createState() => _DayNoteState();
 }
 
+class _OpenDayNoteIntent extends Intent {
+  const _OpenDayNoteIntent();
+}
+
+class _RetryDayNoteIntent extends Intent {
+  const _RetryDayNoteIntent();
+}
+
 class _DayNoteState extends State<_DayNote> {
   final _draft = TextEditingController();
   final _focus = FocusNode();
@@ -226,71 +234,92 @@ class _DayNoteState extends State<_DayNote> {
       _firstBlock = null;
       _initialEditingValue = null;
     }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    return Actions(
+      actions: {
+        _OpenDayNoteIntent: IntentAction<_OpenDayNoteIntent>(
+          (_, _) => _openPage(),
+          enabled: (_) => !_opening,
+        ),
+        _RetryDayNoteIntent: IntentAction<_RetryDayNoteIntent>(
+          (_, _) => _bootstrapPage != null || _draftValue.text.isNotEmpty
+              ? _create()
+              : _lookup(),
+        ),
+      },
+      child: Container(
+        key: const ValueKey('today-note-card'),
+        padding: const EdgeInsets.all(Space.lg),
+        decoration: BoxDecoration(
+          color: c.bgPrimary,
+          borderRadius: Radii.panel,
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Text(
-                'Note · ${weekdays[widget.day.weekday - 1].substring(0, 3)} '
-                '${widget.day.day} ${months[widget.day.month - 1].substring(0, 3)}',
-                style: ts(context.type.ui, c.textSecondary),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Daily note · ${weekdays[widget.day.weekday - 1].substring(0, 3)} '
+                    '${widget.day.day} ${months[widget.day.month - 1].substring(0, 3)}',
+                    style: ts(
+                      context.type.uiSmall,
+                      c.textSecondary,
+                      weight: Weight.strong,
+                    ),
+                  ),
+                ),
+                if (page != null)
+                  TextBtn(
+                    'Open full page',
+                    key: const ValueKey('today-note-open-page'),
+                    color: c.textSecondary,
+                    intent: const _OpenDayNoteIntent(),
+                  ),
+              ],
             ),
-            if (page != null)
-              TextBtn(
-                'Open as page',
-                key: const ValueKey('today-note-open-page'),
-                color: c.textSecondary,
-                onTap: _opening ? null : _openPage,
+            const Gap(Space.md),
+            if (_loading)
+              Text('Loading…', style: ts(context.type.uiSmall, c.textTertiary))
+            else if (page != null)
+              if (!_opening && !openAsPage)
+                PageScreen(
+                  key: ValueKey('today-note-editor-$page'),
+                  pageId: page,
+                  initialTitle: dayTitle(widget.day, year: true),
+                  embedded: true,
+                  initialBlock: _firstBlock,
+                  initialEditingValue: _initialEditingValue,
+                )
+              else
+                const SizedBox.shrink()
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                child: PlainField(
+                  key: const ValueKey('today-note-start'),
+                  controller: _draft,
+                  focusNode: _focus,
+                  style: ts(context.type.body, c.textPrimary),
+                  placeholder: 'Start writing today’s note…',
+                  textInputAction: TextInputAction.newline,
+                  onChanged: (_) => unawaited(_create()),
+                ),
+              ),
+            if (_failed)
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: TextBtn(
+                  'Retry',
+                  key: ValueKey('today-note-retry'),
+                  intent: _RetryDayNoteIntent(),
+                ),
               ),
           ],
         ),
-        const Gap(Space.md),
-        if (_loading)
-          Text('Loading…', style: ts(context.type.uiSmall, c.textTertiary))
-        else if (page != null)
-          if (!_opening && !openAsPage)
-            PageScreen(
-              key: ValueKey('today-note-editor-$page'),
-              pageId: page,
-              initialTitle: dayTitle(widget.day, year: true),
-              embedded: true,
-              initialBlock: _firstBlock,
-              initialEditingValue: _initialEditingValue,
-            )
-          else
-            const SizedBox.shrink()
-        else
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: context.sizeClass.isCompact ? Space.lg : Space.xxl,
-              vertical: Space.md,
-            ),
-            child: PlainField(
-              key: const ValueKey('today-note-start'),
-              controller: _draft,
-              focusNode: _focus,
-              style: ts(context.type.body, c.textPrimary),
-              placeholder: 'Start writing…',
-              textInputAction: TextInputAction.newline,
-              onChanged: (_) => unawaited(_create()),
-            ),
-          ),
-        if (_failed)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextBtn(
-              'Retry',
-              key: const ValueKey('today-note-retry'),
-              onTap: () => _bootstrapPage != null || _draftValue.text.isNotEmpty
-                  ? _create()
-                  : _lookup(),
-            ),
-          ),
-      ],
+      ),
     );
   }
 

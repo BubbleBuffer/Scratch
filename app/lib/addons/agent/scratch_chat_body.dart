@@ -375,10 +375,7 @@ class _ScratchChatBodyState extends State<ScratchChatBody>
                       PrimaryButton(
                         key: const ValueKey('agent-sign-in'),
                         label: 'Sign in',
-                        onTap: () => showSettings(
-                          context,
-                          section: SettingsSection.sync,
-                        ),
+                        intent: const _OpenSyncSettingsIntent(),
                       ),
                     ],
                   ),
@@ -472,35 +469,47 @@ class _ScratchChatBodyState extends State<ScratchChatBody>
           }
         });
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (outline.isEmpty &&
-              !widget.panel &&
-              store.hostInfo?.kind != 'hub' &&
-              (store.hostInfo?.projects ?? false) &&
-              store.state?.session.projectId != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SelectButton<String>(
-                  key: const ValueKey('agent-session-project'),
-                  title: 'Project',
-                  value: store.state!.session.projectId!,
-                  options: [for (final p in store.projects) p.id],
-                  labelOf: (id) =>
-                      store.projects
-                          .where((p) => p.id == id)
-                          .firstOrNull
-                          ?.name ??
-                      store.state?.session.projectName ??
-                      'Project',
-                  onChanged: (id) =>
-                      store.setSessionProject(store.state!.session.id, id),
+      return Actions(
+        actions: {
+          _OpenSyncSettingsIntent: IntentAction<_OpenSyncSettingsIntent>(
+            (_, ctx) => showSettings(ctx, section: SettingsSection.sync),
+          ),
+          _SetSessionProjectIntent: IntentAction<_SetSessionProjectIntent>(
+            (intent, _) =>
+                store.setSessionProject(intent.sessionId, intent.projectId),
+          ),
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (outline.isEmpty &&
+                !widget.panel &&
+                store.hostInfo?.kind != 'hub' &&
+                (store.hostInfo?.projects ?? false) &&
+                store.state?.session.projectId != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Space.xl, Space.md, Space.xl, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SelectButton<String>(
+                    key: const ValueKey('agent-session-project'),
+                    title: 'Project',
+                    value: store.state!.session.projectId!,
+                    options: [for (final p in store.projects) p.id],
+                    labelOf: (id) =>
+                        store.projects
+                            .where((p) => p.id == id)
+                            .firstOrNull
+                            ?.name ??
+                        store.state?.session.projectName ??
+                        'Project',
+                    intent: (id) => _SetSessionProjectIntent(
+                      store.state!.session.id,
+                      id,
+                    ),
+                  ),
                 ),
               ),
-            ),
           if (!signIn &&
               notice == null &&
               store.compactedFor == store.openId &&
@@ -534,7 +543,20 @@ class _ScratchChatBodyState extends State<ScratchChatBody>
               when playback.sessionId == store.openId)
             ReplayControls(playback: playback),
         ],
+      ),
       );
     },
   );
+}
+
+class _OpenSyncSettingsIntent extends Intent {
+  const _OpenSyncSettingsIntent();
+}
+
+class _SetSessionProjectIntent extends ValueIntent {
+  const _SetSessionProjectIntent(this.sessionId, this.projectId);
+  final String sessionId;
+  final String projectId;
+  @override
+  List<Object?> get props => [sessionId, projectId];
 }

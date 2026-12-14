@@ -270,26 +270,37 @@ class CodeDisclosure extends StatefulWidget {
 class _CodeDisclosureState extends State<CodeDisclosure> {
   bool _code = false;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextBtn(
-          _code ? 'Hide code' : 'Show code',
-          key: ValueKey('agent-work-${widget.id}-code'),
-          size: ControlSize.sm,
-          onTap: () => setState(() => _code = !_code),
-        ),
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      _ToggleCodeIntent: IntentAction<_ToggleCodeIntent>(
+        (_, _) => setState(() => _code = !_code),
       ),
-      if (_code)
-        for (final cell in widget.cells)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.xs),
-            child: CodeCellRow(key: ValueKey('agent-${cell.id}'), cell: cell),
+    },
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextBtn(
+            _code ? 'Hide code' : 'Show code',
+            key: ValueKey('agent-work-${widget.id}-code'),
+            size: ControlSize.sm,
+            intent: const _ToggleCodeIntent(),
           ),
-    ],
+        ),
+        if (_code)
+          for (final cell in widget.cells)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.xs),
+              child: CodeCellRow(key: ValueKey('agent-${cell.id}'), cell: cell),
+            ),
+      ],
+    ),
   );
+}
+
+class _ToggleCodeIntent extends Intent {
+  const _ToggleCodeIntent();
 }
 
 /// A page edit as the kit's edit row: Scratch's wording, "Open" at the

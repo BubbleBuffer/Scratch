@@ -64,20 +64,27 @@ Future<void> _pickPreview(BuildContext ctx, Rect rect, ViewArgs a) async {
   final p = await showPanel<String>(
     ctx,
     rect,
-    (c) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final id in const ['none', 'cover', 'content'])
-          MenuItem(
-            key: ValueKey('preview-$id'),
-            label: _previewLabel(id),
-            trailing: a.view.cfg.preview == id
-                ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
-                : null,
-            onTap: () => Navigator.of(c).pop(id),
-          ),
-      ],
+    (c) => Actions(
+      actions: {
+        PickIntent<String>: IntentAction<PickIntent<String>>(
+          (intent, context) => Navigator.of(context).pop(intent.value),
+        ),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final id in const ['none', 'cover', 'content'])
+            MenuItem(
+              key: ValueKey('preview-$id'),
+              label: _previewLabel(id),
+              trailing: a.view.cfg.preview == id
+                  ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
+                  : null,
+              intent: PickIntent<String>(id),
+            ),
+        ],
+      ),
     ),
     width: 220,
   );
@@ -88,20 +95,27 @@ Future<void> _pickSize(BuildContext ctx, Rect rect, ViewArgs a) async {
   final s = await showPanel<CardSize>(
     ctx,
     rect,
-    (c) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final v in CardSize.values)
-          MenuItem(
-            key: ValueKey('size-${v.name}'),
-            label: _sizeLabel(v.name),
-            trailing: a.view.cfg.cardSize == v
-                ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
-                : null,
-            onTap: () => Navigator.of(c).pop(v),
-          ),
-      ],
+    (c) => Actions(
+      actions: {
+        PickIntent<CardSize>: IntentAction<PickIntent<CardSize>>(
+          (intent, context) => Navigator.of(context).pop(intent.value),
+        ),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final v in CardSize.values)
+            MenuItem(
+              key: ValueKey('size-${v.name}'),
+              label: _sizeLabel(v.name),
+              trailing: a.view.cfg.cardSize == v
+                  ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
+                  : null,
+              intent: PickIntent<CardSize>(v),
+            ),
+        ],
+      ),
     ),
     width: 220,
   );
@@ -265,24 +279,29 @@ class _BoardViewState extends State<BoardView> {
   void _groupMenu(BuildContext anchor, BoardColumn column) => showPanel<void>(
     anchor,
     globalRectOf(anchor),
-    (ctx) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        dbItem(
-          ctx,
-          'Hide group',
-          DbIco.eyeOff,
-          key: const ValueKey('group-hide'),
-          onTap: () {
-            Navigator.of(ctx).pop();
-            a.store.updateConfig(
-              a.view,
-              (c) => c.hiddenGroups = {...c.hiddenGroups, column.id},
-            );
-          },
-        ),
-      ],
+    (ctx) => Actions(
+      actions: {
+        _HideBoardGroupIntent: IntentAction<_HideBoardGroupIntent>((_, _) {
+          Navigator.of(ctx).pop();
+          a.store.updateConfig(
+            a.view,
+            (c) => c.hiddenGroups = {...c.hiddenGroups, column.id},
+          );
+        }),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          dbItem(
+            ctx,
+            'Hide group',
+            DbIco.eyeOff,
+            key: const ValueKey('group-hide'),
+            intent: const _HideBoardGroupIntent(),
+          ),
+        ],
+      ),
     ),
     width: 220,
   );
@@ -411,4 +430,8 @@ class _HiddenColumn extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HideBoardGroupIntent extends Intent {
+  const _HideBoardGroupIntent();
 }

@@ -135,40 +135,52 @@ class _RelationPickerState extends State<_RelationPicker> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final pages = context.watch<PagesStore>();
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      MenuField(
-        key: const ValueKey('relation-search'),
-        placeholder: 'Link or create a page…',
-        autofocus: !context.touch,
-        onChanged: (s) {
-          query = s.trim();
-          _search();
-        },
-      ),
-      if (ids.isNotEmpty) ...[
-        const MenuHeader('Linked'),
-        for (final id in ids)
-          MenuItem(
-            label: _linkedName(pages, id, RelationTitles.of(id)?.$1 ?? ''),
-            leading: PageIcon(icon: RelationTitles.of(id)?.$2, size: IconSize.md.px, color: c.iconSecondary),
-            trailing: Icon20(Ico.close, size: IconSize.xs, color: c.iconTertiary),
-            onTap: () => _toggle(id),
-          ),
-      ],
-      const MenuHeader('Pages'),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: Db.relationList),
-        child: ListView(shrinkWrap: true, children: [
-          for (final r in rows)
-            if (!ids.contains(r.id) && r.id != widget.args.value.text)
-              MenuItem(
-                key: ValueKey('relation-${r.title}'),
-                label: _linkedName(pages, r.id, r.title),
-                leading: PageIcon(icon: r.icon, size: IconSize.md.px, color: c.iconSecondary),
-                onTap: () => _toggle(r.id),
-              ),
-        ]),
-      ),
-    ]);
+    return Actions(
+      actions: {
+        _ToggleRelationIntent: IntentAction<_ToggleRelationIntent>((i, _) => _toggle(i.id)),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MenuField(
+          key: const ValueKey('relation-search'),
+          placeholder: 'Link or create a page…',
+          autofocus: !context.touch,
+          onChanged: (s) {
+            query = s.trim();
+            _search();
+          },
+        ),
+        if (ids.isNotEmpty) ...[
+          const MenuHeader('Linked'),
+          for (final id in ids)
+            MenuItem(
+              label: _linkedName(pages, id, RelationTitles.of(id)?.$1 ?? ''),
+              leading: PageIcon(icon: RelationTitles.of(id)?.$2, size: IconSize.md.px, color: c.iconSecondary),
+              trailing: Icon20(Ico.close, size: IconSize.xs, color: c.iconTertiary),
+              intent: _ToggleRelationIntent(id),
+            ),
+        ],
+        const MenuHeader('Pages'),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: Db.relationList),
+          child: ListView(shrinkWrap: true, children: [
+            for (final r in rows)
+              if (!ids.contains(r.id) && r.id != widget.args.value.text)
+                MenuItem(
+                  key: ValueKey('relation-${r.title}'),
+                  label: _linkedName(pages, r.id, r.title),
+                  leading: PageIcon(icon: r.icon, size: IconSize.md.px, color: c.iconSecondary),
+                  intent: _ToggleRelationIntent(r.id),
+                ),
+          ]),
+        ),
+      ]),
+    );
   }
+}
+
+class _ToggleRelationIntent extends ValueIntent {
+  const _ToggleRelationIntent(this.id);
+  final String id;
+  @override
+  List<Object?> get props => [id];
 }

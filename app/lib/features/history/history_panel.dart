@@ -26,6 +26,18 @@ Future<void> showVersionHistory(BuildContext context, String pageId) async {
       width: HistorySize.width, height: HistorySize.height);
 }
 
+class _RestoreVersionIntent extends Intent {
+  const _RestoreVersionIntent();
+}
+
+class _SelectVersionIntent extends ValueIntent {
+  const _SelectVersionIntent(this.index);
+  final int index;
+
+  @override
+  List<Object?> get props => [index];
+}
+
 class HistoryPanel extends StatefulWidget {
   const HistoryPanel({super.key, required this.pageId});
   final String pageId;
@@ -90,6 +102,11 @@ class _HistoryPanelState extends State<HistoryPanel> {
     }
   }
 
+  bool get _canRestore {
+    final v = _versions;
+    return v != null && v.isNotEmpty && !_restoring;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -97,51 +114,62 @@ class _HistoryPanelState extends State<HistoryPanel> {
     final m = context.sizeClass.isCompact;
     final list = _list(context);
     final preview = _previewView(context);
-    if (m) {
-      return ScreenScaffold(
-        title: 'Version history',
-        actions: [_restoreButton(context)],
-        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: HistorySize.listCompact, child: list),
-          HLine(color: c.border),
-          Expanded(child: preview),
-        ]),
-      );
-    }
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        width: HistorySize.list,
-        decoration: BoxDecoration(color: c.bgSecondary, border: Border(right: BorderSide(color: c.borderSubtle))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
-            child: Text('Version history', style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
-          ),
-          Expanded(child: list),
-        ]),
-      ),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: preview),
-          Container(
-            constraints: const BoxConstraints(minHeight: HistorySize.actions),
-            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.borderSubtle))),
-            child: Row(children: [
-              Expanded(
-                child: Text(_error ?? _caption(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ts(context.type.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
-              ),
-              DialogButton(key: const ValueKey('history-cancel'), label: 'Cancel', onTap: () => Navigator.of(context).pop()),
-              const Gap(Space.sm),
-              _restoreButton(context),
+    final content = m
+        ? ScreenScaffold(
+            title: 'Version history',
+            actions: [_restoreButton(context)],
+            body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(height: HistorySize.listCompact, child: list),
+              HLine(color: c.border),
+              Expanded(child: preview),
             ]),
-          ),
-        ]),
-      ),
-    ]);
+          )
+        : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              width: HistorySize.list,
+              decoration: BoxDecoration(color: c.bgSecondary, border: Border(right: BorderSide(color: c.borderSubtle))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
+                  child: Text('Version history', style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
+                ),
+                Expanded(child: list),
+              ]),
+            ),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: preview),
+                Container(
+                  constraints: const BoxConstraints(minHeight: HistorySize.actions),
+                  padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: c.borderSubtle))),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(_error ?? _caption(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ts(context.type.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
+                    ),
+                    DialogButton(key: const ValueKey('history-cancel'), label: 'Cancel', intent: const DismissIntent()),
+                    const Gap(Space.sm),
+                    _restoreButton(context),
+                  ]),
+                ),
+              ]),
+            ),
+          ]);
+    return Actions(
+      actions: {
+        _RestoreVersionIntent: IntentAction<_RestoreVersionIntent>(
+          (_, _) => _restore(),
+          enabled: (_) => _canRestore,
+        ),
+        _SelectVersionIntent: IntentAction<_SelectVersionIntent>(
+          (intent, _) => _select(intent.index),
+        ),
+      },
+      child: content,
+    );
   }
 
   String _caption() {
@@ -151,14 +179,12 @@ class _HistoryPanelState extends State<HistoryPanel> {
   }
 
   Widget _restoreButton(BuildContext context) {
-    final v = _versions;
-    final can = v != null && v.isNotEmpty && !_restoring;
     return DialogButton(
       key: const ValueKey('history-restore'),
       label: 'Restore version',
       filled: true,
       height: context.touch ? ControlSize.md.height : null,
-      onTap: can ? _restore : null,
+      intent: const _RestoreVersionIntent(),
     );
   }
 
@@ -187,7 +213,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
         child: PanelRow(
           key: ValueKey('history-version-$i'),
           selected: i == _selected,
-          onTap: () => _select(i),
+          intent: _SelectVersionIntent(i),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: HistorySize.row),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [

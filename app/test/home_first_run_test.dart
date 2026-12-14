@@ -141,25 +141,21 @@ void main() {
     final form = mobile ? 'mobile' : 'desktop';
 
     appTest(
-      'first-run Today shows the selected agenda and capture once on $form',
+      'first-run Today shows the selected agenda and daily note card once on $form',
       (tester) async {
         await pumpApp(tester, mobile: mobile, fresh: true);
         expect(key('today-date-strip'), findsOneWidget);
         expect(
           tester.widget<Text>(key('today-selected-heading')).data,
-          'Tue 6 Oct',
+          'Today · Tue 6 Oct',
         );
-        expect(key('capture-field'), findsOneWidget);
+        expect(key('today-note-card'), findsOneWidget);
+        expect(key('capture-field'), findsNothing);
+        expect(key('all-pages-toggle'), findsNothing);
         expect(key('today-done'), findsNothing);
-        expect(find.text('Recent'), findsNothing);
         expect(key('home-summary'), findsNothing);
         expect(key('week-peek'), findsNothing);
         expect(find.text('Plan today'), findsWidgets);
-        if (mobile) {
-          final bar = tester.getRect(key('capture-row'));
-          final helper = tester.getRect(key('capture-helper'));
-          expect(helper.top - bar.bottom, 8);
-        }
       },
     );
 
@@ -201,24 +197,22 @@ void main() {
     });
   }
 
-  appTest('mobile tree panel: open, expand, Trash and Settings', (
+  appTest('mobile sidebar: open, expand, Trash and Settings', (
     tester,
   ) async {
     final f = await pumpApp(tester, mobile: true, fresh: true);
-    expect(key('mobile-dock'), findsOneWidget);
+    expect(key('mobile-dock'), findsNothing);
     for (final k in [
-      'nav-pages',
-      'nav-today',
-      'nav-calendar',
-      'nav-search',
-      'mobile-create',
+      'mobile-sidebar-open',
+      'today-calendar-switch',
+      'mobile-search-btn',
     ]) {
       expect(key(k), findsOneWidget, reason: k);
     }
-    expect(key('nav-home'), findsNothing);
-    expect(key('nav-trash'), findsNothing);
+    expect(key('mobile-create'), findsNothing);
     await openMobileTree(tester);
     expect(key('pages-list'), findsOneWidget);
+    expect(key('mobile-sidebar-today'), findsNothing);
     final getting = topLevel(f, gettingStartedTitle);
     final tasks = topLevel(f, 'Tasks');
     for (final id in [getting, tasks, topLevel(f, 'Calendar')]) {
@@ -246,32 +240,22 @@ void main() {
       gettingStartedTitle,
     );
     await tapAndSettle(tester, key('back'));
-    // A page opened from the tree returns to Home, with the tree closed.
+    // A page opened from the sidebar returns to Today, with the sidebar closed.
     expect(key('page-title'), findsNothing);
     expect(key('pages-list'), findsNothing);
-    expect(key('capture-field'), findsOneWidget);
+    expect(key('today-note-card'), findsOneWidget);
 
     await openMobileTree(tester);
-    await tester.ensureVisible(key('pages-trash'));
     await tapAndSettle(tester, key('pages-trash'));
     expect(key('trash-panel'), findsOneWidget);
     await tapAndSettle(tester, key('screen-back'));
-    expect(key('pages-list'), findsOneWidget);
-    await closeMobileTreeWithBack(tester);
-    expect(key('pages-list'), findsNothing);
+    expect(key('trash-panel'), findsNothing);
 
     await openMobileTree(tester);
-    await tester.ensureVisible(key('pages-settings'));
     await tapAndSettle(tester, key('pages-settings'));
     expect(key('settings-nav-reminders'), findsOneWidget);
     await tapAndSettle(tester, key('back'));
-
-    // Settings returns to the tree; back closes it before leaving Home.
-    expect(key('pages-list'), findsOneWidget);
-    await closeMobileTreeWithBack(tester);
-    expect(key('pages-list'), findsNothing);
-    expect(key('capture-field'), findsOneWidget);
-    expect(key('mobile-dock'), findsOneWidget);
+    expect(key('today-note-card'), findsOneWidget);
   });
 
   appTest('a to-do box sits 8 px before its text, centred on the first line', (

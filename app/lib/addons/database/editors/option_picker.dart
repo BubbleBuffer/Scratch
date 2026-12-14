@@ -151,7 +151,7 @@ class _OptionPickerState extends State<OptionPicker> {
                     key: ValueKey('opt-more-${o.name}'),
                     size: ControlSize.xs,
                     glyph: IconSize.sm,
-                    onTap: () => _editOption(rowCtx, o),
+                    intent: _EditOptionIntent(o),
                     semanticLabel: 'Edit option'),
               ]),
             ),
@@ -180,9 +180,13 @@ class _OptionPickerState extends State<OptionPicker> {
       );
     }
 
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        constraints: const BoxConstraints(minHeight: Db.optionRow),
+    return Actions(
+      actions: {
+        _EditOptionIntent: IntentAction<_EditOptionIntent>((i, ctx) => _editOption(ctx, i.option)),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: Db.optionRow),
         padding: const EdgeInsets.fromLTRB(Space.xs, Space.xxs, Space.xs, Space.xxs),
         decoration: BoxDecoration(
           color: c.bgSecondary,
@@ -247,7 +251,8 @@ class _OptionPickerState extends State<OptionPicker> {
             ]),
           ),
         ),
-    ]);
+      ]),
+    );
   }
 
   final _queryFocus = FocusNode();
@@ -283,13 +288,23 @@ class _OptionEditorState extends State<OptionEditor> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Actions(
+      actions: {
+        _DeleteOptionIntent: IntentAction<_DeleteOptionIntent>(
+          (_, ctx) => Navigator.of(ctx).pop(_OptionEdit(widget.option.name, color, delete: true)),
+        ),
+        _PickOptionColorIntent: IntentAction<_PickOptionColorIntent>((i, _) {
+          setState(() => color = i.color);
+          _done();
+        }),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         MenuField(key: const ValueKey('option-name'), controller: _name, onSubmitted: (_) => _done()),
         const Gap(Space.xxs),
         dbItem(context, 'Delete', null,
             key: const ValueKey('option-delete'),
             ico: Ico.trash,
-            onTap: () => Navigator.of(context).pop(_OptionEdit(widget.option.name, color, delete: true))),
+            intent: const _DeleteOptionIntent()),
         const MenuSeparator(),
         const MenuHeader('Colors'),
         for (final col in tagColors)
@@ -306,12 +321,10 @@ class _OptionEditorState extends State<OptionEditor> {
               ),
             ),
             trailing: col == color ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-            onTap: () {
-              setState(() => color = col);
-              _done();
-            },
+            intent: _PickOptionColorIntent(col),
           ),
-      ]);
+      ]),
+    );
   }
 }
 
@@ -328,4 +341,22 @@ Future<void> editOptionOf(BuildContext context, Rect anchor, PropDef def, Select
       for (final x in def.options) x.id == o.id ? SelectOption(id: o.id, name: r.name, color: r.color) : x,
     ]));
   }
+}
+
+class _EditOptionIntent extends ValueIntent {
+  const _EditOptionIntent(this.option);
+  final SelectOption option;
+  @override
+  List<Object?> get props => [option.id, option.name, option.color];
+}
+
+class _PickOptionColorIntent extends ValueIntent {
+  const _PickOptionColorIntent(this.color);
+  final String color;
+  @override
+  List<Object?> get props => [color];
+}
+
+class _DeleteOptionIntent extends Intent {
+  const _DeleteOptionIntent();
 }

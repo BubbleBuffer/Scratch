@@ -30,6 +30,14 @@ class ProgressHost implements BlockHost, HeadingProgressHost {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _ToggleTaskIntent extends ValueIntent {
+  const _ToggleTaskIntent(this.checked);
+  final bool checked;
+
+  @override
+  List<Object?> get props => [checked];
+}
+
 void main() {
   test(
     'heading sections count subordinate tasks until a same or higher heading',
@@ -171,11 +179,18 @@ void main() {
                             ),
                             Text(h.text, style: style),
                           ),
-                          StacksCheckbox(
-                            key: const ValueKey('tick'),
-                            checked: task.checked,
-                            onChanged: (value) =>
-                                setState(() => task.checked = value),
+                          Actions(
+                            actions: {
+                              _ToggleTaskIntent: IntentAction<_ToggleTaskIntent>(
+                                (intent, _) =>
+                                    setState(() => task.checked = intent.checked),
+                              ),
+                            },
+                            child: StacksCheckbox(
+                              key: const ValueKey('tick'),
+                              checked: task.checked,
+                              intent: _ToggleTaskIntent.new,
+                            ),
                           ),
                         ],
                       );

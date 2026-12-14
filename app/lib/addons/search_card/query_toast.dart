@@ -35,35 +35,43 @@ VoidCallback showQueryToast(
       bottom: MediaQuery.viewInsetsOf(ctx).bottom + ToastPlacement.bottom,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: MenuSurface(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
-            child: Row(
-              key: const ValueKey('query-toast'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    message,
-                    style: ts(ctx.type.ui, ctx.colors.textPrimary),
+        child: Actions(
+          actions: {
+            _UndoQueryToastIntent: IntentAction<_UndoQueryToastIntent>(
+              (_, _) async {
+                dismiss();
+                if (undo == null) return;
+                try {
+                  await undo();
+                } catch (error) {
+                  onError?.call(error);
+                }
+              },
+            ),
+          },
+          child: MenuSurface(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
+              child: Row(
+                key: const ValueKey('query-toast'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      message,
+                      style: ts(ctx.type.ui, ctx.colors.textPrimary),
+                    ),
                   ),
-                ),
-                if (undo != null) ...[
-                  const Gap(Space.lg),
-                  TextBtn(
-                    'Undo',
-                    key: const ValueKey('query-toast-undo'),
-                    onTap: () async {
-                      dismiss();
-                      try {
-                        await undo();
-                      } catch (error) {
-                        onError?.call(error);
-                      }
-                    },
-                  ),
+                  if (undo != null) ...[
+                    const Gap(Space.lg),
+                    const TextBtn(
+                      'Undo',
+                      key: ValueKey('query-toast-undo'),
+                      intent: _UndoQueryToastIntent(),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -73,4 +81,8 @@ VoidCallback showQueryToast(
   Overlay.of(context).insert(entry);
   timer = Timer(const Duration(seconds: 6), dismiss);
   return dismiss;
+}
+
+class _UndoQueryToastIntent extends Intent {
+  const _UndoQueryToastIntent();
 }

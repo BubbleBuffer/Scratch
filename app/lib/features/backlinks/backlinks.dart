@@ -16,6 +16,10 @@ import '../../shell/navigation.dart';
 import '../../state/app_state.dart';
 import '../../ui/ui.dart';
 
+class _ToggleBacklinksIntent extends Intent {
+  const _ToggleBacklinksIntent();
+}
+
 class BacklinksBar extends StatefulWidget {
   const BacklinksBar({
     super.key,
@@ -155,25 +159,32 @@ class _BacklinksBarState extends State<BacklinksBar> {
             key: const ValueKey('backlinks-more'),
             size: ControlSize.xs,
             color: c.textTertiary,
-            onTap: () => setState(() => _all = !_all),
+            intent: const _ToggleBacklinksIntent(),
           ),
       ],
     );
-    return Padding(
-      key: const ValueKey('backlinks'),
-      padding: EdgeInsets.only(left: widget.left, top: Space.xl, bottom: Space.sm),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: SizedBox(
-          width: widget.width,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              HLine(color: c.divider),
-              const Gap(Space.md),
-              list,
-            ],
+    return Actions(
+      actions: {
+        _ToggleBacklinksIntent: IntentAction<_ToggleBacklinksIntent>(
+          (_, _) => setState(() => _all = !_all),
+        ),
+      },
+      child: Padding(
+        key: const ValueKey('backlinks'),
+        padding: EdgeInsets.only(left: widget.left, top: Space.xl, bottom: Space.sm),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: widget.width,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HLine(color: c.divider),
+                const Gap(Space.md),
+                list,
+              ],
+            ),
           ),
         ),
       ),

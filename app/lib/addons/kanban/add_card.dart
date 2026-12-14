@@ -52,32 +52,42 @@ class _AddCardPanelState extends State<_AddCardPanel> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.xxs, Space.xxs, Space.xxs, Space.xxs),
-          child: InputBox(
-            child: PlainField(
-              key: const ValueKey('kanban-card-title'),
-              controller: _title,
-              focusNode: _focus,
-              style: ts(context.type.ui, c.textPrimary),
-              placeholder: 'New card title',
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: _create,
+    return Actions(
+      actions: {
+        _AddExistingNoteIntent: IntentAction<_AddExistingNoteIntent>(
+          (_, ctx) => Navigator.of(ctx).pop(const KanbanAddChoice.existing()),
+        ),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xxs, Space.xxs, Space.xxs, Space.xxs),
+            child: InputBox(
+              child: PlainField(
+                key: const ValueKey('kanban-card-title'),
+                controller: _title,
+                focusNode: _focus,
+                style: ts(context.type.ui, c.textPrimary),
+                placeholder: 'New card title',
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: _create,
+              ),
             ),
           ),
-        ),
-        MenuItem(
-          key: const ValueKey('kanban-add-existing'),
-          label: 'Add existing note…',
-          onTap: () =>
-              Navigator.of(context).pop(const KanbanAddChoice.existing()),
-        ),
-      ],
+          const MenuItem(
+            key: ValueKey('kanban-add-existing'),
+            label: 'Add existing note…',
+            intent: _AddExistingNoteIntent(),
+          ),
+        ],
+      ),
     );
   }
+}
+
+class _AddExistingNoteIntent extends Intent {
+  const _AddExistingNoteIntent();
 }

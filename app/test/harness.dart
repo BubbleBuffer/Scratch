@@ -848,24 +848,20 @@ Future<void> typeText(WidgetTester tester, String text) async {
   await settle(tester, min: Duration.zero);
 }
 
-/// Mobile: opens the page tree panel from the dock's tree button (Home stays
-/// underneath).
+/// Mobile: opens the fullscreen sidebar overlay from the top-left button.
 Future<void> openMobileTree(WidgetTester tester) async {
-  await tapAndSettle(tester, find.byKey(const ValueKey('nav-pages')));
+  await tapAndSettle(tester, find.byKey(const ValueKey('mobile-sidebar-open')));
 }
 
-/// Mobile: closes the tree panel with Android back (the system back event).
+/// Mobile: closes the fullscreen sidebar with Android back (the system back event).
 Future<void> closeMobileTreeWithBack(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
   await settle(tester);
 }
 
-/// Mobile: closes the tree panel by tapping its scrim, the strip right of
-/// the panel at mid-height.
+/// Mobile: closes the fullscreen sidebar using its close button.
 Future<void> closeMobileTreeWithScrim(WidgetTester tester) async {
-  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-  await tester.tapAt(Offset(size.width - 8, size.height / 2));
-  await settle(tester);
+  await tapAndSettle(tester, find.byKey(const ValueKey('mobile-sidebar-close')));
 }
 
 /// Mobile: opens Settings from the tree panel (Home stays underneath).
@@ -919,13 +915,13 @@ Future<void> openShowcase(WidgetTester tester) async {
   await settle(tester);
 }
 
-/// Opens home’s collapsed page browser and reveals its filter.
+/// Opens the search overlay (desktop) or search screen (mobile).
 Future<void> expandAllPages(WidgetTester tester) async {
-  final toggle = find.byKey(const ValueKey('all-pages-toggle'));
-  await tester.ensureVisible(toggle);
-  await settle(tester, min: Duration.zero);
-  await tapAndSettle(tester, toggle);
-  await tester.ensureVisible(find.byKey(const ValueKey('search-field')));
+  final mobile = tester.element(find.byType(HomeScreen)).sizeClass.isCompact;
+  await tapAndSettle(
+    tester,
+    find.byKey(ValueKey(mobile ? 'mobile-search-btn' : 'sidebar-search')),
+  );
   await settle(tester, min: Duration.zero);
 }
 

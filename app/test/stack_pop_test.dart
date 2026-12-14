@@ -1,11 +1,10 @@
-// Popping a row sheet back to its database with the spine, then opening the
-// row again or editing its title cell, leaves the pile healthy. Also
-// push/pop/push cycles at depths 1 to 4. (The 2026-10-07 replay crash on
-// this path came from the drive host's `state` command, not the app.)
+// Desktop navigation history: Back/Forward buttons and push/pop cycles
+// without a stacked spine pile.
 
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/shell/home.dart';
 import 'package:notes_app/shell/navigation.dart' as nav;
@@ -40,8 +39,8 @@ Future<(String, String)> _databaseWithRow(WidgetTester tester) async {
   await settle(tester);
   await tester.enterText(title, 'Day 1');
   await settle(tester, min: const Duration(milliseconds: 600));
-  // Back to the database with a real tap on the spine.
-  await tester.tap(byKey('stack-spine-$page'));
+  // Back to the database via the history Back button.
+  await tester.tap(find.byKey(const ValueKey('nav-back')));
   await settle(tester);
   expect(stackOf(tester).pages.map(stackOf(tester).idOf), [page]);
   return (page, row);
@@ -50,8 +49,7 @@ Future<(String, String)> _databaseWithRow(WidgetTester tester) async {
 void main() {
   setUpAll(initCore);
 
-
-  dbTest('after popping a row with the spine, OPEN opens it again', (
+  dbTest('after popping a row with nav-back, OPEN opens it again', (
     tester,
   ) async {
     await pumpDb(tester, mobile: false);
@@ -64,7 +62,7 @@ void main() {
     expect(stackOf(tester).pages.map(stackOf(tester).idOf), [page, row]);
   });
 
-  dbTest('after popping a row with the spine, editing its cell is safe', (
+  dbTest('after popping a row with nav-back, editing its cell is safe', (
     tester,
   ) async {
     await pumpDb(tester, mobile: false);
@@ -101,12 +99,15 @@ void main() {
       }
       for (var round = 0; round < 2; round++) {
         if (depth > 1) {
-          // Pop with the spine, then push the same page again.
-          await tester.tap(byKey('stack-spine-${ids[depth - 2]}'));
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await settle(tester);
           expect(stackOf(tester).pages.length, depth - 1);
           await push(depth - 1);
         } else {
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await settle(tester);
           expect(stackOf(tester).pages, isEmpty);

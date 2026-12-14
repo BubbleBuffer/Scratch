@@ -143,15 +143,15 @@ void main() {
         appTest('favorites $tag', (tester) async {
           final s = await pumpApp(tester, mobile: mobile, dark: dark);
           await decorate(tester, s);
-          await tapAndSettle(tester, key('nav-pages'));
-          await tester.ensureVisible(find.text('Favorites'));
+          await tapAndSettle(tester, key('mobile-sidebar-open'));
+          await tester.ensureVisible(find.text('Pinned'));
           await tester.pump();
           await settle(tester);
           await shot('$tag-favorites');
         });
       }
 
-      appTest('Today page disclosure $tag', (tester) async {
+      appTest('Today page search $tag', (tester) async {
         final s = await pumpApp(tester, mobile: mobile, dark: dark);
         await decorate(tester, s);
         await expandAllPages(tester);
@@ -172,7 +172,7 @@ void main() {
               find.text('Budget').evaluate().isEmpty,
         );
         if (mobile) {
-          await tapAndSettle(tester, key('nav-pages'));
+          await tapAndSettle(tester, key('mobile-sidebar-open'));
           await tester.ensureVisible(key('pages-trash'));
           await settle(tester);
           await tapAndSettle(tester, key('pages-trash'));
@@ -292,7 +292,7 @@ void main() {
         await finishAsync(tester, s.app.pages.reload());
         await settle(tester);
         if (mobile) {
-          await tapAndSettle(tester, key('nav-search'));
+          await tapAndSettle(tester, key('mobile-search-btn'));
         } else {
           await expandAllPages(tester);
         }

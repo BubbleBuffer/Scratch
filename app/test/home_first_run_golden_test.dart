@@ -41,7 +41,7 @@ void main() {
             dark: dark,
             fresh: true,
           );
-          await tapAndSettle(tester, key('nav-pages'));
+          await tapAndSettle(tester, key('mobile-sidebar-open'));
           final tasks = f.app.tree
               .childrenOf(null)!
               .firstWhere((p) => p.title == 'Tasks')
@@ -54,7 +54,7 @@ void main() {
       appTest('getting started $tag', (tester) async {
         await pumpApp(tester, mobile: mobile, dark: dark, fresh: true);
         if (mobile) {
-          await tapAndSettle(tester, key('nav-pages'));
+          await tapAndSettle(tester, key('mobile-sidebar-open'));
           await tapAndSettle(
             tester,
             find.descendant(

@@ -48,6 +48,7 @@ import '../features/triage/proposals_panel.dart';
 import '../features/triage/triage_start.dart';
 import '../registry/block_registry.dart';
 import '../shell/move_to.dart';
+import '../shell/mobile_bar.dart';
 import '../shell/navigation.dart';
 import '../shell/mobile_page_history.dart';
 import '../shell/sidebar.dart';
@@ -111,14 +112,11 @@ class PageEditorState extends State<PageScreen>
   // The focusable first line of an empty page stays local until a block edit.
   // Its insert is sent before that edit, in the same transaction.
   List<BOp>? _emptyParagraph;
-  int _sheetIndex = 1;
-  double _sheetLeft = PileGeometry.margin;
   PageStackNavigator? _sheetNavigator;
   late final ValueChanged<String> _navigationReveal = _revealNavigationBlock;
   late final ValueChanged<List<String>> _navigationHighlight = highlightBlocks;
   late final EditorFocus _editorFocus;
   bool _focusUpdatePending = false;
-  double? _sheetWidth;
   @override
   List<Node> get headingProgressOrder => doc?.flat ?? const [];
   @override
@@ -3615,22 +3613,10 @@ class PageEditorState extends State<PageScreen>
       );
     }
 
-    final patch = spacePatch(
-      headingProgressSpaceColor,
-      context.colors.dark ? Brightness.dark : Brightness.light,
-    );
-    Widget band() => SizedBox(
-      key: ValueKey('page-space-band-${widget.pageId}'),
-      height: PageChrome.band,
-      width: double.infinity,
-      child: ColoredBox(color: patch!.fill),
-    );
     final column = Column(
       children: [
-        if (patch != null && !compact) band(),
         if (!preview || widget.navigationPreview)
           compact ? _mobileBar(context) : _desktopBar(context),
-        if (patch != null && compact) band(),
         if (!preview) ConflictToplines(pageId: widget.pageId),
         if (readOnly && !preview) _lockedBanner(context),
         Expanded(
@@ -3754,31 +3740,36 @@ class PageEditorState extends State<PageScreen>
 
   Widget _lockedBanner(BuildContext context) {
     final c = context.colors;
-    return Container(
-      key: const ValueKey('locked-banner'),
-      constraints: BoxConstraints(minHeight: ControlSize.md.height),
-      alignment: Alignment.center,
-      color: c.bgSecondary,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconX(Ix.lock, size: IconSize.xs.px, color: c.iconSecondary),
-          const Gap(Space.xs),
-          Text(
-            'Page is locked',
-            style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
-          ),
-          const Gap(Space.sm),
-          TextBtn(
-            'Unlock',
-            key: const ValueKey('unlock'),
-            size: ControlSize.xs,
-            color: c.accentText,
-            onTap: () {
-              _meta.updatePrefs(widget.pageId, (p) => p.locked = false);
-            },
-          ),
-        ],
+    return Actions(
+      actions: {
+        _UnlockPageIntent: IntentAction<_UnlockPageIntent>(
+          (_, _) => _meta.updatePrefs(widget.pageId, (p) => p.locked = false),
+        ),
+      },
+      child: Container(
+        key: const ValueKey('locked-banner'),
+        constraints: BoxConstraints(minHeight: ControlSize.md.height),
+        alignment: Alignment.center,
+        color: c.bgSecondary,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconX(Ix.lock, size: IconSize.xs.px, color: c.iconSecondary),
+            const Gap(Space.xs),
+            Text(
+              'Page is locked',
+              style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
+            ),
+            const Gap(Space.sm),
+            TextBtn(
+              'Unlock',
+              key: const ValueKey('unlock'),
+              size: ControlSize.xs,
+              color: c.accentText,
+              intent: const _UnlockPageIntent(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3922,93 +3913,15 @@ class PageEditorState extends State<PageScreen>
       );
     }
     final sheets = PageStackScope.of(context);
-    final index = sheets.indexOf(widget.pageId);
-    // A popping sheet has left the stack already; it keeps its place.
-    if (index > 0) {
-      _sheetIndex = index;
-      _sheetLeft = PileGeometry.sheetLeft(index, sheets.pages.length);
-    }
     final covered = sheets.topId != widget.pageId;
-    final route = ModalRoute.of(context)!;
     return Row(
       children: [
         Sidebar(currentPageId: widget.pageId, currentTitle: titleCtl.text),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final left = _sheetLeft;
-              // The covered editor keeps its own constraints and scroll position.
-              // A sheet moving in the pile does not reflow its paragraphs.
-              _sheetWidth ??= math.max(0, box.maxWidth - left);
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // The bottom sheet lays the desk over Home.
-                  if (_sheetIndex == 1)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: FadeTransition(
-                          opacity: route.animation!,
-                          child: ColoredBox(
-                            key: const ValueKey('stack-desk'),
-                            color: c.desk,
-                          ),
-                        ),
-                      ),
-                    ),
-                  AnimatedPositioned(
-                    duration: Motion.of(context).sheet,
-                    curve: Motion.ease,
-                    left: left,
-                    top: PileGeometry.margin,
-                    right: 0,
-                    bottom: 0,
-                    child: SlideTransition(
-                      position:
-                          Tween(
-                            begin: const Offset(1, 0),
-                            end: Offset.zero,
-                          ).animate(
-                            CurvedAnimation(
-                              parent: route.animation!,
-                              curve: Motion.ease,
-                            ),
-                          ),
-                      child: Container(
-                        key: ValueKey('stack-sheet-${widget.pageId}'),
-                        decoration: BoxDecoration(
-                          color: c.bgPrimary,
-                          borderRadius: const BorderRadius.only(
-                            topLeft: PileGeometry.corner,
-                          ),
-                          boxShadow: c.stack,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.only(
-                            topLeft: PileGeometry.corner,
-                          ),
-                          child: LayoutBuilder(
-                            builder: (context, sheetBox) {
-                              if (!covered) _sheetWidth = sheetBox.maxWidth;
-                              return SheetCover(
-                                covered: covered,
-                                animation: route.secondaryAnimation,
-                                child: OverflowBox(
-                                  alignment: Alignment.topLeft,
-                                  minWidth: _sheetWidth,
-                                  maxWidth: _sheetWidth,
-                                  child: column,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+          child: ColoredBox(
+            key: ValueKey('stack-sheet-${widget.pageId}'),
+            color: c.bgPrimary,
+            child: SheetCover(covered: covered, child: column),
           ),
         ),
       ],
@@ -4292,7 +4205,7 @@ class PageEditorState extends State<PageScreen>
     builder: (b) => IconBtn(
       Ico.more,
       key: const ValueKey('page-menu'),
-      onTap: () => _openPageMenu(b),
+      intent: const _OpenPageMenuIntent(),
       size: size,
       glyph: glyph,
       color: b.colors.iconPrimary,
@@ -4303,50 +4216,55 @@ class PageEditorState extends State<PageScreen>
   Widget _desktopBar(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    return SizedBox(
-      height: Layout.topbarHeight,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.md),
-        child: Row(
-          children: [
-            const SidebarReopenButton(),
-            const CollapsedFeedbackButton(),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Breadcrumbs(
-                  pageId: widget.pageId,
-                  title: titleCtl.text,
-                  icon: _page?.icon,
+    return Actions(
+      actions: {
+        _ToggleFavoriteIntent: IntentAction<_ToggleFavoriteIntent>(
+          (_, _) => _toggleFavorite(),
+        ),
+        _OpenPageMenuIntent: IntentAction<_OpenPageMenuIntent>(
+          (_, ctx) => _openPageMenu(ctx),
+        ),
+      },
+      child: SizedBox(
+        height: Layout.topbarHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.md),
+          child: Row(
+            children: [
+              const SidebarReopenButton(),
+              const CollapsedFeedbackButton(),
+              const HistoryNavButtons(),
+              const Gap(Space.xs),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Breadcrumbs(
+                    pageId: widget.pageId,
+                    title: titleCtl.text,
+                    icon: _page?.icon,
+                  ),
                 ),
               ),
-            ),
-            const SyncIndicator(showLabel: false),
-            if (_page != null)
-              Text(
-                'Edited ${relativeTime(_page!.updatedMs.toInt()).replaceFirst('Just now', 'just now')}',
-                style: ts(ty.ui, c.textTertiary, weight: Weight.regular),
+              const SyncIndicator(showLabel: false),
+              if (_page != null)
+                Text(
+                  'Edited ${relativeTime(_page!.updatedMs.toInt()).replaceFirst('Just now', 'just now')}',
+                  style: ts(ty.ui, c.textTertiary, weight: Weight.regular),
+                ),
+              const Gap(Space.sm),
+              IconBtn(
+                Ico.star,
+                key: const ValueKey('page-favorite'),
+                intent: const _ToggleFavoriteIntent(),
+                selected: _favorite,
+                color: _favorite ? c.accent : c.iconPrimary,
+                semanticLabel: 'Favorite',
               ),
-            const Gap(Space.sm),
-            IconBtn(
-              Ico.star,
-              key: const ValueKey('page-favorite'),
-              onTap: _toggleFavorite,
-              selected: _favorite,
-              color: _favorite ? c.accent : c.iconPrimary,
-              semanticLabel: 'Favorite',
-            ),
-            const Gap(Space.hair),
-            const AddonHeaderActions(),
-            _moreButton(),
-            IconBtn(
-              Ico.close,
-              key: const ValueKey('back'),
-              onTap: () => goHome(context),
-              color: c.iconSecondary,
-              semanticLabel: 'Close page and return Home',
-            ),
-          ],
+              const Gap(Space.hair),
+              const AddonHeaderActions(),
+              _moreButton(),
+            ],
+          ),
         ),
       ),
     );
@@ -4357,83 +4275,123 @@ class PageEditorState extends State<PageScreen>
     final ty = context.type;
     final label = pageLabelOf(context, widget.pageId, titleCtl.text);
     final titleStyle = ts(ty.ui, c.textPrimary);
-    return Container(
-      height: Layout.topbarHeight,
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        border: Border(
-          bottom: BorderSide(
-            color: _scrolled ? c.borderSubtle : kTransparent,
-          ),
+    final spaceName = headingProgressSpaceColor;
+    void goBack(BuildContext ctx) {
+      final history = MobilePageHistoryScope.maybeOf(ctx);
+      if (history != null) {
+        unawaited(history.back());
+      } else {
+        Navigator.of(ctx).maybePop();
+      }
+    }
+
+    return Actions(
+      actions: {
+        _BackPageIntent: IntentAction<_BackPageIntent>((_, ctx) => goBack(ctx)),
+        _ExitSelectModeIntent: IntentAction<_ExitSelectModeIntent>(
+          (_, _) {
+            setState(() {
+              selectMode = false;
+              selected.clear();
+            });
+          },
         ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
-      child: Row(
-        children: [
-          IconBtn(
-            Ico.chevronLeft,
-            key: const ValueKey('back'),
-            onTap: () {
-              final history = MobilePageHistoryScope.maybeOf(context);
-              if (history != null) {
-                unawaited(history.back());
-              } else {
-                Navigator.of(context).maybePop();
-              }
-            },
-            size: ControlSize.xl,
-            glyph: IconSize.xl,
-            color: c.iconPrimary,
-            semanticLabel: 'Back',
-          ),
-          SpaceIconTile(
-            icon: _page?.icon,
-            glyphSize: IconSize.md.px,
-            patch: spacePatch(
-              headingProgressSpaceColor,
-              c.dark ? Brightness.dark : Brightness.light,
-            ),
-            color: c.iconSecondary,
-          ),
-          const Gap(Space.xs),
-          Expanded(
-            child: Text(
-              label.text,
-              key: const ValueKey('mobile-title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: label.firstLine
-                  ? firstLineStyle(titleStyle, c.textTertiary)
-                  : titleStyle,
-            ),
-          ),
-          if (selectMode)
-            TextBtn(
-              'Done',
-              key: const ValueKey('select-done-top'),
-              color: c.accentText,
-              onTap: () {
-                setState(() {
-                  selectMode = false;
-                  selected.clear();
-                });
-              },
+        _ToggleFavoriteIntent: IntentAction<_ToggleFavoriteIntent>(
+          (_, _) => _toggleFavorite(),
+        ),
+        _OpenPageMenuIntent: IntentAction<_OpenPageMenuIntent>(
+          (_, ctx) => _openPageMenu(ctx),
+        ),
+      },
+      child: selectMode
+          ? Container(
+              height: Layout.topbarHeight,
+              decoration: BoxDecoration(
+                color: c.bgPrimary,
+                border: Border(
+                  bottom: BorderSide(
+                    color: _scrolled ? c.borderSubtle : kTransparent,
+                  ),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+              child: Row(
+                children: [
+                  IconBtn(
+                    Ico.chevronLeft,
+                    key: const ValueKey('back'),
+                    intent: const _BackPageIntent(),
+                    size: ControlSize.xl,
+                    glyph: IconSize.xl,
+                    color: c.iconPrimary,
+                    semanticLabel: 'Back',
+                  ),
+                  Expanded(
+                    child: Text(
+                      label.text,
+                      key: const ValueKey('mobile-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: label.firstLine
+                          ? firstLineStyle(titleStyle, c.textTertiary)
+                          : titleStyle,
+                    ),
+                  ),
+                  TextBtn(
+                    'Done',
+                    key: const ValueKey('select-done-top'),
+                    color: c.accentText,
+                    intent: const _ExitSelectModeIntent(),
+                  ),
+                ],
+              ),
             )
-          else ...[
-            IconBtn(
-              Ico.star,
-              key: const ValueKey('page-favorite'),
-              onTap: _toggleFavorite,
-              size: ControlSize.xl,
-              glyph: IconSize.xl,
-              color: _favorite ? c.accent : c.iconPrimary,
-              semanticLabel: _favorite ? 'Remove from favorites' : 'Favorite',
+          : MobileShellBar(
+              onTodayOrCalendar: false,
+              currentPageId: widget.pageId,
+              showBack: true,
+              onBack: () => goBack(context),
+              scrolled: _scrolled,
+              center: Row(
+                children: [
+                  if (spaceName != null) ...[
+                    SpaceColorDot(spaceName),
+                    const Gap(Space.xs),
+                  ],
+                  if (_page?.icon != null && _page!.icon!.isNotEmpty) ...[
+                    PageIcon(
+                      icon: _page!.icon,
+                      size: IconSize.md.px,
+                      color: c.iconSecondary,
+                    ),
+                    const Gap(Space.xs),
+                  ],
+                  Expanded(
+                    child: Text(
+                      label.text,
+                      key: const ValueKey('mobile-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: label.firstLine
+                          ? firstLineStyle(titleStyle, c.textTertiary)
+                          : titleStyle,
+                    ),
+                  ),
+                ],
+              ),
+              extraRight: [
+                IconBtn(
+                  Ico.star,
+                  key: const ValueKey('page-favorite'),
+                  intent: const _ToggleFavoriteIntent(),
+                  size: ControlSize.xl,
+                  glyph: IconSize.lg,
+                  color: _favorite ? c.accent : c.iconPrimary,
+                  semanticLabel: _favorite ? 'Remove from favorites' : 'Favorite',
+                ),
+                _moreButton(size: ControlSize.xl, glyph: IconSize.lg),
+              ],
             ),
-            _moreButton(size: ControlSize.xl, glyph: IconSize.xl),
-            const AddonHeaderActions(),
-          ],
-        ],
-      ),
     );
   }
 
@@ -4780,20 +4738,54 @@ class _TurnIntoSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return SheetSurface(
-      children: [
-        const SheetHeader('Turn into'),
-        for (final t in blockRegistry.turnIntoTypes)
-          SheetItem(
-            key: ValueKey('sheet-kind-${t.kind}'),
-            leading: KindIcon(t, size: IconSize.xl.px, color: c.iconPrimary),
-            label: t.label,
-            selected: t.kind == kind,
-            onTap: () =>
-                Navigator.of(context)
-                    .pop(SheetResult(BlockAction.turnInto, t.kind)),
-          ),
-      ],
+    return Actions(
+      actions: {
+        _TurnIntoKindIntent: IntentAction<_TurnIntoKindIntent>(
+          (intent, ctx) =>
+              Navigator.of(ctx).pop(SheetResult(BlockAction.turnInto, intent.kind)),
+        ),
+      },
+      child: SheetSurface(
+        children: [
+          const SheetHeader('Turn into'),
+          for (final t in blockRegistry.turnIntoTypes)
+            SheetItem(
+              key: ValueKey('sheet-kind-${t.kind}'),
+              leading: KindIcon(t, size: IconSize.xl.px, color: c.iconPrimary),
+              label: t.label,
+              selected: t.kind == kind,
+              intent: _TurnIntoKindIntent(t.kind),
+            ),
+        ],
+      ),
     );
   }
+}
+
+class _UnlockPageIntent extends Intent {
+  const _UnlockPageIntent();
+}
+
+class _OpenPageMenuIntent extends Intent {
+  const _OpenPageMenuIntent();
+}
+
+class _ToggleFavoriteIntent extends Intent {
+  const _ToggleFavoriteIntent();
+}
+
+class _BackPageIntent extends Intent {
+  const _BackPageIntent();
+}
+
+class _ExitSelectModeIntent extends Intent {
+  const _ExitSelectModeIntent();
+}
+
+class _TurnIntoKindIntent extends ValueIntent {
+  const _TurnIntoKindIntent(this.kind);
+  final String kind;
+
+  @override
+  List<Object?> get props => [kind];
 }

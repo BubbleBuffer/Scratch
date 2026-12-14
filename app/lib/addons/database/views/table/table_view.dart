@@ -716,20 +716,25 @@ class _CalcCellState extends State<_CalcCell> {
     final pick = await showPanel<Calc>(
       anchor,
       globalRectOf(anchor),
-      (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final c in _options())
-            MenuItem(
-              key: ValueKey('calc-${c.name}'),
-              label: c.label,
-              trailing: c == cur
-                  ? Icon20(Ico.check, size: IconSize.sm, color: ctx.colors.iconPrimary)
-                  : null,
-              onTap: () => Navigator.of(ctx).pop(c),
-            ),
-        ],
+      (ctx) => Actions(
+        actions: {
+          PickIntent<Calc>: IntentAction<PickIntent<Calc>>((i, c) => Navigator.of(c).pop(i.value)),
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final c in _options())
+              MenuItem(
+                key: ValueKey('calc-${c.name}'),
+                label: c.label,
+                trailing: c == cur
+                    ? Icon20(Ico.check, size: IconSize.sm, color: ctx.colors.iconPrimary)
+                    : null,
+                intent: PickIntent(c),
+              ),
+          ],
+        ),
       ),
       width: 220,
     );

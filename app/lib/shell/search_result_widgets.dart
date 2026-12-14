@@ -89,6 +89,14 @@ bb.SearchResult searchResultOf(
   );
 }
 
+class _OpenSearchResultIntent extends ValueIntent {
+  const _OpenSearchResultIntent(this.rowId);
+  final String rowId;
+
+  @override
+  List<Object?> get props => [rowId];
+}
+
 /// One search result for a [hit], drawn by bb_ui's row.
 class SearchResultRow extends StatelessWidget {
   const SearchResultRow({
@@ -107,10 +115,20 @@ class SearchResultRow extends StatelessWidget {
   static double extent(Metrics metrics) => bb.SearchResultRow.extent(metrics);
 
   @override
-  Widget build(BuildContext context) => bb.SearchResultRow(
-    result: searchResultOf(context, hit, terms: terms),
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final result = searchResultOf(context, hit, terms: terms);
+    return Actions(
+      actions: {
+        _OpenSearchResultIntent: IntentAction<_OpenSearchResultIntent>(
+          (_, _) => onTap(),
+        ),
+      },
+      child: bb.SearchResultRow(
+        result: result,
+        intent: _OpenSearchResultIntent(result.id),
+      ),
+    );
+  }
 }
 
 /// The grouped results: a header per group, then its rows. [active] is the

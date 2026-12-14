@@ -77,6 +77,14 @@ class SharePopup extends StatefulWidget {
 /// Key for the link field made just now; a share's own id keys its row.
 const _createdCopyKey = 'created';
 
+class _CreateShareIntent extends Intent {
+  const _CreateShareIntent();
+}
+
+class _CopyCreatedShareIntent extends Intent {
+  const _CopyCreatedShareIntent();
+}
+
 class _SharePopupState extends State<SharePopup> {
   ShareClient? _client;
   bool _started = false;
@@ -251,14 +259,14 @@ class _SharePopupState extends State<SharePopup> {
     );
   }
 
-  Widget _copyButton(BuildContext context, String key, VoidCallback onTap) =>
+  Widget _copyButton(BuildContext context, String key, Intent intent) =>
       TextBtn(
         _copiedKey == key ? 'Copied' : 'Copy',
         key: ValueKey(
           key == _createdCopyKey ? 'share-url-copy' : 'share-copy-$key',
         ),
         color: context.colors.textSecondary,
-        onTap: onTap,
+        intent: intent,
       );
 
   Widget _row(BuildContext context, Share s) => ShareLinkRow(
@@ -291,143 +299,175 @@ class _SharePopupState extends State<SharePopup> {
     }
 
     final created = _created;
-    return SingleChildScrollView(
-      key: const ValueKey('share-popup'),
-      padding: EdgeInsets.all(pad),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Share', style: ts(context.type.body, c.textPrimary, weight: Weight.strong)),
-          const Gap(Space.hair),
-          Text(
-            displayTitle(widget.pageTitle),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
-          ),
-          const Gap(Space.lg),
-          _label(
-            context,
-            'Who can view',
-            key: const ValueKey('share-label-visibility'),
-          ),
-          _segmented(
-            context,
-            group: 'visibility',
-            options: const [('public', 'Public'), ('private', 'Private')],
-            current: _visibility,
-            onPick: (v) => setState(() => _visibility = v),
-          ),
-          _hint(
-            context,
-            _visibility == 'public'
-                ? 'Anyone with the link can view.'
-                : 'Only people signed in to this hub can view.',
-          ),
-          _label(
-            context,
-            'What to share',
-            key: const ValueKey('share-label-kind'),
-          ),
-          _segmented(
-            context,
-            group: 'kind',
-            options: const [('snapshot', 'This version'), ('live', 'Live link')],
-            current: _kind,
-            onPick: (v) => setState(() => _kind = v),
-          ),
-          _hint(
-            context,
-            _kind == 'live'
-                ? 'Always shows the latest version.'
-                : 'A copy of the page as it is now.',
-          ),
-          PrimaryButton(
-            key: const ValueKey('share-create'),
-            label: _busy ? 'Creating…' : 'Create link',
-            size: ControlSize.lg,
-            onTap: _create,
-          ),
-          if (_error != null) ...[
-            const Gap(Space.sm),
+    return Actions(
+      actions: {
+        _CreateShareIntent: IntentAction<_CreateShareIntent>((_, _) => _create()),
+        _CopyCreatedShareIntent: IntentAction<_CopyCreatedShareIntent>(
+          (_, _) {
+            final s = _created;
+            if (s != null) _copy(_createdCopyKey, s.url);
+          },
+          enabled: (_) => _created != null,
+        ),
+      },
+      child: SingleChildScrollView(
+        key: const ValueKey('share-popup'),
+        padding: EdgeInsets.all(pad),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Share', style: ts(context.type.body, c.textPrimary, weight: Weight.strong)),
+            const Gap(Space.hair),
             Text(
-              _error!,
-              key: const ValueKey('share-error'),
-              style: ts(context.type.uiSmall, c.inlineCodeText, weight: Weight.regular),
+              displayTitle(widget.pageTitle),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
             ),
-          ],
-          if (created != null) ...[
-            const Gap(Space.md),
-            Container(
-              padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.xxs, Space.xs),
-              decoration: BoxDecoration(
-                color: c.bgSecondary,
-                borderRadius: Radii.field,
-                border: Border.all(color: c.borderSubtle),
+            const Gap(Space.lg),
+            _label(
+              context,
+              'Who can view',
+              key: const ValueKey('share-label-visibility'),
+            ),
+            _segmented(
+              context,
+              group: 'visibility',
+              options: const [('public', 'Public'), ('private', 'Private')],
+              current: _visibility,
+              onPick: (v) => setState(() => _visibility = v),
+            ),
+            _hint(
+              context,
+              _visibility == 'public'
+                  ? 'Anyone with the link can view.'
+                  : 'Only people signed in to this hub can view.',
+            ),
+            _label(
+              context,
+              'What to share',
+              key: const ValueKey('share-label-kind'),
+            ),
+            _segmented(
+              context,
+              group: 'kind',
+              options: const [('snapshot', 'This version'), ('live', 'Live link')],
+              current: _kind,
+              onPick: (v) => setState(() => _kind = v),
+            ),
+            _hint(
+              context,
+              _kind == 'live'
+                  ? 'Always shows the latest version.'
+                  : 'A copy of the page as it is now.',
+            ),
+            PrimaryButton(
+              key: const ValueKey('share-create'),
+              label: _busy ? 'Creating…' : 'Create link',
+              size: ControlSize.lg,
+              intent: const _CreateShareIntent(),
+            ),
+            if (_error != null) ...[
+              const Gap(Space.sm),
+              Text(
+                _error!,
+                key: const ValueKey('share-error'),
+                style: ts(context.type.uiSmall, c.inlineCodeText, weight: Weight.regular),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      created.url,
-                      key: const ValueKey('share-url'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ts(
-                        context.type.code,
-                        c.textPrimary,
-                        mono: true,
+            ],
+            if (created != null) ...[
+              const Gap(Space.md),
+              Container(
+                padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.xxs, Space.xs),
+                decoration: BoxDecoration(
+                  color: c.bgSecondary,
+                  borderRadius: Radii.field,
+                  border: Border.all(color: c.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        created.url,
+                        key: const ValueKey('share-url'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts(
+                          context.type.code,
+                          c.textPrimary,
+                          mono: true,
+                        ),
                       ),
                     ),
-                  ),
-                  _copyButton(
-                    context,
-                    _createdCopyKey,
-                    () => _copy(_createdCopyKey, created.url),
-                  ),
-                ],
+                    _copyButton(
+                      context,
+                      _createdCopyKey,
+                      const _CopyCreatedShareIntent(),
+                    ),
+                  ],
+                ),
               ),
+            ],
+            if (created != null && created.existing)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.xs),
+                child: Text(
+                  'Link already exists',
+                  key: const ValueKey('share-existing'),
+                  style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.regular),
+                ),
+              ),
+            const Gap(Space.xl),
+            Text(
+              'Links to this page',
+              style: ts(context.type.ui, c.textPrimary),
             ),
+            if (links == null && _error == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: Text(
+                  'Loading links…',
+                  key: const ValueKey('share-loading'),
+                  style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.regular),
+                ),
+              )
+            else if (links != null && links.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: Text(
+                  'No links yet.',
+                  key: const ValueKey('share-empty'),
+                  style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.regular),
+                ),
+              )
+            else if (links != null)
+              for (final s in links) _row(context, s),
           ],
-          if (created != null && created.existing)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.xs),
-              child: Text(
-                'Link already exists',
-                key: const ValueKey('share-existing'),
-                style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.regular),
-              ),
-            ),
-          const Gap(Space.xl),
-          Text(
-            'Links to this page',
-            style: ts(context.type.ui, c.textPrimary),
-          ),
-          if (links == null && _error == null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.sm),
-              child: Text(
-                'Loading links…',
-                key: const ValueKey('share-loading'),
-                style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.regular),
-              ),
-            )
-          else if (links != null && links.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.sm),
-              child: Text(
-                'No links yet.',
-                key: const ValueKey('share-empty'),
-                style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.regular),
-              ),
-            )
-          else if (links != null)
-            for (final s in links) _row(context, s),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _CancelRevokeShareIntent extends Intent {
+  const _CancelRevokeShareIntent();
+}
+
+class _RevokeShareIntent extends Intent {
+  const _RevokeShareIntent();
+}
+
+class _OpenShareNoteIntent extends Intent {
+  const _OpenShareNoteIntent();
+}
+
+class _CopyShareIntent extends Intent {
+  const _CopyShareIntent();
+}
+
+class _AskRevokeShareIntent extends Intent {
+  const _AskRevokeShareIntent();
 }
 
 /// One link in a list: its kind and date, with Copy and Revoke (inline
@@ -467,37 +507,43 @@ class ShareLinkRow extends StatelessWidget {
     final c = context.colors;
     final s = share;
     if (confirming) {
-      return Padding(
-        key: ValueKey('share-row-${s.id}'),
-        padding: const EdgeInsets.symmetric(vertical: Space.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Revoke this link? It stops working for everyone.',
-              key: ValueKey('share-confirm-${s.id}'),
-              style: ts(context.type.ui, c.textPrimary, weight: Weight.regular),
-            ),
-            const Gap(Space.xxs),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextBtn(
-                  'Cancel',
-                  key: ValueKey('share-cancel-${s.id}'),
-                  color: c.textSecondary,
-                  onTap: onCancelRevoke,
-                ),
-                const Gap(Space.sm),
-                TextBtn(
-                  'Revoke',
-                  key: ValueKey('share-revoke-confirm-${s.id}'),
-                  color: c.inlineCodeText,
-                  onTap: onRevoke,
-                ),
-              ],
-            ),
-          ],
+      return Actions(
+        actions: {
+          _CancelRevokeShareIntent: IntentAction<_CancelRevokeShareIntent>((_, _) => onCancelRevoke()),
+          _RevokeShareIntent: IntentAction<_RevokeShareIntent>((_, _) => onRevoke()),
+        },
+        child: Padding(
+          key: ValueKey('share-row-${s.id}'),
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Revoke this link? It stops working for everyone.',
+                key: ValueKey('share-confirm-${s.id}'),
+                style: ts(context.type.ui, c.textPrimary, weight: Weight.regular),
+              ),
+              const Gap(Space.xxs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextBtn(
+                    'Cancel',
+                    key: ValueKey('share-cancel-${s.id}'),
+                    color: c.textSecondary,
+                    intent: const _CancelRevokeShareIntent(),
+                  ),
+                  const Gap(Space.sm),
+                  TextBtn(
+                    'Revoke',
+                    key: ValueKey('share-revoke-confirm-${s.id}'),
+                    color: c.inlineCodeText,
+                    intent: const _RevokeShareIntent(),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -534,44 +580,54 @@ class ShareLinkRow extends StatelessWidget {
               'Open note',
               key: ValueKey('share-open-${s.id}'),
               color: c.textSecondary,
-              onTap: onOpen,
+              intent: const _OpenShareNoteIntent(),
             ),
           ),
         TextBtn(
           copied ? 'Copied' : 'Copy',
           key: ValueKey('share-copy-${s.id}'),
           color: c.textSecondary,
-          onTap: onCopy,
+          intent: const _CopyShareIntent(),
         ),
         const Gap(Space.sm),
         TextBtn(
           'Revoke',
           key: ValueKey('share-revoke-${s.id}'),
           color: c.inlineCodeText,
-          onTap: onAskRevoke,
+          intent: const _AskRevokeShareIntent(),
         ),
       ],
     );
-    return Padding(
-      key: ValueKey('share-row-${s.id}'),
-      padding: const EdgeInsets.symmetric(vertical: Space.sm),
-      child: narrow
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text,
-                const Gap(Space.hair),
-                // The buttons' own padding is 8 px; pull them back so their
-                // labels line up with the text above.
-                Transform.translate(offset: const Offset(-8, 0), child: actions),
-              ],
-            )
-          : Row(
-              children: [
-                Expanded(child: text),
-                actions,
-              ],
-            ),
+    return Actions(
+      actions: {
+        _OpenShareNoteIntent: IntentAction<_OpenShareNoteIntent>(
+          (_, _) => onOpen?.call(),
+          enabled: (_) => onOpen != null,
+        ),
+        _CopyShareIntent: IntentAction<_CopyShareIntent>((_, _) => onCopy()),
+        _AskRevokeShareIntent: IntentAction<_AskRevokeShareIntent>((_, _) => onAskRevoke()),
+      },
+      child: Padding(
+        key: ValueKey('share-row-${s.id}'),
+        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+        child: narrow
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  text,
+                  const Gap(Space.hair),
+                  // The buttons' own padding is 8 px; pull them back so their
+                  // labels line up with the text above.
+                  Transform.translate(offset: const Offset(-8, 0), child: actions),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: text),
+                  actions,
+                ],
+              ),
+      ),
     );
   }
 }

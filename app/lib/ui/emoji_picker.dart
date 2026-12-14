@@ -92,11 +92,19 @@ class _EmojiPickerState extends State<EmojiPicker> {
               ),
               const Spacer(),
               if (widget.onRemove != null)
-                TextBtn(
-                  'Remove',
-                  key: const ValueKey('emoji-remove'),
-                  onTap: widget.onRemove,
-                  color: c.textSecondary,
+                Actions(
+                  actions: {
+                    _RemoveEmojiIntent: IntentAction<_RemoveEmojiIntent>(
+                      (_, _) => widget.onRemove?.call(),
+                      enabled: (_) => widget.onRemove != null,
+                    ),
+                  },
+                  child: TextBtn(
+                    'Remove',
+                    key: const ValueKey('emoji-remove'),
+                    intent: const _RemoveEmojiIntent(),
+                    color: c.textSecondary,
+                  ),
                 ),
             ],
           ),
@@ -214,4 +222,8 @@ Future<String?> showEmojiPicker(
       ),
     ),
   );
+}
+
+class _RemoveEmojiIntent extends Intent {
+  const _RemoveEmojiIntent();
 }

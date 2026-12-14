@@ -214,6 +214,14 @@ class ConflictToplines extends StatelessWidget {
   }
 }
 
+class _KeepConflictIntent extends Intent {
+  const _KeepConflictIntent();
+}
+
+class _UseOtherConflictIntent extends Intent {
+  const _UseOtherConflictIntent();
+}
+
 class _Topline extends StatelessWidget {
   const _Topline({required this.conflict});
   final Conflict conflict;
@@ -234,26 +242,25 @@ class _Topline extends StatelessWidget {
             // No toast: the topline already says the page is back in Pages.
             TextBtn(conflictOk,
                 key: ValueKey('keep-$key'),
-                onTap: () => _resolve(context, k, _keep()),
+                intent: const _KeepConflictIntent(),
                 color: c.accentText),
             if (other != null)
               // Mirrored (this device kept it, the cloud deleted it): the
               // other version is the cloud's, not a second delete.
               TextBtn(k.sides[other].local || _localIndex(k) == null ? conflictDeleteAgain : _useLabel(sync, k, other),
                   key: ValueKey('use-$key-$other'),
-                  onTap: () => _resolve(context, k, _useSide(other), message: conflictDeletedAgain),
+                  intent: const _UseOtherConflictIntent(),
                   color: c.accentText),
           ]
         : [
             TextBtn(conflictOk,
                 key: ValueKey('keep-$key'),
-                onTap: () => _resolve(context, k, _keep()),
+                intent: const _KeepConflictIntent(),
                 color: c.accentText),
             if (other != null)
               TextBtn(_useLabel(sync, k, other),
                   key: ValueKey('use-$key-$other'),
-                  onTap: () => _resolve(context, k, _useSide(other),
-                      message: conflictSectionRemoved(_headingOf(k)), undo: true),
+                  intent: const _UseOtherConflictIntent(),
                   color: c.accentText),
           ];
 
@@ -266,23 +273,40 @@ class _Topline extends StatelessWidget {
     ]);
     // Desktop: the text takes the row and the actions sit at its end. Phone:
     // the text wraps above the actions, which sit at the right.
-    return Container(
-      key: ValueKey('conflict-banner-${k.id}'),
-      padding: m
-          ? const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm)
-          : const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.md),
-      decoration: BoxDecoration(color: c.bgSecondary, border: Border(bottom: BorderSide(color: c.borderSubtle))),
-      child: m
-          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              text,
-              const Gap(Space.hair),
-              Align(alignment: Alignment.centerRight, child: actions),
-            ])
-          : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(child: text),
-              const Gap(Space.lg),
-              actions,
-            ]),
+    return Actions(
+      actions: {
+        _KeepConflictIntent: IntentAction<_KeepConflictIntent>(
+          (_, ctx) => _resolve(ctx, k, _keep()),
+        ),
+        if (other != null)
+          _UseOtherConflictIntent: IntentAction<_UseOtherConflictIntent>(
+            (_, ctx) => _resolve(
+              ctx,
+              k,
+              _useSide(other),
+              message: isPage ? conflictDeletedAgain : conflictSectionRemoved(_headingOf(k)),
+              undo: !isPage,
+            ),
+          ),
+      },
+      child: Container(
+        key: ValueKey('conflict-banner-${k.id}'),
+        padding: m
+            ? const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm)
+            : const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.md),
+        decoration: BoxDecoration(color: c.bgSecondary, border: Border(bottom: BorderSide(color: c.borderSubtle))),
+        child: m
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                text,
+                const Gap(Space.hair),
+                Align(alignment: Alignment.centerRight, child: actions),
+              ])
+            : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(child: text),
+                const Gap(Space.lg),
+                actions,
+              ]),
+      ),
     );
   }
 }
@@ -379,29 +403,36 @@ class _OtherVersion extends StatelessWidget {
     if (alt == null) return const SizedBox.shrink();
     final text = k.sides[alt].block?.text;
     final id = k.scope.block ?? '';
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_sideLabel(sync, k, alt), style: ts(context.type.uiSmall, c.textTertiary)),
-          if (text != null)
-            GestureDetector(
-              key: ValueKey('use-$id-$alt'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _resolve(context, k, _useSide(alt), message: _usedLine(sync, k, alt), undo: true),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.hair),
-                child: Text(text.isEmpty ? conflictEmptyBlock : text,
-                    style: ts(context.type.body, c.textTertiary)),
+    return Actions(
+      actions: {
+        _KeepConflictIntent: IntentAction<_KeepConflictIntent>(
+          (_, ctx) => _resolve(ctx, k, _keep()),
+        ),
+      },
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_sideLabel(sync, k, alt), style: ts(context.type.uiSmall, c.textTertiary)),
+            if (text != null)
+              GestureDetector(
+                key: ValueKey('use-$id-$alt'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _resolve(context, k, _useSide(alt), message: _usedLine(sync, k, alt), undo: true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.hair),
+                  child: Text(text.isEmpty ? conflictEmptyBlock : text,
+                      style: ts(context.type.body, c.textTertiary)),
+                ),
               ),
-            ),
-        ]),
-      ),
-      const Gap(Space.sm),
-      TextBtn(conflictOk,
-          key: ValueKey('keep-$id'),
-          onTap: () => _resolve(context, k, _keep()),
-          color: c.accentText),
-    ]);
+          ]),
+        ),
+        const Gap(Space.sm),
+        TextBtn(conflictOk,
+            key: ValueKey('keep-$id'),
+            intent: const _KeepConflictIntent(),
+            color: c.accentText),
+      ]),
+    );
   }
 }
 

@@ -138,7 +138,7 @@ class _TaskTitleDatesState extends State<TaskTitleDates> {
                   key: ValueKey('title-date-option-${taskDateString(date)}'),
                   icon: Ico.clock,
                   label: _label(date),
-                  onTap: () => Navigator.of(popoverContext).pop(date),
+                  intent: PickIntent<DateTime>(date),
                 ),
             ],
           ),
@@ -152,7 +152,16 @@ class _TaskTitleDatesState extends State<TaskTitleDates> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error) return TextBtn('Retry date', onTap: _load);
+    if (_error) {
+      return Actions(
+        actions: {
+          _RetryTitleDateIntent: IntentAction<_RetryTitleDateIntent>(
+            (_, _) => unawaited(_load()),
+          ),
+        },
+        child: TextBtn('Retry date', intent: const _RetryTitleDateIntent()),
+      );
+    }
     final taskPage = widget.page.pageType == taskType;
     final date = taskPage
         ? _task?.dateTime
@@ -160,7 +169,13 @@ class _TaskTitleDatesState extends State<TaskTitleDates> {
     if (date == null) return const SizedBox.shrink();
     final label = _label(date, timed: taskPage && (_task?.hasTime ?? false));
     final c = context.colors;
-    return Padding(
+    return Actions(
+      actions: {
+        _OpenMoreDatesIntent: IntentAction<_OpenMoreDatesIntent>(
+          (intent, ctx) => unawaited(_openOthers(ctx, intent.primary)),
+        ),
+      },
+      child: Padding(
       padding: const EdgeInsets.only(bottom: Space.md),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -191,15 +206,25 @@ class _TaskTitleDatesState extends State<TaskTitleDates> {
             ),
           ),
           if (!taskPage && _dates.length > 1)
-            Builder(
-              builder: (anchorContext) => TextBtn(
-                '+${_dates.length - 1}',
-                key: const ValueKey('note-title-more-dates'),
-                onTap: () => _openOthers(anchorContext, date),
-              ),
+            TextBtn(
+              '+${_dates.length - 1}',
+              key: const ValueKey('note-title-more-dates'),
+              intent: _OpenMoreDatesIntent(date),
             ),
         ],
       ),
+    ),
     );
   }
+}
+
+class _RetryTitleDateIntent extends Intent {
+  const _RetryTitleDateIntent();
+}
+
+class _OpenMoreDatesIntent extends ValueIntent {
+  const _OpenMoreDatesIntent(this.primary);
+  final DateTime primary;
+  @override
+  List<Object?> get props => [primary];
 }

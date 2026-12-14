@@ -141,12 +141,21 @@ def main():
     args = ap.parse_args()
     chrome = args.chrome
     s = SRC.read_text(encoding="utf-8")
-    cat_start = re.search(r'<g id="[^"]+" data-name="Notebook cat"', s).start()
+    cat_match = (
+        re.search(r'<g id="[^"]+" data-name="Notebook cat"', s)
+        or re.search(r'<g id="safe-fit"[^>]*>', s)
+    )
+    if cat_match is None:
+        raise ValueError("Could not find Notebook cat or safe-fit group in %s" % SRC)
+    cat_start = cat_match.start()
     cat_end = find_block_end(s, cat_start, "g")
     cat = s[cat_start:cat_end]
     assert s.count(cat) == 1
-    defs_start = s.index("<defs")
-    defs = s[defs_start:find_block_end(s, defs_start, "defs")]
+    if "<defs" in s:
+        defs_start = s.index("<defs")
+        defs = s[defs_start:find_block_end(s, defs_start, "defs")]
+    else:
+        defs = ""
     tmp = Path(tempfile.mkdtemp(prefix="icon-export-"))
 
     # 1. Glyph alone: bbox at canvas scale, viewBox with 4% padding.

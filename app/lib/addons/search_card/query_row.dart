@@ -141,14 +141,14 @@ class QueryRowTile extends StatelessWidget {
         ? StacksCheckbox(
             key: ValueKey('query-check-${hit.id}'),
             checked: done,
-            onChanged: (_) => tick(),
+            intent: (checked) => _TickQueryTaskIntent(checked),
           )
         : PageIcon(
             key: ValueKey('query-page-${hit.id}'),
             icon: pageIcon,
             size: IconSize.lg.px,
           );
-    return FocusFrame(
+    final row = FocusFrame(
       onActivate: tick ?? onOpen,
       borderRadius: BorderRadius.circular(Radii.sm),
       child: Hover(
@@ -197,7 +197,24 @@ class QueryRowTile extends StatelessWidget {
         ),
       ),
     );
+    if (tick == null) return row;
+    return Actions(
+      actions: {
+        _TickQueryTaskIntent: IntentAction<_TickQueryTaskIntent>(
+          (_, _) => tick(),
+        ),
+      },
+      child: row,
+    );
   }
+}
+
+class _TickQueryTaskIntent extends ValueIntent {
+  const _TickQueryTaskIntent(this.checked);
+  final bool checked;
+
+  @override
+  List<Object?> get props => [checked];
 }
 
 /// A board row's status ("Doing"). Pills are drawn only when [statusLabelOf]

@@ -59,29 +59,34 @@ class _PropPickerState extends State<_PropPicker> {
       for (final d in defs)
         if (!widget.exclude.contains(d.key) && (q.isEmpty || d.name.toLowerCase().contains(q))) d,
     ];
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      MenuField(
-        key: const ValueKey('prop-picker-search'),
-        placeholder: widget.placeholder,
-        autofocus: !context.touch,
-        onChanged: (s) => setState(() => q = s.trim().toLowerCase()),
-        onSubmitted: (_) {
-          if (shown.isNotEmpty) Navigator.of(context).pop(shown.first.key);
-        },
-      ),
-      const Gap(Space.xxs),
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < shown.length; i++)
-              dbItem(context, shown[i].name, shown[i].key == BuiltinKeys.title ? DbIco.title : propIcon(shown[i]),
-                  key: ValueKey('pick-${shown[i].name}'),
-                  selected: i == 0 && !context.touch,
-                  onTap: () => Navigator.of(context).pop(shown[i].key)),
-          ]),
+    return Actions(
+      actions: {
+        PickIntent<String>: IntentAction<PickIntent<String>>((i, c) => Navigator.of(c).pop(i.value)),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MenuField(
+          key: const ValueKey('prop-picker-search'),
+          placeholder: widget.placeholder,
+          autofocus: !context.touch,
+          onChanged: (s) => setState(() => q = s.trim().toLowerCase()),
+          onSubmitted: (_) {
+            if (shown.isNotEmpty) Navigator.of(context).pop(shown.first.key);
+          },
         ),
-      ),
-    ]);
+        const Gap(Space.xxs),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < shown.length; i++)
+                dbItem(context, shown[i].name, shown[i].key == BuiltinKeys.title ? DbIco.title : propIcon(shown[i]),
+                    key: ValueKey('pick-${shown[i].name}'),
+                    selected: i == 0 && !context.touch,
+                    intent: PickIntent(shown[i].key)),
+            ]),
+          ),
+        ),
+      ]),
+    );
   }
 }
 
@@ -173,62 +178,70 @@ class _RuleEditor extends StatelessWidget {
           store.updateView(v.copyWith(filter: Filters.ofRules(next)));
         }
 
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Padding(
-              padding: const EdgeInsets.only(left: Space.xxs),
-              child: Text(propName(store, r.prop), style: ts(context.type.uiSmall, context.colors.textSecondary)),
-            ),
-            const Gap(Space.xxs),
-            _OpButton(store: store, rule: r, onChanged: save),
-            const Spacer(),
-            Builder(
-              builder: (b) => IconBtn(Ico.more,
-                  key: const ValueKey('rule-more'),
+        return Actions(
+          actions: {
+            _RuleMenuIntent: IntentAction<_RuleMenuIntent>((_, btnCtx) async {
+              final pick = await showPanel<String>(
+                btnCtx,
+                globalRectOf(btnCtx),
+                (ctx) => Actions(
+                  actions: {
+                    PickIntent<String>: IntentAction<PickIntent<String>>((i, c) => Navigator.of(c).pop(i.value)),
+                  },
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const MenuItem(
+                        key: ValueKey('rule-delete'),
+                        label: 'Delete filter',
+                        icon: Ico.trash,
+                        intent: PickIntent('delete')),
+                    dbItem(ctx, 'Add to advanced filter', DbIco.filter,
+                        key: const ValueKey('rule-advanced'), intent: const PickIntent('advanced')),
+                  ]),
+                ),
+                width: 240,
+              );
+              if (pick == 'delete') {
+                final next = [...rules]..removeAt(index);
+                await store.updateView(v.copyWith(filter: Filters.ofRules(next), clearFilter: next.isEmpty));
+                if (context.mounted) Navigator.of(context).pop();
+              } else if (pick == 'advanced') {
+                await store.updateView(_withAdvanced(
+                    v.copyWith(filter: Filters.and([for (final x in rules) Filters.cond(x.prop, x.op, x.value)])), true));
+                if (context.mounted) {
+                  final rect = globalRectOf(context);
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  // At the "N rules" chip that replaced the rule's.
+                  final chip = await _chip(store, -1);
+                  if (chip != null && chip.mounted) {
+                    await showAdvancedFilter(chip, globalRectOf(chip), store);
+                  } else if (nav.mounted) {
+                    await showAdvancedFilter(nav.context, rect, store);
+                  }
+                }
+              }
+            }),
+          },
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Padding(
+                padding: const EdgeInsets.only(left: Space.xxs),
+                child: Text(propName(store, r.prop), style: ts(context.type.uiSmall, context.colors.textSecondary)),
+              ),
+              const Gap(Space.xxs),
+              _OpButton(store: store, rule: r, onChanged: save),
+              const Spacer(),
+              const IconBtn(Ico.more,
+                  key: ValueKey('rule-more'),
                   size: ControlSize.xs,
                   glyph: IconSize.sm,
                   semanticLabel: 'Rule options',
-                  onTap: () async {
-                    final pick = await showPanel<String>(
-                      b,
-                      globalRectOf(b),
-                      (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        MenuItem(
-                            key: const ValueKey('rule-delete'),
-                            label: 'Delete filter',
-                            icon: Ico.trash,
-                            onTap: () => Navigator.of(ctx).pop('delete')),
-                        dbItem(ctx, 'Add to advanced filter', DbIco.filter,
-                            key: const ValueKey('rule-advanced'), onTap: () => Navigator.of(ctx).pop('advanced')),
-                      ]),
-                      width: 240,
-                    );
-                    if (pick == 'delete') {
-                      final next = [...rules]..removeAt(index);
-                      await store.updateView(v.copyWith(filter: Filters.ofRules(next), clearFilter: next.isEmpty));
-                      if (context.mounted) Navigator.of(context).pop();
-                    } else if (pick == 'advanced') {
-                      await store.updateView(_withAdvanced(
-                          v.copyWith(filter: Filters.and([for (final x in rules) Filters.cond(x.prop, x.op, x.value)])), true));
-                      if (context.mounted) {
-                        final rect = globalRectOf(context);
-                        final nav = Navigator.of(context);
-                        nav.pop();
-                        // At the "N rules" chip that replaced the rule's.
-                        final chip = await _chip(store, -1);
-                        if (chip != null && chip.mounted) {
-                          await showAdvancedFilter(chip, globalRectOf(chip), store);
-                        } else if (nav.mounted) {
-                          await showAdvancedFilter(nav.context, rect, store);
-                        }
-                      }
-                    }
-                  }),
-            ),
+                  intent: _RuleMenuIntent()),
+            ]),
+            const Gap(Space.xxs),
+            if (opNeedsValue(r.op)) _valueInput(context, store, r, save),
           ]),
-          const Gap(Space.xxs),
-          if (opNeedsValue(r.op)) _valueInput(context, store, r, save),
-        ]);
+        );
       },
     );
   }
@@ -269,15 +282,20 @@ class _OpButton extends StatelessWidget {
           final op = await showPanel<FilterOp>(
             b,
             globalRectOf(b),
-            (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final o in ops)
-                MenuItem(
-                  key: ValueKey('op-${o.name}'),
-                  label: filterOpLabel(o, d?.kind),
-                  selected: o == rule.op,
-                  onTap: () => Navigator.of(ctx).pop(o),
-                ),
-            ]),
+            (ctx) => Actions(
+              actions: {
+                PickIntent<FilterOp>: IntentAction<PickIntent<FilterOp>>((i, c) => Navigator.of(c).pop(i.value)),
+              },
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final o in ops)
+                  MenuItem(
+                    key: ValueKey('op-${o.name}'),
+                    label: filterOpLabel(o, d?.kind),
+                    selected: o == rule.op,
+                    intent: PickIntent(o),
+                  ),
+              ]),
+            ),
             width: 220,
           );
           if (op == null) return;
@@ -328,35 +346,50 @@ class _AdvancedFilter extends StatelessWidget {
           store.updateView(empty ? v.copyWith(clearFilter: true) : v.copyWith(filter: next));
         }
 
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ..._rows(context, root, const [], save, root),
-          const Gap(Space.xxs),
-          Row(children: [
-            Builder(
-              builder: (b) => TextBtn('+ Add filter rule',
+        return Actions(
+          actions: {
+            _AddAdvRuleIntent: IntentAction<_AddAdvRuleIntent>((i, _) {
+              final target = i.path.isEmpty
+                  ? root
+                  : i.path.fold<Filter>(root, (node, idx) => node.children[idx]);
+              save(_replace(
+                root,
+                i.path,
+                Filter(kind: target.kind, children: [
+                  ...target.children,
+                  Filters.cond(BuiltinKeys.title, FilterOp.contains, Values.empty),
+                ]),
+              ));
+            }),
+            _AddAdvGroupIntent: IntentAction<_AddAdvGroupIntent>((_, _) => save(Filter(kind: root.kind, children: [
+                  ...root.children,
+                  Filters.or([Filters.cond(BuiltinKeys.title, FilterOp.contains, Values.empty)]),
+                ]))),
+            _DeleteAdvFilterIntent: IntentAction<_DeleteAdvFilterIntent>((_, ctx) {
+              store.updateView(_withAdvanced(v.copyWith(clearFilter: true), false));
+              Navigator.of(ctx).maybePop();
+            }),
+            _RemoveAdvRuleIntent: IntentAction<_RemoveAdvRuleIntent>((i, _) => save(_replace(root, i.path, null))),
+          },
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ..._rows(context, root, const [], save, root),
+            const Gap(Space.xxs),
+            Row(children: [
+              TextBtn('+ Add filter rule',
                   key: const ValueKey('adv-add-rule'),
                   color: context.colors.textSecondary,
-                  onTap: () => save(Filter(kind: root.kind, children: [
-                        ...root.children,
-                        Filters.cond(BuiltinKeys.title, FilterOp.contains, Values.empty),
-                      ]))),
-            ),
-            TextBtn('+ Add filter group',
-                key: const ValueKey('adv-add-group'),
-                color: context.colors.textSecondary,
-                onTap: () => save(Filter(kind: root.kind, children: [
-                      ...root.children,
-                      Filters.or([Filters.cond(BuiltinKeys.title, FilterOp.contains, Values.empty)]),
-                    ]))),
+                  intent: const _AddAdvRuleIntent([])),
+              TextBtn('+ Add filter group',
+                  key: const ValueKey('adv-add-group'),
+                  color: context.colors.textSecondary,
+                  intent: const _AddAdvGroupIntent()),
+            ]),
+            TextBtn('Delete filter',
+                key: const ValueKey('adv-delete'),
+                color: context.colors.inlineCodeText,
+                intent: const _DeleteAdvFilterIntent()),
           ]),
-          TextBtn('Delete filter',
-              key: const ValueKey('adv-delete'),
-              color: context.colors.inlineCodeText,
-              onTap: () {
-                store.updateView(_withAdvanced(v.copyWith(clearFilter: true), false));
-                Navigator.of(context).maybePop();
-              }),
-        ]);
+        );
       },
     );
   }
@@ -421,7 +454,7 @@ class _AdvancedFilter extends StatelessWidget {
               size: ControlSize.xs,
               glyph: IconSize.xs,
               semanticLabel: 'Remove rule',
-              onTap: () => save(_replace(root, p, null))),
+              intent: _RemoveAdvRuleIntent(p)),
         ]);
       } else {
         body = Container(
@@ -434,10 +467,7 @@ class _AdvancedFilter extends StatelessWidget {
             ..._rows(context, child, p, save, root),
             TextBtn('+ Add filter rule',
                 color: context.colors.textSecondary,
-                onTap: () => save(_replace(root, p, Filter(kind: child.kind, children: [
-                      ...child.children,
-                      Filters.cond(BuiltinKeys.title, FilterOp.contains, Values.empty),
-                    ])))),
+                intent: _AddAdvRuleIntent(p)),
           ]),
         );
       }
@@ -515,76 +545,127 @@ class _SortEditor extends StatelessWidget {
         final sorts = v.sorts;
         void save(List<SortSpec> next) =>
             store.updateView(v.copyWith(sorts: next));
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < sorts.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.hair),
-              child: Row(children: [
-                Builder(
-                  builder: (b) => ChipBtn(
-                    key: ValueKey('sort-prop-$i'),
-                    label: propName(store, sorts[i].prop),
-                    icon: propIconOf(store, sorts[i].prop),
-                    chevron: true,
-                    radius: Radii.md,
-                    onTap: () async {
-                      final key = await pickProperty(b, globalRectOf(b), store,
-                          placeholder: 'Sort by…', exclude: {for (final s in sorts) if (s.prop != sorts[i].prop) s.prop});
-                      if (key == null) return;
-                      final next = [...sorts];
-                      next[i] = SortSpec(prop: key, descending: sorts[i].descending);
-                      save(next);
-                    },
-                  ),
-                ),
-                const Gap(Space.xs),
-                Builder(
-                  builder: (b) => ChipBtn(
-                    key: ValueKey('sort-dir-$i'),
-                    label: sorts[i].descending ? 'Descending' : 'Ascending',
-                    chevron: true,
-                    radius: Radii.md,
-                    onTap: () async {
-                      final desc = await showPanel<bool>(
-                        b,
-                        globalRectOf(b),
-                        (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          MenuItem(key: const ValueKey('dir-asc'), label: 'Ascending', onTap: () => Navigator.of(ctx).pop(false)),
-                          MenuItem(key: const ValueKey('dir-desc'), label: 'Descending', onTap: () => Navigator.of(ctx).pop(true)),
-                        ]),
-                        width: 180,
-                      );
-                      if (desc == null) return;
-                      final next = [...sorts];
-                      next[i] = SortSpec(prop: sorts[i].prop, descending: desc);
-                      save(next);
-                    },
-                  ),
-                ),
-                const Spacer(),
-                IconBtn(Ico.close,
-                    key: ValueKey('sort-remove-$i'),
-                    size: ControlSize.xs,
-                    glyph: IconSize.xs,
-                    semanticLabel: 'Remove sort',
-                    onTap: () => save([...sorts]..removeAt(i))),
-              ]),
-            ),
-          const Gap(Space.xxs),
-          Builder(
-            builder: (b) => dbItem(context, 'Add sort', null, ico: Ico.plus, key: const ValueKey('sort-add'), onTap: () async {
-              final key = await pickProperty(b, globalRectOf(b), store,
+        return Actions(
+          actions: {
+            _RemoveSortIntent: IntentAction<_RemoveSortIntent>((i, _) => save([...sorts]..removeAt(i.index))),
+            _AddSortIntent: IntentAction<_AddSortIntent>((_, ctx) async {
+              final key = await pickProperty(ctx, globalRectOf(ctx), store,
                   placeholder: 'Sort by…', exclude: {for (final s in sorts) s.prop});
               if (key == null) return;
               save([...sorts, SortSpec(prop: key, descending: false)]);
             }),
-          ),
-          dbItem(context, 'Delete sort', null, ico: Ico.trash, key: const ValueKey('sort-delete'), onTap: () {
-            save(const []);
-            Navigator.of(context).maybePop();
-          }),
-        ]);
+            _DeleteSortIntent: IntentAction<_DeleteSortIntent>((_, ctx) {
+              save(const []);
+              Navigator.of(ctx).maybePop();
+            }),
+          },
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < sorts.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.hair),
+                child: Row(children: [
+                  Builder(
+                    builder: (b) => ChipBtn(
+                      key: ValueKey('sort-prop-$i'),
+                      label: propName(store, sorts[i].prop),
+                      icon: propIconOf(store, sorts[i].prop),
+                      chevron: true,
+                      radius: Radii.md,
+                      onTap: () async {
+                        final key = await pickProperty(b, globalRectOf(b), store,
+                            placeholder: 'Sort by…', exclude: {for (final s in sorts) if (s.prop != sorts[i].prop) s.prop});
+                        if (key == null) return;
+                        final next = [...sorts];
+                        next[i] = SortSpec(prop: key, descending: sorts[i].descending);
+                        save(next);
+                      },
+                    ),
+                  ),
+                  const Gap(Space.xs),
+                  Builder(
+                    builder: (b) => ChipBtn(
+                      key: ValueKey('sort-dir-$i'),
+                      label: sorts[i].descending ? 'Descending' : 'Ascending',
+                      chevron: true,
+                      radius: Radii.md,
+                      onTap: () async {
+                        final desc = await showPanel<bool>(
+                          b,
+                          globalRectOf(b),
+                          (ctx) => Actions(
+                            actions: {
+                              PickIntent<bool>: IntentAction<PickIntent<bool>>((i, c) => Navigator.of(c).pop(i.value)),
+                            },
+                            child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              MenuItem(key: ValueKey('dir-asc'), label: 'Ascending', intent: PickIntent(false)),
+                              MenuItem(key: ValueKey('dir-desc'), label: 'Descending', intent: PickIntent(true)),
+                            ]),
+                          ),
+                          width: 180,
+                        );
+                        if (desc == null) return;
+                        final next = [...sorts];
+                        next[i] = SortSpec(prop: sorts[i].prop, descending: desc);
+                        save(next);
+                      },
+                    ),
+                  ),
+                  const Spacer(),
+                  IconBtn(Ico.close,
+                      key: ValueKey('sort-remove-$i'),
+                      size: ControlSize.xs,
+                      glyph: IconSize.xs,
+                      semanticLabel: 'Remove sort',
+                      intent: _RemoveSortIntent(i)),
+                ]),
+              ),
+            const Gap(Space.xxs),
+            dbItem(context, 'Add sort', null, ico: Ico.plus, key: const ValueKey('sort-add'), intent: const _AddSortIntent()),
+            dbItem(context, 'Delete sort', null, ico: Ico.trash, key: const ValueKey('sort-delete'), intent: const _DeleteSortIntent()),
+          ]),
+        );
       },
     );
   }
+}
+
+class _AddSortIntent extends Intent {
+  const _AddSortIntent();
+}
+
+class _DeleteSortIntent extends Intent {
+  const _DeleteSortIntent();
+}
+
+class _RuleMenuIntent extends Intent {
+  const _RuleMenuIntent();
+}
+
+class _AddAdvRuleIntent extends ValueIntent {
+  const _AddAdvRuleIntent(this.path);
+  final List<int> path;
+  @override
+  List<Object?> get props => path;
+}
+
+class _AddAdvGroupIntent extends Intent {
+  const _AddAdvGroupIntent();
+}
+
+class _DeleteAdvFilterIntent extends Intent {
+  const _DeleteAdvFilterIntent();
+}
+
+class _RemoveAdvRuleIntent extends ValueIntent {
+  const _RemoveAdvRuleIntent(this.path);
+  final List<int> path;
+  @override
+  List<Object?> get props => path;
+}
+
+class _RemoveSortIntent extends ValueIntent {
+  const _RemoveSortIntent(this.index);
+  final int index;
+  @override
+  List<Object?> get props => [index];
 }

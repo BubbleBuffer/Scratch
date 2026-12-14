@@ -131,6 +131,12 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
                 return null;
               },
             ),
+            _AssignCardIntent: IntentAction<_AssignCardIntent>(
+              (_, _) => _assign(),
+            ),
+            _OpenNoteIntent: IntentAction<_OpenNoteIntent>(
+              (_, _) => widget.onOpenNote(),
+            ),
           },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.xl),
@@ -139,13 +145,13 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!widget.sheet)
-                  Align(
+                  const Align(
                     alignment: Alignment.centerRight,
                     child: IconBtn(
                       Ico.close,
-                      key: const ValueKey('kanban-panel-close'),
+                      key: ValueKey('kanban-panel-close'),
                       semanticLabel: 'Close',
-                      onTap: widget.onClose,
+                      intent: DismissIntent(),
                     ),
                   ),
                 Focus(
@@ -214,11 +220,11 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
                         ? const SizedBox.shrink()
                         : KeyedSubtree(
                             key: _assignKey,
-                            child: PrimaryButton(
-                              key: const ValueKey('kanban-panel-assign'),
+                            child: const PrimaryButton(
+                              key: ValueKey('kanban-panel-assign'),
                               label: 'Assign to Agent',
                               icon: Ico.sendHorizontal,
-                              onTap: _assign,
+                              intent: _AssignCardIntent(),
                             ),
                           ),
                   ),
@@ -237,10 +243,10 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
                     ),
                   ),
                 const Gap(Space.sm),
-                SecondaryButton(
-                  key: const ValueKey('kanban-panel-open-note'),
+                const SecondaryButton(
+                  key: ValueKey('kanban-panel-open-note'),
                   label: 'Open note',
-                  onTap: widget.onOpenNote,
+                  intent: _OpenNoteIntent(),
                 ),
               ],
             ),
@@ -339,19 +345,19 @@ class _RunActionsState extends State<_RunActions> {
     }
     if (state == AssignState.review && widget.onAccept != null) {
       children.add(
-        PrimaryButton(
-          key: const ValueKey('kanban-panel-accept'),
+        const PrimaryButton(
+          key: ValueKey('kanban-panel-accept'),
           label: 'Accept',
-          onTap: widget.onAccept!,
+          intent: _AcceptRunIntent(),
         ),
       );
     }
     if (state == AssignState.stalled && widget.onMarkFailed != null) {
       children.add(
-        SecondaryButton(
-          key: const ValueKey('kanban-panel-mark-failed'),
+        const SecondaryButton(
+          key: ValueKey('kanban-panel-mark-failed'),
           label: 'Mark failed',
-          onTap: widget.onMarkFailed!,
+          intent: _MarkFailedIntent(),
         ),
       );
     }
@@ -372,20 +378,36 @@ class _RunActionsState extends State<_RunActions> {
     }
     if (widget.hasSession && widget.onOpenSession != null) {
       children.add(
-        SecondaryButton(
-          key: const ValueKey('kanban-panel-open-session'),
+        const SecondaryButton(
+          key: ValueKey('kanban-panel-open-session'),
           label: 'Open session',
-          onTap: widget.onOpenSession!,
+          intent: _OpenSessionIntent(),
         ),
       );
     }
     if (children.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final child in children)
-          Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: child),
-      ],
+    return Actions(
+      actions: {
+        _AcceptRunIntent: IntentAction<_AcceptRunIntent>(
+          (_, _) => widget.onAccept?.call(),
+          enabled: (_) => widget.onAccept != null,
+        ),
+        _MarkFailedIntent: IntentAction<_MarkFailedIntent>(
+          (_, _) => widget.onMarkFailed?.call(),
+          enabled: (_) => widget.onMarkFailed != null,
+        ),
+        _OpenSessionIntent: IntentAction<_OpenSessionIntent>(
+          (_, _) => widget.onOpenSession?.call(),
+          enabled: (_) => widget.onOpenSession != null,
+        ),
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final child in children)
+            Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: child),
+        ],
+      ),
     );
   }
 }
@@ -502,4 +524,24 @@ class _ChoiceRowState extends State<_ChoiceRow> {
       ),
     );
   }
+}
+
+class _AssignCardIntent extends Intent {
+  const _AssignCardIntent();
+}
+
+class _OpenNoteIntent extends Intent {
+  const _OpenNoteIntent();
+}
+
+class _AcceptRunIntent extends Intent {
+  const _AcceptRunIntent();
+}
+
+class _MarkFailedIntent extends Intent {
+  const _MarkFailedIntent();
+}
+
+class _OpenSessionIntent extends Intent {
+  const _OpenSessionIntent();
 }

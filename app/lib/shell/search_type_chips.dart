@@ -5,6 +5,7 @@
 import 'package:bb_ui/search.dart' as bb;
 import 'package:flutter/widgets.dart';
 
+import '../ui/ui.dart';
 import 'addons.dart';
 import 'search_groups.dart';
 
@@ -20,6 +21,23 @@ String typeChipLabel(String value) => switch (value) {
             ?.label ??
         value,
 };
+
+class _ToggleTypeChipIntent extends ValueIntent {
+  const _ToggleTypeChipIntent(this.id, this.types);
+  final String id;
+  final Set<String> types;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class _RemoveTypeChipIntent extends ValueIntent {
+  const _RemoveTypeChipIntent(this.value);
+  final String value;
+
+  @override
+  List<Object?> get props => [value];
+}
 
 /// The type filter chips. All, Pages and Chats are fixed: each is selected
 /// when the query's type values are exactly its set. A query whose type
@@ -48,36 +66,44 @@ class SearchTypeChips extends StatelessWidget {
     final dynamicValues = matchesFixed
         ? const <String>[]
         : (active.toList()..sort());
-    return bb.SearchTypeChips(
-      chips: [
-        for (final (id, label, types) in fixed)
-          bb.SearchTypeChip(
-            id: id,
-            label: label,
-            selected: types.isEmpty
-                ? active.isEmpty
-                : _sameTypes(active, types),
-            onTap: () {
-              final selected = types.isEmpty
+    return Actions(
+      actions: {
+        _ToggleTypeChipIntent: IntentAction<_ToggleTypeChipIntent>((intent, _) {
+          final selected = intent.types.isEmpty
+              ? active.isEmpty
+              : _sameTypes(active, intent.types);
+          // Tapping the selected chip returns to All.
+          onPick(selected ? const {} : intent.types);
+        }),
+        _RemoveTypeChipIntent: IntentAction<_RemoveTypeChipIntent>(
+          (intent, _) => onPick({
+            for (final v in active)
+              if (v != intent.value) v,
+          }),
+        ),
+      },
+      child: bb.SearchTypeChips(
+        chips: [
+          for (final (id, label, types) in fixed)
+            bb.SearchTypeChip(
+              id: id,
+              label: label,
+              selected: types.isEmpty
                   ? active.isEmpty
-                  : _sameTypes(active, types);
-              // Tapping the selected chip returns to All.
-              onPick(selected ? const {} : types);
-            },
-          ),
-        for (final value in dynamicValues)
-          bb.SearchTypeChip(
-            id: 'value-$value',
-            label: typeChipLabel(value),
-            selected: true,
-            removable: true,
-            // Removing a dynamic chip drops only its own value.
-            onTap: () => onPick({
-              for (final v in active)
-                if (v != value) v,
-            }),
-          ),
-      ],
+                  : _sameTypes(active, types),
+              intent: _ToggleTypeChipIntent(id, types),
+            ),
+          for (final value in dynamicValues)
+            bb.SearchTypeChip(
+              id: 'value-$value',
+              label: typeChipLabel(value),
+              selected: true,
+              removable: true,
+              // Removing a dynamic chip drops only its own value.
+              intent: _RemoveTypeChipIntent(value),
+            ),
+        ],
+      ),
     );
   }
 }

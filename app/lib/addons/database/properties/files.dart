@@ -120,29 +120,44 @@ class _FilesEditorState extends State<_FilesEditor> {
     AttachmentNames.load(context.app.vault, ids);
     return ValueListenableBuilder<int>(
       valueListenable: AttachmentNames.changed,
-      builder: (context, _, _) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final id in ids)
-          MenuItem(
-            key: ValueKey('file-item-$id'),
-            label: AttachmentNames.of(id),
-            leading: DbIcon(DbIco.files, size: IconSize.md.px, color: c.iconSecondary),
-            trailing: Icon20(Ico.close, size: IconSize.xs, color: c.iconTertiary),
-            onTap: () => _set([...ids]..remove(id)),
-          ),
-        if (ids.isNotEmpty) const MenuSeparator(),
-        Builder(
-          builder: (b) => MenuItem(
-            key: const ValueKey('file-add'),
+      builder: (context, _, _) => Actions(
+        actions: {
+          _RemoveFileIntent: IntentAction<_RemoveFileIntent>((i, _) => _set([...ids]..remove(i.id))),
+          _AddFileIntent: IntentAction<_AddFileIntent>((_, ctx) async {
+            final id = await pickAttachment(ctx, globalRectOf(ctx), image: false);
+            if (id == null || !mounted || ids.contains(id)) return;
+            _set([...ids, id]);
+          }),
+        },
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final id in ids)
+            MenuItem(
+              key: ValueKey('file-item-$id'),
+              label: AttachmentNames.of(id),
+              leading: DbIcon(DbIco.files, size: IconSize.md.px, color: c.iconSecondary),
+              trailing: Icon20(Ico.close, size: IconSize.xs, color: c.iconTertiary),
+              intent: _RemoveFileIntent(id),
+            ),
+          if (ids.isNotEmpty) const MenuSeparator(),
+          const MenuItem(
+            key: ValueKey('file-add'),
             label: 'Add a file or image',
             icon: Ico.plus,
-            onTap: () async {
-              final id = await pickAttachment(b, globalRectOf(b), image: false);
-              if (id == null || !mounted || ids.contains(id)) return;
-              _set([...ids, id]);
-            },
+            intent: _AddFileIntent(),
           ),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
+}
+
+class _RemoveFileIntent extends ValueIntent {
+  const _RemoveFileIntent(this.id);
+  final String id;
+  @override
+  List<Object?> get props => [id];
+}
+
+class _AddFileIntent extends Intent {
+  const _AddFileIntent();
 }

@@ -1,14 +1,5 @@
-// Desktop sheets share one navigator. The routes retain their editor trees;
-// the shell paints the pile's chrome (the spine of the sheet below the top
-// one, the paper edges of older sheets and the fan-out list) above them so
-// those remain focusable.
-//
-// The pile has a fixed width: one page deep, the sheet fills the desk with a
-// 12 px margin; deeper, only the spine of the sheet directly below shows
-// (58 px), with up to three 4 px paper edges for the sheets under it. A hover
-// or a click on the pile fans it out as an overlay list.
+// Desktop & mobile route tracking + unified Back/Forward history.
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -16,8 +7,34 @@ import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
 import '../state/pages_store.dart';
-import '../state/tree_store.dart';
 import '../ui/ui.dart';
+
+enum NavKind { home, calendar, page }
+
+class NavEntry {
+  const NavEntry.home()
+    : kind = NavKind.home,
+      pageId = null,
+      title = 'Today';
+  const NavEntry.calendar()
+    : kind = NavKind.calendar,
+      pageId = null,
+      title = 'Calendar';
+  const NavEntry.page(String id, [this.title = ''])
+    : kind = NavKind.page,
+      pageId = id;
+
+  final NavKind kind;
+  final String? pageId;
+  final String title;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NavEntry && other.kind == kind && other.pageId == pageId;
+
+  @override
+  int get hashCode => Object.hash(kind, pageId);
+}
 
 class PageStackNavigator extends NavigatorObserver with ChangeNotifier {
   final List<Route<dynamic>> pages = [];
@@ -30,6 +47,59 @@ class PageStackNavigator extends NavigatorObserver with ChangeNotifier {
   final Map<String, ValueChanged<String>> revealBlocks = {};
   final Map<String, ValueChanged<List<String>>> highlightBlocks = {};
   final Map<String, List<String>> _pendingHighlights = {};
+
+  final List<NavEntry> _history = [const NavEntry.home()];
+  int _historyIndex = 0;
+  bool _replayingHistory = false;
+
+  static const int maxHistory = 50;
+
+  bool get canBack => _historyIndex > 0;
+  bool get canForward => _historyIndex + 1 < _history.length;
+  NavEntry get currentNav => _history[_historyIndex];
+  List<NavEntry> get history => List.unmodifiable(_history);
+
+  void recordNav(NavEntry entry) {
+    if (_replayingHistory) return;
+    if (_history[_historyIndex] == entry) {
+      if (entry.kind == NavKind.page &&
+          entry.title.isNotEmpty &&
+          entry.title != _history[_historyIndex].title) {
+        _history[_historyIndex] = entry;
+      }
+      return;
+    }
+    if (_historyIndex + 1 < _history.length) {
+      _history.removeRange(_historyIndex + 1, _history.length);
+    }
+    _history.add(entry);
+    if (_history.length > maxHistory) _history.removeAt(0);
+    _historyIndex = _history.length - 1;
+    _changed();
+  }
+
+  NavEntry? stepBack() {
+    if (!canBack) return null;
+    _historyIndex--;
+    _changed();
+    return _history[_historyIndex];
+  }
+
+  NavEntry? stepForward() {
+    if (!canForward) return null;
+    _historyIndex++;
+    _changed();
+    return _history[_historyIndex];
+  }
+
+  Future<T> runHistoryStep<T>(Future<T> Function() fn) async {
+    _replayingHistory = true;
+    try {
+      return await fn();
+    } finally {
+      _replayingHistory = false;
+    }
+  }
 
   /// Queue a target until its editor registers, without awaiting route close.
   void queueHighlights(String pageId, List<String> blocks) {
@@ -228,7 +298,7 @@ class PageLabel extends StatelessWidget {
   }
 }
 
-/// Home stays laid out beneath translucent page routes.
+/// Home stays laid out beneath open page routes.
 class PageStackHome extends StatelessWidget {
   const PageStackHome({super.key, required this.child});
   final Widget child;
@@ -237,8 +307,10 @@ class PageStackHome extends StatelessWidget {
     if (context.sizeClass.isCompact) return child;
     final stack = PageStackScope.of(context);
     final covered = stack.pages.isNotEmpty;
-    final animation = ModalRoute.of(context)?.secondaryAnimation;
-    return SheetCover(covered: covered, animation: animation, child: child);
+    return IgnorePointer(
+      ignoring: covered,
+      child: ExcludeSemantics(excluding: covered, child: child),
+    );
   }
 }
 
@@ -254,119 +326,26 @@ class SheetCover extends StatelessWidget {
   final Animation<double>? animation;
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    Widget surface(double progress) => Stack(
-      children: [
-        IgnorePointer(
-          ignoring: covered || progress > 0,
-          child: ExcludeSemantics(excluding: covered, child: child),
-        ),
-        if (progress > 0)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ColoredBox(
-                color: (c.dark ? PageDim.dark : c.textPrimary)
-                    .withValues(alpha: (c.dark ? PageDim.darkAlpha : PageDim.lightAlpha) * progress),
-              ),
-            ),
-          ),
-      ],
-    );
-    if (animation == null) return surface(covered ? 1 : 0);
-    return AnimatedBuilder(
-      animation: animation!,
-      builder: (_, _) =>
-          surface(covered && animation!.isDismissed ? 1 : animation!.value),
+    return IgnorePointer(
+      ignoring: covered,
+      child: ExcludeSemantics(excluding: covered, child: child),
     );
   }
 }
 
-SpacePatch? _patchOf(PagesStore pages, String id, AppColors c) {
-  final ancestors = pages.ancestors(id);
-  return spacePatch(
-    ancestors.isEmpty ? pages.meta(id)?.color : ancestors.first.color,
-    c.dark ? Brightness.dark : Brightness.light,
-  );
-}
-
-/// Global spines are outside the inactive routes' FocusScopes.
-class PageStackChrome extends StatefulWidget {
+/// Desktop keyboard Escape handler for closing the active page back to Home.
+class PageStackChrome extends StatelessWidget {
   const PageStackChrome({super.key, required this.child});
   final Widget child;
 
-  /// How long the pointer rests on the pile before it fans out.
+  /// Retained constant for existing references.
   static const fanDelay = Duration(milliseconds: 300);
 
   @override
-  State<PageStackChrome> createState() => _PageStackChromeState();
-}
-
-class _PageStackChromeState extends State<PageStackChrome> {
-  bool _fan = false;
-  Timer? _hover;
-  FocusNode? _before;
-  final _fanFocus = FocusNode(debugLabel: 'stack-fan');
-
-  @override
-  void dispose() {
-    _hover?.cancel();
-    _fanFocus.dispose();
-    super.dispose();
-  }
-
-  void _openFan() {
-    _hover?.cancel();
-    if (_fan) return;
-    _before = FocusManager.instance.primaryFocus;
-    setState(() => _fan = true);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _fan) _fanFocus.requestFocus();
-    });
-  }
-
-  void _closeFan() {
-    _hover?.cancel();
-    if (!_fan) return;
-    setState(() => _fan = false);
-    final before = _before;
-    _before = null;
-    if (before != null && before.context != null && before.canRequestFocus) {
-      before.requestFocus();
-    }
-  }
-
-  void _hoverStart() {
-    _hover?.cancel();
-    _hover = Timer(PageStackChrome.fanDelay, _openFan);
-  }
-
-  void _hoverEnd() => _hover?.cancel();
-
-  @override
   Widget build(BuildContext context) {
-    if (context.sizeClass.isCompact) return widget.child;
-    // No store scope before the vault opens: there is no pile to show yet.
-    final tree = context.maybeWatch<TreeStore>();
-    if (tree == null) return widget.child;
-    final stack = PageStackScope.of(context);
-    final pages = context.watch<PagesStore>();
-    final rail = tree.sidebarCollapsed ? 0.0 : tree.sidebarWidth;
-    final c = context.colors;
-    final depth = stack.pages.length;
-    final showPile =
-        depth >= 2 &&
-        stack.currentRoute != null &&
-        stack.idOf(stack.currentRoute!) != null;
-    if (!showPile && _fan) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => _closeFan());
-    }
-    String titleOf(String id) =>
-        pages.meta(id)?.title ?? stack.titles[id] ?? '';
-    final edges = PileGeometry.edges(depth);
-    final spineLeft = rail + PileGeometry.spineLeft(depth);
-    final below = depth >= 2 ? stack.pages[depth - 2] : null;
-    final belowId = below == null ? null : stack.idOf(below)!;
-
+    if (context.sizeClass.isCompact) return child;
+    final stack = PageStackScope.maybeOf(context);
+    if (stack == null) return child;
     return Focus(
       onKeyEvent: (_, event) {
         if (event is! KeyDownEvent ||
@@ -383,404 +362,7 @@ class _PageStackChromeState extends State<PageStackChrome> {
         stack.navigator?.maybePop();
         return KeyEventResult.handled;
       },
-      child: Stack(
-        children: [
-          Positioned.fill(child: widget.child),
-          if (showPile) ...[
-            for (var i = 0; i < edges; i++)
-              Positioned(
-                left: rail + PileGeometry.margin + i * PileGeometry.edge,
-                top: PileGeometry.margin,
-                bottom: 0,
-                width: PileGeometry.edge,
-                child: MouseRegion(
-                  key: ValueKey('stack-edge-$i'),
-                  cursor: SystemMouseCursors.click,
-                  onEnter: (_) => _hoverStart(),
-                  onExit: (_) => _hoverEnd(),
-                  child: Semantics(
-                    button: true,
-                    label: 'List every open page',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _openFan,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.bgPrimary,
-                          borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(Radii.sm),
-                          ),
-                          border: Border(
-                            top: BorderSide(color: c.border),
-                            left: BorderSide(color: c.border),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            Positioned(
-              left: spineLeft,
-              top: PileGeometry.margin,
-              bottom: 0,
-              width: PileGeometry.spine,
-              child: _SpineFade(
-                route: below!,
-                child: MouseRegion(
-                  onEnter: (_) => _hoverStart(),
-                  onExit: (_) => _hoverEnd(),
-                  child: _Spine(
-                    id: belowId!,
-                    title: titleOf(belowId),
-                    icon: pages.meta(belowId)?.icon,
-                    patch: _patchOf(pages, belowId, c),
-                    surface: c.bgPrimary,
-                    onTap: () {
-                      _closeFan();
-                      stack.popTo(below);
-                    },
-                    onFan: _openFan,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (_fan && showPile) ...[
-            Positioned.fill(
-              // A Listener, not a GestureDetector: a tap recognizer here is the
-              // top entry in the gesture arena and would reject the tap that
-              // the button underneath (the sidebar's feedback button, say)
-              // needs. The barrier closes on pointer down and lets the hit
-              // through, so that button's own tap still fires.
-              child: Listener(
-                key: const ValueKey('stack-fan-barrier'),
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: (_) => _closeFan(),
-                child: const SizedBox.expand(),
-              ),
-            ),
-            Positioned(
-              left: spineLeft + PileGeometry.spine + Space.xs,
-              top: PileGeometry.margin + Space.sm,
-              child: Focus(
-                focusNode: _fanFocus,
-                onKeyEvent: (_, event) {
-                  if (event is KeyDownEvent &&
-                      event.logicalKey == LogicalKeyboardKey.escape) {
-                    _closeFan();
-                    return KeyEventResult.handled;
-                  }
-                  return KeyEventResult.ignored;
-                },
-                child: FocusTraversalGroup(
-                  child: _FanList(
-                    entries: [
-                      for (final route in stack.pages.reversed)
-                        (
-                          route,
-                          stack.idOf(route)!,
-                          titleOf(stack.idOf(route)!),
-                          pages.meta(stack.idOf(route)!)?.icon,
-                          _patchOf(pages, stack.idOf(route)!, c),
-                        ),
-                      if (stack.home != null)
-                        (stack.home!, 'home', 'Home', null, null),
-                    ],
-                    top: stack.pages.last,
-                    onPick: (route) {
-                      _closeFan();
-                      if (!identical(route, stack.pages.last)) {
-                        stack.popTo(route);
-                      }
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SpineFade extends StatelessWidget {
-  const _SpineFade({required this.route, required this.child});
-  final Route<dynamic> route;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final animation = route is PageRoute
-        ? (route as PageRoute).secondaryAnimation
-        : null;
-    if (animation == null) return child;
-    return AnimatedBuilder(
-      animation: animation,
       child: child,
-      builder: (_, child) => Opacity(
-        opacity: animation.isDismissed ? 1 : animation.value,
-        child: child,
-      ),
-    );
-  }
-}
-
-class _OpenFanIntent extends Intent {
-  const _OpenFanIntent();
-}
-
-/// The spine of the sheet below the top one: a click pops to it, Enter
-/// fans the pile out.
-class _Spine extends StatefulWidget {
-  const _Spine({
-    required this.id,
-    required this.title,
-    required this.icon,
-    required this.surface,
-    required this.onTap,
-    required this.onFan,
-    this.patch,
-  });
-  final String id, title;
-  final String? icon;
-  final Color surface;
-  final VoidCallback onTap, onFan;
-  final SpacePatch? patch;
-
-  @override
-  State<_Spine> createState() => _SpineState();
-}
-
-class _SpineState extends State<_Spine> {
-  bool _hover = false, _focus = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final patch = widget.patch;
-    final fill = patch?.fill ?? widget.surface;
-    const radius = BorderRadius.only(topLeft: PileGeometry.corner);
-    final label = pageLabel(
-      PageStackScope.maybeOf(context),
-      widget.id,
-      widget.title,
-      firstLine: context.watch<PagesStore>().meta(widget.id)?.firstLine ?? '',
-    );
-    final style = tsDisplay(
-      context.type.title,
-      patch?.ink ?? c.textPrimary,
-    );
-    return Semantics(
-      button: true,
-      label: 'Back to ${label.text}',
-      hint: 'Press Enter to list every open page',
-      child: FocusableActionDetector(
-        onShowFocusHighlight: (v) => setState(() => _focus = v),
-        onShowHoverHighlight: (v) => setState(() => _hover = v),
-        mouseCursor: SystemMouseCursors.click,
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): _OpenFanIntent(),
-          SingleActivator(LogicalKeyboardKey.numpadEnter): _OpenFanIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-        },
-        actions: {
-          _OpenFanIntent: CallbackAction<_OpenFanIntent>(
-            onInvoke: (_) {
-              widget.onFan();
-              return null;
-            },
-          ),
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onTap();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          key: ValueKey('stack-spine-${widget.id}'),
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              color: _hover
-                  ? Color.alphaBlend(
-                      (patch?.ink ?? c.accent).withValues(alpha: Alpha.tint),
-                      fill,
-                    )
-                  : fill,
-            ),
-            foregroundDecoration: _focus
-                ? BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(color: c.focus, width: Stroke.bold),
-                  )
-                : null,
-            padding: const EdgeInsets.only(top: Space.lg, bottom: Space.lg),
-            child: Column(
-              children: [
-                Container(
-                  width: PileGeometry.spineTile,
-                  height: PileGeometry.spineTile,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: patch?.fill ?? c.bgSecondary,
-                    borderRadius: Radii.ctl,
-                    border: patch == null ? Border.all(color: c.border) : null,
-                  ),
-                  child: PageIcon(
-                    icon: widget.icon,
-                    size: IconSize.lg.px,
-                    color: patch?.ink ?? c.iconSecondary,
-                  ),
-                ),
-                const Gap(Space.md),
-                Flexible(
-                  child: RotatedBox(
-                    quarterTurns: 3,
-                    child: Container(
-                      // Moss needs its original backing to preserve AA on hover.
-                      padding: patch?.fill == ProfileColors.light.spacePatchMossFill
-                          ? const EdgeInsets.symmetric(
-                              horizontal: Space.xxs,
-                              vertical: Space.hair,
-                            )
-                          : EdgeInsets.zero,
-                      decoration: BoxDecoration(
-                        color: patch?.fill == ProfileColors.light.spacePatchMossFill
-                            ? patch!.fill
-                            : kTransparent,
-                        borderRadius: BorderRadius.circular(Radii.sm),
-                      ),
-                      child: Text(
-                        label.text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: label.firstLine
-                            ? style.copyWith(fontStyle: FontStyle.italic)
-                            : style,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Every sheet of the pile, top first, then Home.
-class _FanList extends StatelessWidget {
-  const _FanList({
-    required this.entries,
-    required this.top,
-    required this.onPick,
-  });
-  final List<(Route<dynamic>, String, String, String?, SpacePatch?)> entries;
-  final Route<dynamic> top;
-  final ValueChanged<Route<dynamic>> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ty = context.type;
-    final maxH = MediaQuery.sizeOf(context).height - 2 * PileGeometry.margin;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: math.max(120, maxH - 40)),
-      child: MenuSurface(
-        key: const ValueKey('stack-fan'),
-        width: Widths.panel,
-        padding: const EdgeInsets.all(Space.xs),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const MenuHeader('Open pages'),
-              for (final (i, e) in entries.indexed)
-                Builder(
-                  builder: (context) {
-                    final label = e.$2 == 'home'
-                        ? (text: 'Home', firstLine: false)
-                        : pageLabelOf(context, e.$2, e.$3);
-                    final style = ts(
-                      ty.ui,
-                      c.textPrimary,
-                      weight: identical(e.$1, top) ? Weight.strong : Weight.regular,
-                    );
-                    return Semantics(
-                      button: true,
-                      selected: identical(e.$1, top),
-                      label: e.$2 == 'home'
-                          ? 'Go to Home'
-                          : 'Go to ${label.text}',
-                      excludeSemantics: true,
-                      child: Hover(
-                        key: ValueKey('stack-fan-entry-${e.$2}'),
-                        onTap: () => onPick(e.$1),
-                        selected: identical(e.$1, top),
-                        radius: Radii.sm,
-                        lift: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: ControlSize.md.height),
-                          child: Row(
-                            children: [
-                              if (e.$2 == 'home')
-                                SizedBox(
-                                  width: SpaceTile.size,
-                                  height: SpaceTile.size,
-                                  child: Center(
-                                    child: Icon20(
-                                      Ico.home,
-                                      size: IconSize.md,
-                                      color: c.iconSecondary,
-                                    ),
-                                  ),
-                                )
-                              else
-                                SpaceIconTile(
-                                  icon: e.$4,
-                                  patch: e.$5,
-                                  glyphSize: IconSize.sm.px,
-                                  color: c.iconSecondary,
-                                ),
-                              const Gap(Space.sm),
-                              Expanded(
-                                child: Text(
-                                  label.text,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: label.firstLine
-                                      ? firstLineStyle(style, c.textTertiary)
-                                      : style,
-                                ),
-                              ),
-                              if (i == 0)
-                                Text(
-                                  'On top',
-                                  style: ts(
-                                    ty.uiSmall,
-                                    c.textTertiary,
-                                    weight: Weight.regular,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

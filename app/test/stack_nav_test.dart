@@ -136,7 +136,7 @@ void main() {
       expect(t.style!.fontStyle, FontStyle.italic);
       expect(t.style!.color, anyOf(c.textTertiary, c.railMuted));
     }
-    // So do its spine under the next sheet and that sheet's breadcrumb.
+    // So does the next page's breadcrumb.
     final ed = tester.state<PageEditorState>(
       find.byWidgetPredicate(
         (w) => w is PageScreen && w.pageId == id && w.snapshot == null,
@@ -144,13 +144,6 @@ void main() {
     );
     ed.openPage(s.pages['Budget']!);
     await settle(tester);
-    expect(
-      find.descendant(
-        of: key('stack-spine-$id'),
-        matching: find.text('Groceries for the week'),
-      ),
-      findsOneWidget,
-    );
     for (final where in [
       key('sidebar'),
       key('stack-sheet-${s.pages['Budget']}'),

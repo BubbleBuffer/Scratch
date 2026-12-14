@@ -34,15 +34,20 @@ final galleryView = ViewType(
           final p = await showPanel<String>(
             ctx,
             rect,
-            (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final id in const ['none', 'cover', 'content'])
-                MenuItem(
-                  key: ValueKey('preview-$id'),
-                  label: _previewLabel(id),
-                  trailing: cfg.previewFor(ViewKind.gallery) == id ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary) : null,
-                  onTap: () => Navigator.of(c).pop(id),
-                ),
-            ]),
+            (c) => Actions(
+              actions: {
+                PickIntent<String>: IntentAction<PickIntent<String>>((i, ctx) => Navigator.of(ctx).pop(i.value)),
+              },
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final id in const ['none', 'cover', 'content'])
+                  MenuItem(
+                    key: ValueKey('preview-$id'),
+                    label: _previewLabel(id),
+                    trailing: cfg.previewFor(ViewKind.gallery) == id ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary) : null,
+                    intent: PickIntent(id),
+                  ),
+              ]),
+            ),
             width: 220,
           );
           if (p != null) await a.store.updateConfig(a.view, (c) => c.preview = p);
@@ -55,15 +60,20 @@ final galleryView = ViewType(
           final s = await showPanel<CardSize>(
             ctx,
             rect,
-            (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final v in CardSize.values)
-                MenuItem(
-                  key: ValueKey('size-${v.name}'),
-                  label: _sizeLabel(v),
-                  trailing: cfg.cardSize == v ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary) : null,
-                  onTap: () => Navigator.of(c).pop(v),
-                ),
-            ]),
+            (c) => Actions(
+              actions: {
+                PickIntent<CardSize>: IntentAction<PickIntent<CardSize>>((i, ctx) => Navigator.of(ctx).pop(i.value)),
+              },
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final v in CardSize.values)
+                  MenuItem(
+                    key: ValueKey('size-${v.name}'),
+                    label: _sizeLabel(v),
+                    trailing: cfg.cardSize == v ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary) : null,
+                    intent: PickIntent(v),
+                  ),
+              ]),
+            ),
             width: 220,
           );
           if (s != null) await a.store.updateConfig(a.view, (c) => c.cardSize = s);

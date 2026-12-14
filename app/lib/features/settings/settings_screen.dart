@@ -189,55 +189,57 @@ class MobileSettingsScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final mq = MediaQuery.of(context);
-    return ColoredBox(
-      color: c.bgPrimary,
-      child: Padding(
-        padding: EdgeInsets.only(top: mq.padding.top),
-        child: Column(children: [
-          SizedBox(
-            height: Layout.topbarHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
-              child: crumb
-                  ? Row(children: [
-                      Hover(
-                        key: const ValueKey('back'),
-                        onTap: () => Navigator.of(context).maybePop(),
-                        lift: 0,
-                        padding: const EdgeInsets.fromLTRB(Space.xs, 0, Space.md, 0),
-                        child: Semantics(
-                          button: true,
-                          label: 'Back to $title',
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: SettingsFrame.topBar),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              SIcon(Sx.chevronLeft, size: IconSize.lg, color: c.textSecondary),
-                              const Gap(Space.hair),
-                              Text(title, style: ts(context.type.title, c.textSecondary, weight: Weight.strong)),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ])
-                  : Row(children: [
-                      IconBtn(Ico.chevronLeft,
+    return RouteDismissActions(
+      child: ColoredBox(
+        color: c.bgPrimary,
+        child: Padding(
+          padding: EdgeInsets.only(top: mq.padding.top),
+          child: Column(children: [
+            SizedBox(
+              height: Layout.topbarHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
+                child: crumb
+                    ? Row(children: [
+                        Hover(
                           key: const ValueKey('back'),
                           onTap: () => Navigator.of(context).maybePop(),
-                          size: ControlSize.xl,
-                          glyph: IconSize.xl,
-                          color: c.iconPrimary,
-                          semanticLabel: 'Back'),
-                      Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display))),
-                    ]),
+                          lift: 0,
+                          padding: const EdgeInsets.fromLTRB(Space.xs, 0, Space.md, 0),
+                          child: Semantics(
+                            button: true,
+                            label: 'Back to $title',
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: SettingsFrame.topBar),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                SIcon(Sx.chevronLeft, size: IconSize.lg, color: c.textSecondary),
+                                const Gap(Space.hair),
+                                Text(title, style: ts(context.type.title, c.textSecondary, weight: Weight.strong)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ])
+                    : Row(children: [
+                        IconBtn(Ico.chevronLeft,
+                            key: const ValueKey('back'),
+                            intent: const DismissIntent(),
+                            size: ControlSize.xl,
+                            glyph: IconSize.xl,
+                            color: c.iconPrimary,
+                            semanticLabel: 'Back'),
+                        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display))),
+                      ]),
+              ),
             ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(padded ? Layout.gutter : 0, Space.sm, padded ? Layout.gutter : 0, mq.padding.bottom + SettingsFrame.endPadding),
-              child: body,
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(padded ? Layout.gutter : 0, Space.sm, padded ? Layout.gutter : 0, mq.padding.bottom + SettingsFrame.endPadding),
+                child: body,
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }

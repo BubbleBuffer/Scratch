@@ -74,17 +74,24 @@ Future<AiRunner?> showTriageRunnerChoice(
   if (MediaQuery.sizeOf(context).width < _sheetBelow) {
     return showSheet<AiRunner>(
       context,
-      (ctx) => SheetSurface(
-        children: [
-          SheetHeader(triageIntro(projectTitle)),
-          for (final r in list.runners)
-            SheetItem(
-              key: ValueKey('triage-runner-${r.id}'),
-              label: _label(r, list),
-              selected: r.id == list.defaultRunnerId,
-              onTap: () => Navigator.of(ctx).pop(r),
-            ),
-        ],
+      (ctx) => Actions(
+        actions: {
+          PickIntent<AiRunner>: IntentAction<PickIntent<AiRunner>>(
+            (intent, c) => Navigator.of(c).pop(intent.value),
+          ),
+        },
+        child: SheetSurface(
+          children: [
+            SheetHeader(triageIntro(projectTitle)),
+            for (final r in list.runners)
+              SheetItem(
+                key: ValueKey('triage-runner-${r.id}'),
+                label: _label(r, list),
+                selected: r.id == list.defaultRunnerId,
+                intent: PickIntent<AiRunner>(r),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -109,6 +116,14 @@ String _state(AiRunner r) => r.kind == AiRunnerKind.hub
 String _label(AiRunner r, AiRunnerList list) =>
     '${r.name} · ${_state(r)}${r.id == list.defaultRunnerId ? ' · default' : ''}';
 
+class _PickTriageRunnerIntent extends ValueIntent {
+  const _PickTriageRunnerIntent(this.runner);
+  final AiRunner runner;
+
+  @override
+  List<Object?> get props => [runner.id];
+}
+
 class _RunnerChoice extends StatelessWidget {
   const _RunnerChoice({
     required this.list,
@@ -124,56 +139,63 @@ class _RunnerChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    return Padding(
-      padding: const EdgeInsets.all(Space.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Run Triage on', style: ts(ty.ui, c.textPrimary, weight: Weight.strong)),
-          const Gap(Space.xxs),
-          Text(
-            triageIntro(projectTitle),
-            style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular),
-          ),
-          const Gap(Space.sm),
-          for (final r in list.runners)
-            PanelRow(
-              key: ValueKey('triage-runner-${r.id}'),
-              onTap: () => onPick(r),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: TriageSize.runner),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            r.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ts(ty.ui, c.textPrimary, weight: Weight.regular),
-                          ),
-                          Text(
-                            _state(r),
-                            style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular),
-                          ),
-                        ],
+    return Actions(
+      actions: {
+        _PickTriageRunnerIntent: IntentAction<_PickTriageRunnerIntent>(
+          (intent, _) => onPick(intent.runner),
+        ),
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Run Triage on', style: ts(ty.ui, c.textPrimary, weight: Weight.strong)),
+            const Gap(Space.xxs),
+            Text(
+              triageIntro(projectTitle),
+              style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular),
+            ),
+            const Gap(Space.sm),
+            for (final r in list.runners)
+              PanelRow(
+                key: ValueKey('triage-runner-${r.id}'),
+                intent: _PickTriageRunnerIntent(r),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: TriageSize.runner),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ts(ty.ui, c.textPrimary, weight: Weight.regular),
+                            ),
+                            Text(
+                              _state(r),
+                              style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (r.id == list.defaultRunnerId)
-                      Text(
-                        'Default',
-                        style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular),
-                      ),
-                  ],
+                      if (r.id == list.defaultRunnerId)
+                        Text(
+                          'Default',
+                          style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          const Gap(Space.xxs),
-        ],
+            const Gap(Space.xxs),
+          ],
+        ),
       ),
     );
   }

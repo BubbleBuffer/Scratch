@@ -2,7 +2,7 @@
   "version": 1,
   "template": "android-adaptive",
   "sourceDocument": "scratch.svg",
-  "sourceRevision": 5,
+  "sourceRevision": 6,
   "sizes": {
     "android": [
       48,
@@ -59,7 +59,7 @@
   ],
   "glyph": {
     "heightPercent": 80,
-    "adaptiveScale": 0.659705,
+    "adaptiveScale": 0.990411,
     "adaptiveSafeZoneDiameterPercent": 61.11
   }
 }

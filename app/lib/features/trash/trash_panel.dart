@@ -34,6 +34,14 @@ Future<void> showTrash(BuildContext context, {Rect? anchor}) async {
   );
 }
 
+class _PurgeTrashPageIntent extends ValueIntent {
+  const _PurgeTrashPageIntent(this.item);
+  final TrashedPage item;
+
+  @override
+  List<Object?> get props => [item.page.id];
+}
+
 class TrashPanel extends StatefulWidget {
   const TrashPanel({super.key});
 
@@ -122,57 +130,64 @@ class _TrashPanelState extends State<TrashPanel> {
         if (q.isEmpty || t.page.title.toLowerCase().contains(q)) t,
     ];
     final gutter = m ? Layout.gutter : Space.md;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: EdgeInsets.fromLTRB(gutter, m ? Space.xxs : Space.md, gutter, Space.xs),
-        child: InputBox(
-          height: context.metrics.field.height,
-          child: Row(children: [
-            Icon20(Ico.search, size: m ? IconSize.md : IconSize.xs, color: c.iconTertiary),
-            const Gap(Space.xs),
-            Expanded(
-              child: PlainField(
-                key: const ValueKey('trash-search'),
-                controller: _ctl,
-                focusNode: _focus,
-                autofocus: !m,
-                style: ts(m ? ty.body : ty.ui, c.textPrimary, weight: Weight.regular),
-                placeholder: 'Search pages in Trash',
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-          ]),
+    return Actions(
+      actions: {
+        _PurgeTrashPageIntent: IntentAction<_PurgeTrashPageIntent>(
+          (intent, _) => _purge(intent.item),
         ),
-      ),
-      Expanded(
-        child: _items == null
-            ? const SizedBox.shrink()
-            : items.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.xl),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon20(Ico.trash, size: IconSize.xxl, color: c.iconTertiary),
-                        const Gap(Space.sm),
-                        Text(q.isEmpty ? 'Trash is empty' : 'No matches',
-                            key: const ValueKey('trash-empty'), style: ts(ty.ui, c.textSecondary, weight: Weight.regular)),
-                      ]),
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(gutter, m ? Space.xxs : Space.md, gutter, Space.xs),
+          child: InputBox(
+            height: context.metrics.field.height,
+            child: Row(children: [
+              Icon20(Ico.search, size: m ? IconSize.md : IconSize.xs, color: c.iconTertiary),
+              const Gap(Space.xs),
+              Expanded(
+                child: PlainField(
+                  key: const ValueKey('trash-search'),
+                  controller: _ctl,
+                  focusNode: _focus,
+                  autofocus: !m,
+                  style: ts(m ? ty.body : ty.ui, c.textPrimary, weight: Weight.regular),
+                  placeholder: 'Search pages in Trash',
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        Expanded(
+          child: _items == null
+              ? const SizedBox.shrink()
+              : items.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(Space.xl),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Icon20(Ico.trash, size: IconSize.xxl, color: c.iconTertiary),
+                          const Gap(Space.sm),
+                          Text(q.isEmpty ? 'Trash is empty' : 'No matches',
+                              key: const ValueKey('trash-empty'), style: ts(ty.ui, c.textSecondary, weight: Weight.regular)),
+                        ]),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.symmetric(horizontal: m ? 0 : Space.xxs, vertical: Space.hair),
+                      itemCount: items.length,
+                      itemBuilder: (context, i) => _row(context, items[i], _path(pages, items[i].page.parent),
+                          _firstLine(pages, items[i].page.id)),
                     ),
-                  )
-                : ListView.builder(
-                    padding: EdgeInsets.symmetric(horizontal: m ? 0 : Space.xxs, vertical: Space.hair),
-                    itemCount: items.length,
-                    itemBuilder: (context, i) => _row(context, items[i], _path(pages, items[i].page.parent),
-                        _firstLine(pages, items[i].page.id)),
-                  ),
-      ),
-      Container(
-        padding: EdgeInsets.symmetric(horizontal: gutter, vertical: Space.sm),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.borderSubtle))),
-        child: Text('Pages in the trash stay until you delete them forever.',
-            style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular)),
-      ),
-    ]);
+        ),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: gutter, vertical: Space.sm),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.borderSubtle))),
+          child: Text('Pages in the trash stay until you delete them forever.',
+              style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular)),
+        ),
+      ]),
+    );
   }
 
   Widget _row(BuildContext context, TrashedPage t, String? path, String firstLine) {
@@ -182,7 +197,6 @@ class _TrashPanelState extends State<TrashPanel> {
     final p = t.page;
     return PanelRow(
       key: ValueKey('trash-row-${p.id}'),
-      onTap: () {},
       padding: EdgeInsets.symmetric(horizontal: m ? Layout.gutter : Space.xs),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: m ? TrashSize.rowTouch : (path == null ? TrashSize.row : TrashSize.rowWithPath)),
@@ -214,7 +228,7 @@ class _TrashPanelState extends State<TrashPanel> {
               semanticLabel: 'Restore'),
           IconBtn(Ico.trash,
               key: ValueKey('trash-delete-${p.id}'),
-              onTap: () => _purge(t),
+              intent: _PurgeTrashPageIntent(t),
               size: m ? ControlSize.xl : ControlSize.xs,
               glyph: m ? IconSize.lg : IconSize.sm,
               color: c.iconSecondary,

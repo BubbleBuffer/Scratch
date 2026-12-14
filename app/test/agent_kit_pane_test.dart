@@ -19,6 +19,7 @@ import 'package:notes_app/addons/agent/kit_commands.dart';
 import 'package:notes_app/addons/agent/kit_hooks.dart';
 import 'package:notes_app/state/editor_focus.dart';
 import 'package:notes_app/features/settings/controls.dart' show SelectButton;
+import 'package:notes_app/ui/ui.dart' show valueHandler;
 
 import 'agent_chat_partb_test.dart' show showWidget;
 import 'agent_test.dart'
@@ -120,7 +121,11 @@ void _paneTests() {
     expect(picker().value.id, 'codex/one');
 
     // On the draft the store keeps the pick.
-    picker().onChanged!(picker().options.last);
+    valueHandler<KitChoice>(
+      tester.element(key('agent-model')),
+      picker().intent,
+      picker().value,
+    )!(picker().options.last);
     await settle(tester);
     expect(store.modelOf(null), 'codex/two');
     expect(picker().value.id, 'codex/two');
@@ -131,7 +136,11 @@ void _paneTests() {
       () => store.createSession(title: 'Pick'),
     ))!;
     await settle(tester);
-    picker().onChanged!(picker().options.first);
+    valueHandler<KitChoice>(
+      tester.element(key('agent-model')),
+      picker().intent,
+      picker().value,
+    )!(picker().options.first);
     await settleUntil(tester, () => store.modelOf(chat.id) == 'codex/one');
     expect(picker().value.id, 'codex/one');
     expect(store.error, isNull);

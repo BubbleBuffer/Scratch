@@ -746,7 +746,7 @@ class _BoardColumnState extends State<_BoardColumn> {
                   glyph: IconSize.sm,
                   color: c.iconTertiary,
                   semanticLabel: 'Move column left',
-                  onTap: () => b._moveColumn(g.id, -1),
+                  intent: _MoveColumnIntent(g.id, -1),
                 ),
                 IconBtn(
                   Ico.chevronRight,
@@ -755,22 +755,20 @@ class _BoardColumnState extends State<_BoardColumn> {
                   glyph: IconSize.sm,
                   color: c.iconTertiary,
                   semanticLabel: 'Move column right',
-                  onTap: () => b._moveColumn(g.id, 1),
+                  intent: _MoveColumnIntent(g.id, 1),
                 ),
               ],
               if (b.widget.columnMenu != null ||
                   source.renameColumn != null ||
                   _canDelete)
-                Builder(
-                  builder: (bc) => IconBtn(
-                    Ico.more,
-                    key: ValueKey('group-menu-$label'),
-                    size: ControlSize.xs,
-                    glyph: IconSize.sm,
-                    color: c.iconTertiary,
-                    semanticLabel: 'Group options',
-                    onTap: () => _groupMenu(bc),
-                  ),
+                IconBtn(
+                  Ico.more,
+                  key: ValueKey('group-menu-$label'),
+                  size: ControlSize.xs,
+                  glyph: IconSize.sm,
+                  color: c.iconTertiary,
+                  semanticLabel: 'Group options',
+                  intent: _OpenColumnMenuIntent(g.id),
                 ),
               IconBtn(
                 Ico.plus,
@@ -779,7 +777,7 @@ class _BoardColumnState extends State<_BoardColumn> {
                 glyph: IconSize.sm,
                 color: c.iconTertiary,
                 semanticLabel: b.widget.addCardLabel,
-                onTap: () => source.addCard(context, g.id),
+                intent: _AddColumnCardIntent(g.id),
               ),
             ],
           ],
@@ -856,18 +854,31 @@ class _BoardColumnState extends State<_BoardColumn> {
             );
     }
 
-    return Container(
-      key: ValueKey('board-col-$label'),
-      width: widget.width,
-      padding: const EdgeInsets.fromLTRB(Space.sm, Space.hair, Space.sm, Space.xs),
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [header, cards],
+    return Actions(
+      actions: {
+        _MoveColumnIntent: IntentAction<_MoveColumnIntent>(
+          (intent, _) => b._moveColumn(intent.columnId, intent.delta),
+        ),
+        _OpenColumnMenuIntent: IntentAction<_OpenColumnMenuIntent>(
+          (_, ctx) => _groupMenu(ctx),
+        ),
+        _AddColumnCardIntent: IntentAction<_AddColumnCardIntent>(
+          (intent, ctx) => source.addCard(ctx, intent.columnId),
+        ),
+      },
+      child: Container(
+        key: ValueKey('board-col-$label'),
+        width: widget.width,
+        padding: const EdgeInsets.fromLTRB(Space.sm, Space.hair, Space.sm, Space.xs),
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(Radii.lg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [header, cards],
+        ),
       ),
     );
   }
@@ -887,34 +898,35 @@ class _BoardColumnState extends State<_BoardColumn> {
     }
   }
 
-  void _columnMenu(BuildContext anchor) {
-    showPopover<void>(
+  Future<void> _columnMenu(BuildContext anchor) async {
+    final action = await showPopover<_ColumnMenuAction>(
       anchor,
       globalRectOf(anchor),
       (ctx) => MenuList(
         width: Widths.popover,
         children: [
           if (source.renameColumn != null)
-            MenuItem(
-              key: const ValueKey('group-rename'),
+            const MenuItem(
+              key: ValueKey('group-rename'),
               label: 'Rename',
-              onTap: () {
-                Navigator.of(ctx).pop();
-                setState(() => _renaming = true);
-              },
+              intent: PickIntent(_ColumnMenuAction.rename),
             ),
-          MenuItem(
-            key: const ValueKey('group-delete'),
+          const MenuItem(
+            key: ValueKey('group-delete'),
             label: 'Delete column',
             danger: true,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              _deleteColumn();
-            },
+            intent: PickIntent(_ColumnMenuAction.delete),
           ),
         ],
       ),
     );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _ColumnMenuAction.rename:
+        setState(() => _renaming = true);
+      case _ColumnMenuAction.delete:
+        await _deleteColumn();
+    }
   }
 
   Future<void> _deleteColumn() async {
@@ -1033,4 +1045,31 @@ class _ColumnTitleEditorState extends State<_ColumnTitleEditor> {
     textInputAction: TextInputAction.done,
     onSubmitted: (title) => widget.onSubmitted(title.trim()),
   );
+}
+
+enum _ColumnMenuAction { rename, delete }
+
+class _MoveColumnIntent extends ValueIntent {
+  const _MoveColumnIntent(this.columnId, this.delta);
+  final String columnId;
+  final int delta;
+
+  @override
+  List<Object?> get props => [columnId, delta];
+}
+
+class _OpenColumnMenuIntent extends ValueIntent {
+  const _OpenColumnMenuIntent(this.columnId);
+  final String columnId;
+
+  @override
+  List<Object?> get props => [columnId];
+}
+
+class _AddColumnCardIntent extends ValueIntent {
+  const _AddColumnCardIntent(this.columnId);
+  final String columnId;
+
+  @override
+  List<Object?> get props => [columnId];
 }

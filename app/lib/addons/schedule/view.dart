@@ -719,6 +719,8 @@ class _StatusBand extends StatelessWidget {
         health == ScheduleHealth.runnerOff ||
         health == ScheduleHealth.paused ||
         health == ScheduleHealth.needsAcceptance;
+    final busy = c.busy;
+    final paused = health == ScheduleHealth.paused;
     final actions = _actionButtons(c, health, compact: !context.touch);
     return Container(
       key: const ValueKey('schedule-status-band'),
@@ -762,12 +764,28 @@ class _StatusBand extends StatelessWidget {
               // IntrinsicWidth keeps each button at its own width; the shared
               // secondary button centres its label and would otherwise fill
               // the row, stacking the buttons.
-              child: Wrap(
-                spacing: Space.sm,
-                runSpacing: Space.sm,
-                children: [
-                  for (final action in actions) IntrinsicWidth(child: action),
-                ],
+              child: Actions(
+                actions: {
+                  _AcceptScheduleIntent: IntentAction<_AcceptScheduleIntent>(
+                    (_, _) => c.accept(),
+                  ),
+                  _TogglePauseScheduleIntent:
+                      IntentAction<_TogglePauseScheduleIntent>(
+                        (_, _) => c.setPaused(!paused),
+                        enabled: (_) => !busy,
+                      ),
+                  _RunScheduleNowIntent: IntentAction<_RunScheduleNowIntent>(
+                    (_, _) => c.runNow(),
+                    enabled: (_) => !busy,
+                  ),
+                },
+                child: Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    for (final action in actions) IntrinsicWidth(child: action),
+                  ],
+                ),
               ),
             ),
           ],
@@ -880,10 +898,17 @@ class _LastRunText extends StatelessWidget {
           ),
         ),
         if (page != null)
-          TextBtn(
-            'Open note',
-            key: const ValueKey('schedule-open-last'),
-            onTap: () => openPage(context, page, ''),
+          Actions(
+            actions: {
+              _OpenLastRunNoteIntent: IntentAction<_OpenLastRunNoteIntent>(
+                (intent, ctx) => openPage(ctx, intent.pageId, ''),
+              ),
+            },
+            child: TextBtn(
+              'Open note',
+              key: const ValueKey('schedule-open-last'),
+              intent: _OpenLastRunNoteIntent(page),
+            ),
           ),
       ],
     );
@@ -901,7 +926,6 @@ List<Widget> _actionButtons(
 }) {
   if (c.def.runner == null) return const [];
   final height = compact ? ControlSize.lg : ControlSize.xl;
-  final busy = c.busy;
   final paused = health == ScheduleHealth.paused;
   if (health == ScheduleHealth.needsAcceptance) {
     return [
@@ -909,7 +933,7 @@ List<Widget> _actionButtons(
         key: const ValueKey('schedule-accept'),
         label: 'Accept',
         size: height,
-        onTap: () => c.accept(),
+        intent: const _AcceptScheduleIntent(),
       ),
     ];
   }
@@ -920,13 +944,13 @@ List<Widget> _actionButtons(
         key: const ValueKey('schedule-pause'),
         label: paused ? 'Resume' : 'Pause',
         size: height,
-        onTap: busy ? null : () => c.setPaused(!paused),
+        intent: const _TogglePauseScheduleIntent(),
       ),
       SecondaryButton(
         key: const ValueKey('schedule-run-now'),
         label: 'Run now',
         size: height,
-        onTap: busy ? null : () => c.runNow(),
+        intent: const _RunScheduleNowIntent(),
       ),
     ];
   }
@@ -964,4 +988,24 @@ String _ago(DateTime? seen, DateTime now) {
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
   if (d.inHours < 24) return '${d.inHours} h ago';
   return '${d.inDays} days ago';
+}
+
+class _OpenLastRunNoteIntent extends ValueIntent {
+  const _OpenLastRunNoteIntent(this.pageId);
+  final String pageId;
+
+  @override
+  List<Object?> get props => [pageId];
+}
+
+class _AcceptScheduleIntent extends Intent {
+  const _AcceptScheduleIntent();
+}
+
+class _TogglePauseScheduleIntent extends Intent {
+  const _TogglePauseScheduleIntent();
+}
+
+class _RunScheduleNowIntent extends Intent {
+  const _RunScheduleNowIntent();
 }

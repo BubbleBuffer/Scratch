@@ -244,7 +244,7 @@ void main() {
       expect(find.byType(PageScreen), findsNothing);
       await selectDay(tester, DateTime(2026, 10, 8));
       expect(await dayNote(tester, DateTime(2026, 10, 8)), isNull);
-      expect(key('capture-field'), findsOneWidget);
+      expect(key('today-note-card'), findsOneWidget);
     });
 
     appTest(
@@ -284,7 +284,7 @@ void main() {
           contains('Plan the garden tomorrow'),
         );
         expect(starter(), findsNothing);
-        expect(key('capture-field'), findsOneWidget);
+        expect(key('today-note-card'), findsOneWidget);
 
         // Opening the document releases the inline session and preserves edits.
         await tester.ensureVisible(key('today-note-open-page'));

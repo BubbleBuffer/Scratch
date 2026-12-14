@@ -298,6 +298,10 @@ class _NotesAppState extends State<NotesApp> {
   }
 }
 
+class _UseDefaultVaultIntent extends Intent {
+  const _UseDefaultVaultIntent();
+}
+
 class _Boot extends StatelessWidget {
   const _Boot({
     required this.seeding,
@@ -320,15 +324,26 @@ class _Boot extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
+    final useDefault = onUseDefault;
     if (error != null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(Space.xl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('Could not open the vault:\n$error', style: ts(ty.ui, c.textPrimary)),
-            if (onUseDefault != null) ...[
+            if (useDefault != null) ...[
               const Gap(Space.md),
-              TextBtn('Open the default vault instead', onTap: onUseDefault),
+              Actions(
+                actions: {
+                  _UseDefaultVaultIntent: IntentAction<_UseDefaultVaultIntent>(
+                    (_, _) => useDefault(),
+                  ),
+                },
+                child: const TextBtn(
+                  'Open the default vault instead',
+                  intent: _UseDefaultVaultIntent(),
+                ),
+              ),
             ],
           ]),
         ),

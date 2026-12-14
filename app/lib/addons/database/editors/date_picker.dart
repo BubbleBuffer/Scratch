@@ -126,109 +126,120 @@ class _DatePickerState extends State<DatePicker> {
       );
     }
 
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        field(start, startMin, false),
-        if (end != null) ...[const Gap(Space.xs), field(end, endMin, true)],
-      ]),
-      const Gap(Space.sm),
-      Row(children: [
-        const Gap(Space.xs),
-        Expanded(
-            child: Text('${monthName(month.month)} ${month.year}',
-                key: const ValueKey('date-month'), style: ts(ty.ui, c.textPrimary, weight: Weight.strong))),
-        TextBtn('Today', size: ControlSize.xs, color: c.textSecondary, onTap: () => setState(() => month = Day(today.year, today.month, 1))),
-        IconBtn(Ico.chevronLeft,
-            key: const ValueKey('date-prev'),
-            size: ControlSize.xs,
-            glyph: IconSize.sm,
-            onTap: () => setState(() => month = _addMonths(month, -1)),
-            semanticLabel: 'Previous month'),
-        IconBtn(Ico.chevronRight,
-            key: const ValueKey('date-next'),
-            size: ControlSize.xs,
-            glyph: IconSize.sm,
-            onTap: () => setState(() => month = _addMonths(month, 1)),
-            semanticLabel: 'Next month'),
-      ]),
-      const Gap(Space.xxs),
-      Row(children: [
-        for (final w in ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])
-          Expanded(child: Center(child: Text(w, style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular)))),
-      ]),
-      for (var week = 0; week < 6; week++)
-        Row(children: [
-          for (var i = 0; i < 7; i++)
-            Expanded(child: _dayCell(context, gridStart.add(week * 7 + i), today, cell)),
-        ]),
-      const Gap(Space.xxs),
-      const MenuSeparator(),
-      if (!widget.dayOnly) MenuItem(
-        key: const ValueKey('date-end-toggle'),
-        label: 'End date',
-        onTap: () {
+    return Actions(
+      actions: {
+        _TodayMonthIntent: IntentAction<_TodayMonthIntent>((_, _) => setState(() => month = Day(today.year, today.month, 1))),
+        _StepMonthIntent: IntentAction<_StepMonthIntent>((i, _) => setState(() => month = _addMonths(month, i.delta))),
+        _ToggleEndDateIntent: IntentAction<_ToggleEndDateIntent>((_, _) {
           setState(() {
             end = end == null ? (start ?? today) : null;
             editingEnd = end != null;
           });
           _emit();
-        },
-        trailing: Toggle(on: end != null),
-      ),
-      if (!widget.dayOnly) MenuItem(
-        key: const ValueKey('date-time-toggle'),
-        label: 'Include time',
-        onTap: () {
+        }),
+        _ToggleTimeIntent: IntentAction<_ToggleTimeIntent>((_, _) {
           setState(() => hasTime = !hasTime);
           _emit();
-        },
-        trailing: Toggle(on: hasTime),
-      ),
-      if (hasTime)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.sm, Space.hair, Space.sm, Space.xxs),
-          child: Row(children: [
-            Expanded(
-              child: MenuField(
-                key: const ValueKey('date-start-time'),
-                initial: _fmtMin(startMin),
-                onSubmitted: (s) {
-                  final v = _parseMin(s);
-                  if (v != null) setState(() => startMin = v);
-                  _emit();
-                },
-              ),
-            ),
-            if (end != null) ...[
-              const Gap(Space.xs),
-              Expanded(
-                child: MenuField(
-                  key: const ValueKey('date-end-time'),
-                  initial: _fmtMin(endMin),
-                  onSubmitted: (s) {
-                    final v = _parseMin(s);
-                    if (v != null) setState(() => endMin = v);
-                    _emit();
-                  },
-                ),
-              ),
-            ],
-          ]),
-        ),
-      const MenuSeparator(),
-      MenuItem(
-        key: const ValueKey('date-clear'),
-        label: widget.clearLabel,
-        onTap: () {
+        }),
+        _ClearDateIntent: IntentAction<_ClearDateIntent>((_, ctx) {
           setState(() {
             start = null;
             end = null;
           });
           _emit();
-          Navigator.of(context).maybePop();
-        },
-      ),
-    ]);
+          Navigator.of(ctx).maybePop();
+        }),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          field(start, startMin, false),
+          if (end != null) ...[const Gap(Space.xs), field(end, endMin, true)],
+        ]),
+        const Gap(Space.sm),
+        Row(children: [
+          const Gap(Space.xs),
+          Expanded(
+              child: Text('${monthName(month.month)} ${month.year}',
+                  key: const ValueKey('date-month'), style: ts(ty.ui, c.textPrimary, weight: Weight.strong))),
+          TextBtn('Today', size: ControlSize.xs, color: c.textSecondary, intent: const _TodayMonthIntent()),
+          const IconBtn(Ico.chevronLeft,
+              key: ValueKey('date-prev'),
+              size: ControlSize.xs,
+              glyph: IconSize.sm,
+              intent: _StepMonthIntent(-1),
+              semanticLabel: 'Previous month'),
+          const IconBtn(Ico.chevronRight,
+              key: ValueKey('date-next'),
+              size: ControlSize.xs,
+              glyph: IconSize.sm,
+              intent: _StepMonthIntent(1),
+              semanticLabel: 'Next month'),
+        ]),
+        const Gap(Space.xxs),
+        Row(children: [
+          for (final w in ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])
+            Expanded(child: Center(child: Text(w, style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular)))),
+        ]),
+        for (var week = 0; week < 6; week++)
+          Row(children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(child: _dayCell(context, gridStart.add(week * 7 + i), today, cell)),
+          ]),
+        const Gap(Space.xxs),
+        const MenuSeparator(),
+        if (!widget.dayOnly)
+          MenuItem(
+            key: const ValueKey('date-end-toggle'),
+            label: 'End date',
+            intent: const _ToggleEndDateIntent(),
+            trailing: Toggle(on: end != null),
+          ),
+        if (!widget.dayOnly)
+          MenuItem(
+            key: const ValueKey('date-time-toggle'),
+            label: 'Include time',
+            intent: const _ToggleTimeIntent(),
+            trailing: Toggle(on: hasTime),
+          ),
+        if (hasTime)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.sm, Space.hair, Space.sm, Space.xxs),
+            child: Row(children: [
+              Expanded(
+                child: MenuField(
+                  key: const ValueKey('date-start-time'),
+                  initial: _fmtMin(startMin),
+                  onSubmitted: (s) {
+                    final v = _parseMin(s);
+                    if (v != null) setState(() => startMin = v);
+                    _emit();
+                  },
+                ),
+              ),
+              if (end != null) ...[
+                const Gap(Space.xs),
+                Expanded(
+                  child: MenuField(
+                    key: const ValueKey('date-end-time'),
+                    initial: _fmtMin(endMin),
+                    onSubmitted: (s) {
+                      final v = _parseMin(s);
+                      if (v != null) setState(() => endMin = v);
+                      _emit();
+                    },
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        const MenuSeparator(),
+        MenuItem(
+          key: const ValueKey('date-clear'),
+          label: widget.clearLabel,
+          intent: const _ClearDateIntent(),
+        ),
+      ]),
+    );
   }
 
   Widget _dayCell(BuildContext context, Day d, Day today, double size) {
@@ -295,4 +306,27 @@ int? _parseMin(String s) {
   }
   if (h > 23 || min > 59) return null;
   return h * 60 + min;
+}
+
+class _TodayMonthIntent extends Intent {
+  const _TodayMonthIntent();
+}
+
+class _StepMonthIntent extends ValueIntent {
+  const _StepMonthIntent(this.delta);
+  final int delta;
+  @override
+  List<Object?> get props => [delta];
+}
+
+class _ToggleEndDateIntent extends Intent {
+  const _ToggleEndDateIntent();
+}
+
+class _ToggleTimeIntent extends Intent {
+  const _ToggleTimeIntent();
+}
+
+class _ClearDateIntent extends Intent {
+  const _ClearDateIntent();
 }

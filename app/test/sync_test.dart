@@ -242,7 +242,7 @@ void main() {
       await tapAndSettle(tester, key('back'));
       await tapAndSettle(tester, key('back'));
       await closeMobileTreeWithBack(tester);
-      expect(key('capture-field'), findsOneWidget);
+      expect(key('today-note-card'), findsOneWidget);
       expect(key('sync-indicator'), findsOneWidget);
       await expandAllPages(tester);
       await settleUntil(tester, () => find.text('Made on the desktop').evaluate().isNotEmpty);

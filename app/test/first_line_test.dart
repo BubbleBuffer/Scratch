@@ -65,25 +65,24 @@ void main() {
       () => key('tree-$untitled').evaluate().isNotEmpty,
     );
 
-    // The rail and All pages disclosure, without the page ever opening.
+    // The sidebar and search overlay, without the page ever opening.
     expectStandIn(tester, key('tree-$untitled'));
     await expandAllPages(tester);
-    final pageBrowser = find.byWidgetPredicate(
-      (widget) =>
-          widget is CustomScrollView && widget.scrollDirection == Axis.vertical,
+    await tester.enterText(
+      find.descendant(
+        of: key('search-field'),
+        matching: find.byType(EditableText),
+      ),
+      'Groceries',
     );
-    final browserLabel = find.descendant(
-      of: pageBrowser,
+    await settle(tester);
+    final hitLabel = find.descendant(
+      of: key('hit-$untitled'),
       matching: find.text(line),
     );
-    expectStandIn(
-      tester,
-      find.ancestor(of: browserLabel, matching: find.byType(Hover)).first,
-    );
-    expect(
-      tester.widget<Text>(browserLabel).style!.color,
-      tester.element(browserLabel).colors.textTertiary,
-    );
+    expect(hitLabel, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
     // A page without body text keeps "Untitled", upright.
     final none = find.descendant(
       of: key('tree-$blank'),

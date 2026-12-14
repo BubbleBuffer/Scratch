@@ -136,13 +136,25 @@ class DatabaseViewState extends State<DatabaseView> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => widget.blocks
-          ? _blocksFrame(context)
-          : widget.inline
-              ? _inlineFrame(context)
-              : _pageFrame(context),
+    return Actions(
+      actions: {
+        _AddViewIntent: IntentAction<_AddViewIntent>((_, ctx) => showAddView(ctx, store)),
+        _OpenSearchIntent: IntentAction<_OpenSearchIntent>((_, _) => setState(() => _searching = true)),
+        _ClearSearchIntent: IntentAction<_ClearSearchIntent>((_, _) {
+          _search.clear();
+          store.setSearch('');
+          setState(() => _searching = false);
+        }),
+        _MobileSearchIntent: IntentAction<_MobileSearchIntent>((_, ctx) => _mobileSearch(ctx)),
+      },
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => widget.blocks
+            ? _blocksFrame(context)
+            : widget.inline
+                ? _inlineFrame(context)
+                : _pageFrame(context),
+      ),
     );
   }
 
@@ -385,15 +397,13 @@ class DatabaseViewState extends State<DatabaseView> {
                 ),
               )
             else
-              Builder(
-                builder: (b) => IconBtn(Ico.plus,
-                    key: const ValueKey('add-view'),
-                    size: ControlSize.sm,
-                    glyph: IconSize.sm,
-                    semanticLabel: 'Add a view',
-                    color: context.colors.iconTertiary,
-                    onTap: () => showAddView(b, store)),
-              ),
+              IconBtn(Ico.plus,
+                  key: const ValueKey('add-view'),
+                  size: ControlSize.sm,
+                  glyph: IconSize.sm,
+                  semanticLabel: 'Add a view',
+                  color: context.colors.iconTertiary,
+                  intent: const _AddViewIntent()),
           ]),
           ),
         ),
@@ -434,13 +444,19 @@ class DatabaseViewState extends State<DatabaseView> {
   Future<void> _moreViews(BuildContext anchor, List<ViewDef> rest) => showPanel<void>(
         anchor,
         globalRectOf(anchor),
-        (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final v in rest)
-            dbItem(ctx, v.name, layoutIcon(v.kind), key: ValueKey('more-view-${v.name}'), onTap: () {
-              Navigator.of(ctx).pop();
-              store.selectView(v.id);
+        (ctx) => Actions(
+          actions: {
+            _SelectMoreViewIntent: IntentAction<_SelectMoreViewIntent>((i, c) {
+              Navigator.of(c).pop();
+              store.selectView(i.viewId);
             }),
-        ]),
+          },
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final v in rest)
+              dbItem(ctx, v.name, layoutIcon(v.kind),
+                  key: ValueKey('more-view-${v.name}'), intent: _SelectMoreViewIntent(v.id)),
+          ]),
+        ),
         width: 240,
       );
 
@@ -486,11 +502,12 @@ class DatabaseViewState extends State<DatabaseView> {
                 onChanged: store.setSearch,
               ),
             ),
-            IconBtn(Ico.close, size: ControlSize.xs, glyph: IconSize.xs, color: c.iconTertiary, semanticLabel: 'Clear search', onTap: () {
-              _search.clear();
-              store.setSearch('');
-              setState(() => _searching = false);
-            }),
+            IconBtn(Ico.close,
+                size: ControlSize.xs,
+                glyph: IconSize.xs,
+                color: c.iconTertiary,
+                semanticLabel: 'Clear search',
+                intent: const _ClearSearchIntent()),
           ]),
         )
       else
@@ -500,7 +517,7 @@ class DatabaseViewState extends State<DatabaseView> {
             glyph: IconSize.sm,
             color: c.iconTertiary,
             semanticLabel: 'Search',
-            onTap: () => setState(() => _searching = true)),
+            intent: const _OpenSearchIntent()),
       const Gap(Space.hair),
       Builder(
         builder: (b) => DbIconBtn(DbIco.sliders,
@@ -696,7 +713,7 @@ class DatabaseViewState extends State<DatabaseView> {
             glyph: IconSize.lg,
             color: c.iconSecondary,
             semanticLabel: 'Search',
-            onTap: () => _mobileSearch(context)),
+            intent: const _MobileSearchIntent()),
         Builder(
           builder: (b) => DbIconBtn(DbIco.filter,
               key: const ValueKey('db-filter'),
@@ -762,11 +779,13 @@ class _ViewsSheetRoute extends PopupRoute<void> {
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final mq = MediaQuery.of(context);
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ListenableBuilder(
-        listenable: db.store,
-        builder: (context, _) => _ViewsSheet(db: db, height: mq.size.height - mq.padding.top - Space.lg),
+    return RouteDismissActions(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ListenableBuilder(
+          listenable: db.store,
+          builder: (context, _) => _ViewsSheet(db: db, height: mq.size.height - mq.padding.top - Space.lg),
+        ),
       ),
     );
   }
@@ -811,7 +830,10 @@ class _ViewsSheet extends StatelessWidget {
               bottom: 0,
               child: Center(
                 child: TextBtn('Done',
-                    key: const ValueKey('views-done'), size: ControlSize.xl, color: c.accent, onTap: () => Navigator.of(context).pop()),
+                    key: const ValueKey('views-done'),
+                    size: ControlSize.xl,
+                    color: c.accent,
+                    intent: const DismissIntent()),
               ),
             ),
           ]),
@@ -887,4 +909,27 @@ class _ViewsSheet extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _AddViewIntent extends Intent {
+  const _AddViewIntent();
+}
+
+class _OpenSearchIntent extends Intent {
+  const _OpenSearchIntent();
+}
+
+class _ClearSearchIntent extends Intent {
+  const _ClearSearchIntent();
+}
+
+class _MobileSearchIntent extends Intent {
+  const _MobileSearchIntent();
+}
+
+class _SelectMoreViewIntent extends ValueIntent {
+  const _SelectMoreViewIntent(this.viewId);
+  final String viewId;
+  @override
+  List<Object?> get props => [viewId];
 }

@@ -14,7 +14,7 @@ import 'agent_screen.dart';
 /// The route name of the Agent screen.
 const agentRouteName = '/agent';
 
-/// Opens the Agent screen over Home, including Android's Hub sign-in state.
+/// Opens the Agent screen over the current route (mobile) or Home (desktop).
 Future<void> openAgent(BuildContext context) async {
   final app = AppScope.maybeOf(context);
   if (app == null || !AgentStore.of(app).enabled) return;
@@ -22,20 +22,24 @@ Future<void> openAgent(BuildContext context) async {
       PageStackScope.maybeOf(context)?.navigator ?? Navigator.of(context);
   final sheets = PageStackScope.of(context);
   if (sheets.currentRoute?.settings.name == agentRouteName) return;
-  nav.popUntil((r) => r.isFirst);
+  if (!context.sizeClass.isCompact) {
+    nav.popUntil((r) => r.isFirst);
+  }
   await nav.push(
     pageRoute(
-      (ctx) => context.sizeClass.isCompact && hubAgentPlatform
-          ? ColoredBox(
-              color: ctx.colors.desk,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+      (ctx) => RouteDismissActions(
+        child: context.sizeClass.isCompact && hubAgentPlatform
+            ? ColoredBox(
+                color: ctx.colors.desk,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+                  ),
+                  child: const SafeArea(child: AgentScreen()),
                 ),
-                child: const SafeArea(child: AgentScreen()),
-              ),
-            )
-          : const AgentScreen(),
+              )
+            : const AgentScreen(),
+      ),
       motion: Motion.of(context),
       slide: context.sizeClass.isCompact,
       settings: const RouteSettings(name: agentRouteName),
@@ -93,6 +97,8 @@ Future<void> openAgentPage(
       ..agentPanelOpen = true
       ..agentSessionId = store.openId
       ..changed();
+    const AddonServices().closeRoute(context, agentRouteName);
+  } else if (stack.currentRoute?.settings.name == agentRouteName) {
     const AddonServices().closeRoute(context, agentRouteName);
   }
   stack.queueHighlights(id, blocks);

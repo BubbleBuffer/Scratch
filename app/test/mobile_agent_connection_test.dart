@@ -261,8 +261,12 @@ void main() {
       expect(store.openError, isNull);
       expect(key('agent-sign-in-prompt'), findsNothing);
       expect(find.byType(AgentComposer), findsOneWidget);
+      final newChat = key('agent-new-chat-mobile');
       expect(
-        tester.widget<IconBtn>(key('agent-new-chat-mobile')).onTap,
+        intentHandler(
+          tester.element(newChat),
+          tester.widget<IconBtn>(newChat).intent,
+        ),
         isNotNull,
       );
 
@@ -298,8 +302,12 @@ void main() {
       expect(store.host, AgentHost.hub);
       expect(key('agent-sign-in-prompt'), findsOneWidget);
       expect(find.byType(AgentComposer), findsNothing);
+      final newChatDisabled = key('agent-new-chat-mobile');
       expect(
-        tester.widget<IconBtn>(key('agent-new-chat-mobile')).onTap,
+        intentHandler(
+          tester.element(newChatDisabled),
+          tester.widget<IconBtn>(newChatDisabled).intent,
+        ),
         isNull,
       );
       expect(tester.takeException(), isNull);

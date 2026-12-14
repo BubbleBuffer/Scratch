@@ -126,30 +126,35 @@ class _RollupSettingsState extends State<_RollupSettings> {
       showPanel<void>(
         context,
         rect,
-        (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          MenuHeader(title),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(Space.sm),
-              child: Text('No properties to choose', style: ts(context.type.uiSmall, context.colors.textTertiary)),
+        (ctx) => Actions(
+          actions: {
+            _PickRollupChoiceIntent<T>: IntentAction<_PickRollupChoiceIntent<T>>((i, c) {
+              Navigator.of(c).maybePop();
+              pick(i.value);
+            }),
+          },
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            MenuHeader(title),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(Space.sm),
+                child: Text('No properties to choose', style: ts(context.type.uiSmall, context.colors.textTertiary)),
+              ),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (v, label) in items)
+                    MenuItem(
+                      key: ValueKey('rollup-choice-$label'),
+                      label: label,
+                      trailing: v == current ? Icon20(Ico.check, size: IconSize.sm, color: context.colors.iconPrimary) : null,
+                      intent: _PickRollupChoiceIntent<T>(v),
+                    ),
+                ]),
+              ),
             ),
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final (v, label) in items)
-                  MenuItem(
-                    key: ValueKey('rollup-choice-$label'),
-                    label: label,
-                    trailing: v == current ? Icon20(Ico.check, size: IconSize.sm, color: context.colors.iconPrimary) : null,
-                    onTap: () {
-                      Navigator.of(ctx).maybePop();
-                      pick(v);
-                    },
-                  ),
-              ]),
-            ),
-          ),
-        ]),
+          ]),
+        ),
         width: 260,
       );
 
@@ -197,4 +202,11 @@ class _RollupSettingsState extends State<_RollupSettings> {
           onTap: (r) => _pick<String>(r, 'Calculate', rollupFunctions, fn, (f) => _set((c) => c.rollupFunction = f))),
     ]);
   }
+}
+
+class _PickRollupChoiceIntent<T> extends ValueIntent {
+  const _PickRollupChoiceIntent(this.value);
+  final T value;
+  @override
+  List<Object?> get props => [value];
 }

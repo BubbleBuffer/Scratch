@@ -10,6 +10,10 @@ import 'package:notes_app/ui/ui.dart';
 
 const _command = 'test.tooltip';
 
+class _TooltipTestTapIntent extends Intent {
+  const _TooltipTestTapIntent();
+}
+
 Finder get _tip => find.byKey(const ValueKey('app-tooltip'));
 
 Future<void> _pump(WidgetTester tester, {required VoidCallback onTap, bool dark = false}) async {
@@ -26,14 +30,21 @@ Future<void> _pump(WidgetTester tester, {required VoidCallback onTap, bool dark 
         builder: (context, _) => Overlay(
           initialEntries: [
             OverlayEntry(
-              builder: (_) => Align(
-                alignment: Alignment.topRight,
-                child: IconBtn(
-                  Ico.sidebar,
-                  key: const ValueKey('btn'),
-                  semanticLabel: 'Open sidebar',
-                  command: _command,
-                  onTap: onTap,
+              builder: (_) => Actions(
+                actions: {
+                  _TooltipTestTapIntent: IntentAction<_TooltipTestTapIntent>(
+                    (_, _) => onTap(),
+                  ),
+                },
+                child: const Align(
+                  alignment: Alignment.topRight,
+                  child: IconBtn(
+                    Ico.sidebar,
+                    key: ValueKey('btn'),
+                    semanticLabel: 'Open sidebar',
+                    command: _command,
+                    intent: _TooltipTestTapIntent(),
+                  ),
                 ),
               ),
             ),

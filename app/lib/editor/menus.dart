@@ -76,33 +76,40 @@ class SlashMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    return MenuSurface(
-      width: context.sizeClass.isCompact ? null : EditorMenu.width,
-      padding: const EdgeInsets.all(Space.xs),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight - Space.md),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (types.isEmpty || !grouped) MenuHeader(types.isEmpty ? 'No results' : title),
-              for (var i = 0; i < types.length; i++) ...[
-                if (grouped && (i == 0 || types[i - 1].group != types[i].group)) ...[
-                  if (i > 0) const MenuSeparator(),
-                  MenuHeader(types[i].group),
+    return Actions(
+      actions: {
+        _PickSlashKindIntent: IntentAction<_PickSlashKindIntent>(
+          (intent, _) => onPick(intent.kind),
+        ),
+      },
+      child: MenuSurface(
+        width: context.sizeClass.isCompact ? null : EditorMenu.width,
+        padding: const EdgeInsets.all(Space.xs),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight - Space.md),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (types.isEmpty || !grouped) MenuHeader(types.isEmpty ? 'No results' : title),
+                for (var i = 0; i < types.length; i++) ...[
+                  if (grouped && (i == 0 || types[i - 1].group != types[i].group)) ...[
+                    if (i > 0) const MenuSeparator(),
+                    MenuHeader(types[i].group),
+                  ],
+                  MenuItem(
+                    key: ValueKey('slash-${types[i].kind}'),
+                    label: types[i].menuLabel,
+                    leading: KindIcon(types[i], size: context.metrics.icon.px),
+                    selected: i == active,
+                    intent: _PickSlashKindIntent(types[i].kind),
+                    onHover: () => onHover(i),
+                    trailing: Text(types[i].shortcut, style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular)),
+                  ),
                 ],
-                MenuItem(
-                  key: ValueKey('slash-${types[i].kind}'),
-                  label: types[i].menuLabel,
-                  leading: KindIcon(types[i], size: context.metrics.icon.px),
-                  selected: i == active,
-                  onTap: () => onPick(types[i].kind),
-                  onHover: () => onHover(i),
-                  trailing: Text(types[i].shortcut, style: ts(ty.uiSmall, c.textTertiary, weight: Weight.regular)),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -161,105 +168,114 @@ class SelectionToolbar extends StatelessWidget {
       );
     }
 
-    return Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
-      decoration: BoxDecoration(
-        color: c.bgElevated,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        boxShadow: c.shadowMenu,
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Hover(
-          key: const ValueKey('fmt-turn-into'),
-          onTap: onTurnInto,
-          radius: Radii.sm,
-          padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ControlSize.sm.height),
-            child: Row(children: [
-              Text(blockRegistry.of(kind).label, style: ts(TypeScale.pointer.ui, c.textPrimary)),
-              const Gap(Space.xxs),
-              Icon20(Ico.chevronDown, size: IconSize.xs, color: c.iconTertiary),
-            ]),
-          ),
+    return Actions(
+      actions: {
+        _SelectionLinkIntent: IntentAction<_SelectionLinkIntent>((_, _) => onLink()),
+        _SelectionAskAgentIntent: IntentAction<_SelectionAskAgentIntent>(
+          (_, _) => onAskAgent?.call(),
+          enabled: (_) => onAskAgent != null,
         ),
-        const VLine(),
-        IconBtn(Ico.link,
-            key: const ValueKey('fmt-link'),
-            onTap: onLink,
-            glyph: IconSize.sm,
+      },
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
+        decoration: BoxDecoration(
+          color: c.bgElevated,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          boxShadow: c.shadowMenu,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Hover(
+            key: const ValueKey('fmt-turn-into'),
+            onTap: onTurnInto,
             radius: Radii.sm,
-            semanticLabel: active.contains(BMarkKind.link) ? 'Edit link' : 'Add link',
-            color: active.contains(BMarkKind.link) ? c.accent : c.iconPrimary),
-        const VLine(),
-        glyph('B', BMarkKind.bold, weight: Weight.strong),
-        glyph('i', BMarkKind.italic, style: FontStyle.italic, weight: Weight.regular),
-        glyph('U', BMarkKind.underline, deco: TextDecoration.underline, weight: Weight.regular),
-        glyph('S', BMarkKind.strike, deco: TextDecoration.lineThrough, weight: Weight.regular),
-        Semantics(
-          button: true,
-          label: 'Code',
-          child: AppTooltip(
-            label: 'Code',
-            child: Hover(
-              key: const ValueKey('fmt-code'),
-              onTap: () => onMark(BMarkKind.code),
-              radius: Radii.sm,
-              child: SizedBox(
-                width: ControlSize.sm.height,
-                height: ControlSize.sm.height,
-                child: Center(
-                    child: Icon20(Ico.code,
-                        size: IconSize.sm, color: active.contains(BMarkKind.code) ? c.accent : c.iconPrimary)),
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: ControlSize.sm.height),
+              child: Row(children: [
+                Text(blockRegistry.of(kind).label, style: ts(TypeScale.pointer.ui, c.textPrimary)),
+                const Gap(Space.xxs),
+                Icon20(Ico.chevronDown, size: IconSize.xs, color: c.iconTertiary),
+              ]),
             ),
           ),
-        ),
-        if (onColor != null) ...[
           const VLine(),
-          Builder(
-            builder: (anchor) => Hover(
-              key: const ValueKey('fmt-color'),
-              onTap: () => onColor!(anchor),
-              radius: Radii.sm,
-              padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: ControlSize.sm.height),
-                child: Row(children: [
-                  Text('A',
-                      style: ts(context.type.ui, c.iconPrimary)
-                          .copyWith(decoration: TextDecoration.underline, decorationColor: c.iconPrimary)),
-                  const Gap(Space.hair),
-                  Icon20(Ico.chevronDown, size: IconSize.xs, color: c.iconTertiary),
-                ]),
-              ),
-            ),
-          ),
-        ],
-        if (onAskAgent != null || onAskAi != null) const VLine(),
-        if (onAskAi != null)
-          AppTooltip(
-            label: 'Ask AI',
-            child: Semantics(
-              button: true,
-              label: 'Ask AI',
-              child: Hover(
-                key: const ValueKey('fmt-ask-ai'),
-                onTap: onAskAi,
-                radius: Radii.sm,
-                child: SizedBox(width: ControlSize.sm.height, height: ControlSize.sm.height, child: Center(child: AiMark(size: IconSize.sm.px))),
-              ),
-            ),
-          ),
-        if (onAskAgent != null)
-          IconBtn(Ico.comment,
-              key: const ValueKey('fmt-ask-agent'),
-              onTap: onAskAgent,
+          IconBtn(Ico.link,
+              key: const ValueKey('fmt-link'),
+              intent: const _SelectionLinkIntent(),
               glyph: IconSize.sm,
               radius: Radii.sm,
-              semanticLabel: 'Ask agent'),
-      ]),
+              semanticLabel: active.contains(BMarkKind.link) ? 'Edit link' : 'Add link',
+              color: active.contains(BMarkKind.link) ? c.accent : c.iconPrimary),
+          const VLine(),
+          glyph('B', BMarkKind.bold, weight: Weight.strong),
+          glyph('i', BMarkKind.italic, style: FontStyle.italic, weight: Weight.regular),
+          glyph('U', BMarkKind.underline, deco: TextDecoration.underline, weight: Weight.regular),
+          glyph('S', BMarkKind.strike, deco: TextDecoration.lineThrough, weight: Weight.regular),
+          Semantics(
+            button: true,
+            label: 'Code',
+            child: AppTooltip(
+              label: 'Code',
+              child: Hover(
+                key: const ValueKey('fmt-code'),
+                onTap: () => onMark(BMarkKind.code),
+                radius: Radii.sm,
+                child: SizedBox(
+                  width: ControlSize.sm.height,
+                  height: ControlSize.sm.height,
+                  child: Center(
+                      child: Icon20(Ico.code,
+                          size: IconSize.sm, color: active.contains(BMarkKind.code) ? c.accent : c.iconPrimary)),
+                ),
+              ),
+            ),
+          ),
+          if (onColor != null) ...[
+            const VLine(),
+            Builder(
+              builder: (anchor) => Hover(
+                key: const ValueKey('fmt-color'),
+                onTap: () => onColor!(anchor),
+                radius: Radii.sm,
+                padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: ControlSize.sm.height),
+                  child: Row(children: [
+                    Text('A',
+                        style: ts(context.type.ui, c.iconPrimary)
+                            .copyWith(decoration: TextDecoration.underline, decorationColor: c.iconPrimary)),
+                    const Gap(Space.hair),
+                    Icon20(Ico.chevronDown, size: IconSize.xs, color: c.iconTertiary),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+          if (onAskAgent != null || onAskAi != null) const VLine(),
+          if (onAskAi != null)
+            AppTooltip(
+              label: 'Ask AI',
+              child: Semantics(
+                button: true,
+                label: 'Ask AI',
+                child: Hover(
+                  key: const ValueKey('fmt-ask-ai'),
+                  onTap: onAskAi,
+                  radius: Radii.sm,
+                  child: SizedBox(width: ControlSize.sm.height, height: ControlSize.sm.height, child: Center(child: AiMark(size: IconSize.sm.px))),
+                ),
+              ),
+            ),
+          if (onAskAgent != null)
+            IconBtn(Ico.comment,
+                key: const ValueKey('fmt-ask-agent'),
+                intent: const _SelectionAskAgentIntent(),
+                glyph: IconSize.sm,
+                radius: Radii.sm,
+                semanticLabel: 'Ask agent'),
+        ]),
+      ),
     );
   }
 }
@@ -377,30 +393,35 @@ class KeyboardToolbar extends StatelessWidget {
         ],
     };
 
-    return Container(
-      height: Layout.keyboardToolbarHeight,
-      decoration: BoxDecoration(
-        color: c.bgElevated,
-        border: Border(top: BorderSide(color: c.borderSubtle)),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: Space.hair),
-            children: items,
-          ),
+    return Actions(
+      actions: {
+        _HideKeyboardIntent: IntentAction<_HideKeyboardIntent>((_, _) => onHide()),
+      },
+      child: Container(
+        height: Layout.keyboardToolbarHeight,
+        decoration: BoxDecoration(
+          color: c.bgElevated,
+          border: Border(top: BorderSide(color: c.borderSubtle)),
         ),
-        Container(width: Stroke.hair, height: IconSize.xl.px, color: c.border),
-        IconBtn(Ico.keyboardHide,
-            key: const ValueKey('kb-hide'),
-            onTap: onHide,
-            size: ControlSize.xl,
-            glyph: IconSize.xl,
-            radius: Radii.md,
-            color: c.iconSecondary,
-            semanticLabel: 'Hide keyboard'),
-      ]),
+        child: Row(children: [
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: Space.hair),
+              children: items,
+            ),
+          ),
+          Container(width: Stroke.hair, height: IconSize.xl.px, color: c.border),
+          IconBtn(Ico.keyboardHide,
+              key: const ValueKey('kb-hide'),
+              intent: const _HideKeyboardIntent(),
+              size: ControlSize.xl,
+              glyph: IconSize.xl,
+              radius: Radii.md,
+              color: c.iconSecondary,
+              semanticLabel: 'Hide keyboard'),
+        ]),
+      ),
     );
   }
 }
@@ -461,61 +482,79 @@ class _BlockMenuState extends State<BlockMenu> {
     if (_sub == 2) return ColorMenu(current: widget.color, onPick: widget.onColor);
     final type = blockRegistry.of(widget.kind);
     final canTurn = blockRegistry.turnIntoTypes.any((t) => t.kind == widget.kind) || widget.count > 1;
-    return MenuList(header: widget.count > 1 ? '${widget.count} blocks' : type.label, children: [
-      if (canTurn)
+    return Actions(
+      actions: {
+        _BlockMenuSubIntent: IntentAction<_BlockMenuSubIntent>(
+          (intent, _) => setState(() => _sub = intent.sub),
+        ),
+        _BlockAskAiIntent: IntentAction<_BlockAskAiIntent>(
+          (_, _) => widget.onAskAi?.call(),
+          enabled: (_) => widget.onAskAi != null,
+        ),
+        _BlockAskAgentIntent: IntentAction<_BlockAskAgentIntent>(
+          (_, _) => widget.onAskAgent?.call(),
+          enabled: (_) => widget.onAskAgent != null,
+        ),
+        _BlockCommandIntent: IntentAction<_BlockCommandIntent>(
+          (intent, _) => widget.onAction(intent.action),
+        ),
+      },
+      child: MenuList(header: widget.count > 1 ? '${widget.count} blocks' : type.label, children: [
+        if (canTurn)
+          MenuItem(
+              key: const ValueKey('menu-turn-into'),
+              icon: Ico.turnInto,
+              label: 'Turn into',
+              intent: const _BlockMenuSubIntent(1),
+              trailing: Icon20(Ico.chevronRight, size: IconSize.sm, color: c.iconTertiary)),
+        if (type.colorable || widget.count > 1)
+          MenuItem(
+              key: const ValueKey('menu-color'),
+              leading: IconX(Ix.color, color: c.iconPrimary),
+              label: 'Color',
+              intent: const _BlockMenuSubIntent(2),
+              trailing: Icon20(Ico.chevronRight, size: IconSize.sm, color: c.iconTertiary)),
+        if (widget.kind == Kinds.todo && widget.count == 1)
+          const MenuItem(key: ValueKey('menu-set-date'), icon: Ico.clock, label: 'Set date',
+              intent: _BlockCommandIntent(BlockAction.setDate)),
+        if (canTurn || type.colorable) const MenuSeparator(),
+        if (widget.onAskAi != null)
+          MenuItem(key: const ValueKey('menu-ask-ai'), leading: AiMark(size: IconSize.md.px),
+              label: 'Ask AI', intent: const _BlockAskAiIntent()),
+        if (widget.onAskAgent != null)
+          const MenuItem(key: ValueKey('menu-ask-agent'), icon: Ico.comment,
+              label: 'Ask agent', intent: _BlockAskAgentIntent()),
         MenuItem(
-            key: const ValueKey('menu-turn-into'),
-            icon: Ico.turnInto,
-            label: 'Turn into',
-            onTap: () => setState(() => _sub = 1),
-            trailing: Icon20(Ico.chevronRight, size: IconSize.sm, color: c.iconTertiary)),
-      if (type.colorable || widget.count > 1)
+            key: const ValueKey('menu-copy'),
+            icon: Ico.link,
+            label: 'Copy',
+            intent: const _BlockCommandIntent(BlockAction.copy),
+            trailing: Text(shortcutHint('Ctrl+C'), style: ts(context.type.uiSmall, c.textTertiary, weight: Weight.regular))),
         MenuItem(
-            key: const ValueKey('menu-color'),
-            leading: IconX(Ix.color, color: c.iconPrimary),
-            label: 'Color',
-            onTap: () => setState(() => _sub = 2),
-            trailing: Icon20(Ico.chevronRight, size: IconSize.sm, color: c.iconTertiary)),
-      if (widget.kind == Kinds.todo && widget.count == 1)
-        MenuItem(key: const ValueKey('menu-set-date'), icon: Ico.clock, label: 'Set date',
-            onTap: () => widget.onAction(BlockAction.setDate)),
-      if (canTurn || type.colorable) const MenuSeparator(),
-      if (widget.onAskAi != null)
-        MenuItem(key: const ValueKey('menu-ask-ai'), leading: AiMark(size: IconSize.md.px),
-            label: 'Ask AI', onTap: widget.onAskAi!),
-      if (widget.onAskAgent != null)
-        MenuItem(key: const ValueKey('menu-ask-agent'), icon: Ico.comment,
-            label: 'Ask agent', onTap: widget.onAskAgent),
-      MenuItem(
-          key: const ValueKey('menu-copy'),
-          icon: Ico.link,
-          label: 'Copy',
-          onTap: () => widget.onAction(BlockAction.copy),
-          trailing: Text(shortcutHint('Ctrl+C'), style: ts(context.type.uiSmall, c.textTertiary, weight: Weight.regular))),
-      MenuItem(
-          key: const ValueKey('menu-duplicate'),
-          icon: Ico.duplicate,
-          label: 'Duplicate',
-          onTap: () => widget.onAction(BlockAction.duplicate),
-          trailing: Text(shortcutHint('Ctrl+D'), style: ts(context.type.uiSmall, c.textTertiary, weight: Weight.regular))),
-      MenuItem(
-          key: const ValueKey('menu-up'),
-          icon: Ico.arrowUp,
-          label: 'Move up',
-          onTap: () => widget.onAction(BlockAction.moveUp)),
-      MenuItem(
-          key: const ValueKey('menu-down'),
-          icon: Ico.arrowDown,
-          label: 'Move down',
-          onTap: () => widget.onAction(BlockAction.moveDown)),
-      const MenuSeparator(),
-      MenuItem(
-          key: const ValueKey('menu-delete'),
-          icon: Ico.trash,
-          label: 'Delete',
-          onTap: () => widget.onAction(BlockAction.delete),
-          trailing: Text('Del', style: ts(context.type.uiSmall, c.textTertiary, weight: Weight.regular))),
-    ]);
+            key: const ValueKey('menu-duplicate'),
+            icon: Ico.duplicate,
+            label: 'Duplicate',
+            intent: const _BlockCommandIntent(BlockAction.duplicate),
+            trailing: Text(shortcutHint('Ctrl+D'), style: ts(context.type.uiSmall, c.textTertiary, weight: Weight.regular))),
+        const MenuItem(
+            key: ValueKey('menu-up'),
+            icon: Ico.arrowUp,
+            label: 'Move up',
+            intent: _BlockCommandIntent(BlockAction.moveUp)),
+        const MenuItem(
+            key: ValueKey('menu-down'),
+            icon: Ico.arrowDown,
+            label: 'Move down',
+            intent: _BlockCommandIntent(BlockAction.moveDown)),
+        const MenuSeparator(),
+        MenuItem(
+            key: const ValueKey('menu-delete'),
+            icon: Ico.trash,
+            label: 'Delete',
+            intent: const _BlockCommandIntent(BlockAction.delete),
+            trailing: Text('Del', style: ts(context.type.uiSmall, c.textTertiary, weight: Weight.regular))),
+      ]),
+    );
   }
 }
 
@@ -565,72 +604,93 @@ class _BlockSheetState extends State<BlockSheet> {
                 leading: KindIcon(t, size: IconSize.xl.px, color: c.iconPrimary),
                 label: t.label,
                 selected: t.kind == widget.kind,
-                onTap: () => pop(SheetResult(BlockAction.turnInto, t.kind)),
+                intent: _BlockSheetTurnIntoIntent(t.kind),
               ),
           ]
         : [
             if (widget.count > 1) SheetHeader('${widget.count} blocks'),
             if (widget.onAskAi != null)
-              SheetItem(key: const ValueKey('sheet-ask-ai'), leading: const AiMark(),
-                  label: 'Ask AI', onTap: () {
-                    Navigator.of(context).pop();
-                    widget.onAskAi!();
-                  }),
+              const SheetItem(key: ValueKey('sheet-ask-ai'), leading: AiMark(),
+                  label: 'Ask AI', intent: _BlockAskAiIntent()),
             if (widget.onAskAgent != null)
-              SheetItem(key: const ValueKey('sheet-ask-agent'), icon: Ico.comment,
-                  label: 'Ask agent', onTap: () {
-                    Navigator.of(context).pop();
-                    widget.onAskAgent!();
-                  }),
-            SheetItem(
-                key: const ValueKey('sheet-turn-into'),
+              const SheetItem(key: ValueKey('sheet-ask-agent'), icon: Ico.comment,
+                  label: 'Ask agent', intent: _BlockAskAgentIntent()),
+            const SheetItem(
+                key: ValueKey('sheet-turn-into'),
                 icon: Ico.turnInto,
                 label: 'Turn into',
-                onTap: () => setState(() => _sub = 1)),
+                intent: _BlockMenuSubIntent(1)),
             if (type.colorable || widget.count > 1)
               SheetItem(
                   key: const ValueKey('sheet-color'),
                   leading: IconX(Ix.color, size: IconSize.xl.px, color: c.iconPrimary),
                   label: 'Color',
-                  onTap: () => setState(() => _sub = 2)),
+                  intent: const _BlockMenuSubIntent(2)),
             if (widget.kind == Kinds.todo && widget.count == 1)
-              SheetItem(key: const ValueKey('sheet-set-date'), icon: Ico.clock, label: 'Set date',
-                  onTap: () => pop(const SheetResult(BlockAction.setDate))),
+              const SheetItem(key: ValueKey('sheet-set-date'), icon: Ico.clock, label: 'Set date',
+                  intent: _BlockCommandIntent(BlockAction.setDate)),
             if (widget.count == 1)
               SheetItem(
                   key: const ValueKey('sheet-select'),
                   leading: IconX(Ix.select, size: IconSize.xl.px, color: c.iconPrimary),
                   label: 'Select',
-                  onTap: () => pop(const SheetResult(BlockAction.select))),
-            SheetItem(
-                key: const ValueKey('sheet-up'),
+                  intent: const _BlockCommandIntent(BlockAction.select)),
+            const SheetItem(
+                key: ValueKey('sheet-up'),
                 icon: Ico.arrowUp,
                 label: 'Move up',
-                onTap: () => pop(const SheetResult(BlockAction.moveUp))),
-            SheetItem(
-                key: const ValueKey('sheet-down'),
+                intent: _BlockCommandIntent(BlockAction.moveUp)),
+            const SheetItem(
+                key: ValueKey('sheet-down'),
                 icon: Ico.arrowDown,
                 label: 'Move down',
-                onTap: () => pop(const SheetResult(BlockAction.moveDown))),
-            SheetItem(
-                key: const ValueKey('sheet-duplicate'),
+                intent: _BlockCommandIntent(BlockAction.moveDown)),
+            const SheetItem(
+                key: ValueKey('sheet-duplicate'),
                 icon: Ico.duplicate,
                 label: 'Duplicate',
-                onTap: () => pop(const SheetResult(BlockAction.duplicate))),
-            SheetItem(
-                key: const ValueKey('sheet-copy'),
+                intent: _BlockCommandIntent(BlockAction.duplicate)),
+            const SheetItem(
+                key: ValueKey('sheet-copy'),
                 icon: Ico.link,
                 label: 'Copy',
-                onTap: () => pop(const SheetResult(BlockAction.copy))),
+                intent: _BlockCommandIntent(BlockAction.copy)),
             Padding(padding: const EdgeInsets.symmetric(vertical: Space.xxs), child: HLine(color: c.borderSubtle)),
-            SheetItem(
-                key: const ValueKey('sheet-delete'),
+            const SheetItem(
+                key: ValueKey('sheet-delete'),
                 icon: Ico.trash,
                 label: 'Delete',
                 danger: true,
-                onTap: () => pop(const SheetResult(BlockAction.delete))),
+                intent: _BlockCommandIntent(BlockAction.delete)),
           ];
-    return SheetSurface(children: children);
+    return Actions(
+      actions: {
+        _BlockSheetTurnIntoIntent: IntentAction<_BlockSheetTurnIntoIntent>(
+          (intent, _) => pop(SheetResult(BlockAction.turnInto, intent.kind)),
+        ),
+        _BlockAskAiIntent: IntentAction<_BlockAskAiIntent>(
+          (_, ctx) {
+            Navigator.of(ctx).pop();
+            widget.onAskAi?.call();
+          },
+          enabled: (_) => widget.onAskAi != null,
+        ),
+        _BlockAskAgentIntent: IntentAction<_BlockAskAgentIntent>(
+          (_, ctx) {
+            Navigator.of(ctx).pop();
+            widget.onAskAgent?.call();
+          },
+          enabled: (_) => widget.onAskAgent != null,
+        ),
+        _BlockMenuSubIntent: IntentAction<_BlockMenuSubIntent>(
+          (intent, _) => setState(() => _sub = intent.sub),
+        ),
+        _BlockCommandIntent: IntentAction<_BlockCommandIntent>(
+          (intent, _) => pop(SheetResult(intent.action)),
+        ),
+      },
+      child: SheetSurface(children: children),
+    );
   }
 }
 
@@ -685,4 +745,56 @@ class _LinkBoxState extends State<LinkBox> {
       ),
     );
   }
+}
+
+class _PickSlashKindIntent extends ValueIntent {
+  const _PickSlashKindIntent(this.kind);
+  final String kind;
+
+  @override
+  List<Object?> get props => [kind];
+}
+
+class _SelectionLinkIntent extends Intent {
+  const _SelectionLinkIntent();
+}
+
+class _SelectionAskAgentIntent extends Intent {
+  const _SelectionAskAgentIntent();
+}
+
+class _HideKeyboardIntent extends Intent {
+  const _HideKeyboardIntent();
+}
+
+class _BlockMenuSubIntent extends ValueIntent {
+  const _BlockMenuSubIntent(this.sub);
+  final int sub;
+
+  @override
+  List<Object?> get props => [sub];
+}
+
+class _BlockAskAiIntent extends Intent {
+  const _BlockAskAiIntent();
+}
+
+class _BlockAskAgentIntent extends Intent {
+  const _BlockAskAgentIntent();
+}
+
+class _BlockCommandIntent extends ValueIntent {
+  const _BlockCommandIntent(this.action);
+  final BlockAction action;
+
+  @override
+  List<Object?> get props => [action];
+}
+
+class _BlockSheetTurnIntoIntent extends ValueIntent {
+  const _BlockSheetTurnIntoIntent(this.kind);
+  final String kind;
+
+  @override
+  List<Object?> get props => [kind];
 }

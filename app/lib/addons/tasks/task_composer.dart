@@ -92,54 +92,62 @@ class _TaskComposerState extends State<TaskComposer> {
             widget.initialDate.day,
             widget.initialHour!,
           );
-    return Padding(
-      padding: const EdgeInsets.all(Space.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'New task',
-                  style: tsDisplay(context.type.h3, context.colors.textPrimary),
+    return Actions(
+      actions: {
+        _RetryLoadCalendarsIntent: IntentAction<_RetryLoadCalendarsIntent>(
+          (_, _) => _load(),
+        ),
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'New task',
+                    style: tsDisplay(context.type.h3, context.colors.textPrimary),
+                  ),
                 ),
-              ),
-              IconBtn(
-                Ico.close,
-                semanticLabel: 'Close new task',
-                onTap: () => Navigator.of(context).maybePop(),
-              ),
-            ],
-          ),
-          const Gap(Space.lg),
-          if (_calendars == null) ...[
-            Text(
-              _error ?? 'Loading calendars…',
-              style: ts(context.type.ui, context.colors.textSecondary),
-            ),
-            if (_error != null) TextBtn('Try again', onTap: _load),
-          ] else
-            TaskFields(
-              initial: TaskData(
-                date: taskDateString(
-                  initial,
-                  timed: widget.initialHour != null,
+                IconBtn(
+                  Ico.close,
+                  semanticLabel: 'Close new task',
+                  intent: const DismissIntent(),
                 ),
-                durationMin: widget.initialHour == null ? null : 60,
-                calendar:
-                    widget.initialCalendar ??
-                    (_calendars!.calendars.isEmpty
-                        ? null
-                        : _calendars!.calendars.first.id),
-              ),
-              calendars: _calendars!,
-              composer: true,
-              fromToday: widget.fromToday,
-              onSave: _create,
+              ],
             ),
-        ],
+            const Gap(Space.lg),
+            if (_calendars == null) ...[
+              Text(
+                _error ?? 'Loading calendars…',
+                style: ts(context.type.ui, context.colors.textSecondary),
+              ),
+              if (_error != null)
+                TextBtn('Try again', intent: const _RetryLoadCalendarsIntent()),
+            ] else
+              TaskFields(
+                initial: TaskData(
+                  date: taskDateString(
+                    initial,
+                    timed: widget.initialHour != null,
+                  ),
+                  durationMin: widget.initialHour == null ? null : 60,
+                  calendar:
+                      widget.initialCalendar ??
+                      (_calendars!.calendars.isEmpty
+                          ? null
+                          : _calendars!.calendars.first.id),
+                ),
+                calendars: _calendars!,
+                composer: true,
+                fromToday: widget.fromToday,
+                onSave: _create,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -364,201 +372,277 @@ class _TaskFieldsState extends State<TaskFields> {
     for (final category in widget.calendars.calendars) {
       if (category.id == _calendar) selected = category;
     }
-    return CallbackShortcuts(
-      bindings: {
-        platformActivator(
-          const SingleActivator(LogicalKeyboardKey.enter, control: true),
-        ): () => _save(),
+    return Actions(
+      actions: {
+        _SetTaskDoneIntent: IntentAction<_SetTaskDoneIntent>(
+          (intent, _) => _change(() => _status = intent.done ? 'done' : 'todo'),
+          enabled: (_) => !_busy,
+        ),
+        _SetTaskStatusIntent: IntentAction<_SetTaskStatusIntent>(
+          (intent, _) => _change(() => _status = intent.status),
+          enabled: (_) => !_busy,
+        ),
+        _ToggleTaskCheckboxIntent: IntentAction<_ToggleTaskCheckboxIntent>(
+          (_, _) => _change(() => _checkbox = !_checkbox),
+          enabled: (_) => !_busy,
+        ),
+        _ClearTaskDateIntent: IntentAction<_ClearTaskDateIntent>(
+          (_, _) => _change(() {
+            _date.clear();
+            _timed = false;
+          }),
+          enabled: (_) => !_busy,
+        ),
+        _SetTaskTimedIntent: IntentAction<_SetTaskTimedIntent>(
+          (intent, _) => _change(() => _timed = intent.timed),
+          enabled: (_) => !_busy,
+        ),
+        _SetTaskCalendarIntent: IntentAction<_SetTaskCalendarIntent>(
+          (intent, _) => _change(
+            () => _calendar = intent.calendarId.isEmpty ? null : intent.calendarId,
+          ),
+          enabled: (_) => !_busy,
+        ),
+        _SetTaskAssigneeIntent: IntentAction<_SetTaskAssigneeIntent>(
+          (intent, _) => _change(() => _assignee = intent.assignee),
+          enabled: (_) => !_busy,
+        ),
+        _SaveTaskIntent: IntentAction<_SaveTaskIntent>(
+          (intent, _) => unawaited(_save(openFull: intent.openFull)),
+          enabled: (intent) =>
+              !_busy && (intent.openFull || widget.composer || _dirty),
+        ),
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.composer)
+      child: CallbackShortcuts(
+        bindings: {
+          platformActivator(
+            const SingleActivator(LogicalKeyboardKey.enter, control: true),
+          ): () => _save(),
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.composer)
+              _label(
+                'Task title',
+                _field(
+                  'Title',
+                  _title,
+                  placeholder: 'What needs doing?',
+                  autofocus: true,
+                ),
+              ),
+            if (!widget.composer)
+              Row(
+                children: [
+                  if (_checkbox) ...[
+                    StacksCheckbox(
+                      checked: _status == 'done',
+                      intent: (done) => _SetTaskDoneIntent(done),
+                    ),
+                    const Gap(Space.sm),
+                  ],
+                  SelectButton<String>(
+                    value: _status,
+                    options: taskStatuses,
+                    title: 'Status',
+                    labelOf: (value) => switch (value) {
+                      'doing' => 'In progress',
+                      'done' => 'Done',
+                      _ => 'To do',
+                    },
+                    intent: (value) => _SetTaskStatusIntent(value),
+                  ),
+                  const Spacer(),
+                  TextBtn(
+                    _checkbox ? 'Hide checkbox' : 'Show checkbox',
+                    intent: const _ToggleTaskCheckboxIntent(),
+                  ),
+                ],
+              ),
             _label(
-              'Task title',
-              _field(
-                'Title',
-                _title,
-                placeholder: 'What needs doing?',
-                autofocus: true,
+              'Date',
+              Row(
+                children: [
+                  Expanded(
+                    child: _field('Date', _date, placeholder: 'YYYY-MM-DD'),
+                  ),
+                  if (!widget.composer)
+                    TextBtn(
+                      'Clear',
+                      intent: const _ClearTaskDateIntent(),
+                    ),
+                ],
               ),
             ),
-          if (!widget.composer)
-            Row(
-              children: [
-                if (_checkbox) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.md),
+              child: Row(
+                children: [
                   StacksCheckbox(
-                    checked: _status == 'done',
-                    onChanged: _busy
-                        ? null
-                        : (done) =>
-                              _change(() => _status = done ? 'done' : 'todo'),
+                    checked: _timed,
+                    intent: (value) => _SetTaskTimedIntent(value),
                   ),
                   const Gap(Space.sm),
+                  Text('Add time', style: ts(context.type.ui, c.textSecondary)),
                 ],
-                SelectButton<String>(
-                  value: _status,
-                  options: taskStatuses,
-                  title: 'Status',
-                  labelOf: (value) => switch (value) {
-                    'doing' => 'In progress',
-                    'done' => 'Done',
-                    _ => 'To do',
-                  },
-                  onChanged: _busy
-                      ? null
-                      : (value) => _change(() => _status = value),
-                ),
-                const Spacer(),
-                TextBtn(
-                  _checkbox ? 'Hide checkbox' : 'Show checkbox',
-                  onTap: _busy
-                      ? null
-                      : () => _change(() => _checkbox = !_checkbox),
-                ),
-              ],
-            ),
-          _label(
-            'Date',
-            Row(
-              children: [
-                Expanded(
-                  child: _field('Date', _date, placeholder: 'YYYY-MM-DD'),
-                ),
-                if (!widget.composer)
-                  TextBtn(
-                    'Clear',
-                    onTap: _busy
-                        ? null
-                        : () => _change(() {
-                            _date.clear();
-                            _timed = false;
-                          }),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.md),
-            child: Row(
-              children: [
-                StacksCheckbox(
-                  checked: _timed,
-                  onChanged: _busy
-                      ? null
-                      : (value) => _change(() => _timed = value),
-                ),
-                const Gap(Space.sm),
-                Text('Add time', style: ts(context.type.ui, c.textSecondary)),
-              ],
-            ),
-          ),
-          if (_timed)
-            Row(
-              children: [
-                Expanded(
-                  child: _label(
-                    'Time',
-                    _field('Time', _time, placeholder: '09:00'),
-                  ),
-                ),
-                const Gap(Space.md),
-                Expanded(
-                  child: _label(
-                    'Duration (min)',
-                    _field('Duration', _duration, placeholder: '60'),
-                  ),
-                ),
-              ],
-            ),
-          _label(
-            'Calendar',
-            SelectButton<String>(
-              value: _calendar ?? '',
-              options: ['', ...widget.calendars.calendars.map((c) => c.id)],
-              title: 'Calendar',
-              labelOf: (id) {
-                for (final c in widget.calendars.calendars) {
-                  if (c.id == id) return '● ${c.name}';
-                }
-                return id.isEmpty ? 'No calendar' : 'Unavailable calendar';
-              },
-              onChanged: _busy
-                  ? null
-                  : (id) => _change(() => _calendar = id.isEmpty ? null : id),
-            ),
-          ),
-          if (widget.fromToday && selected?.showInToday == false)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.md),
-              child: Text(
-                'This calendar is hidden from Today. Your task will appear in Calendar.',
-                style: ts(context.type.uiSmall, c.textTertiary),
               ),
             ),
-          _label(
-            'Assignee',
-            SelectButton<String>(
-              value: _assignee,
-              options: const ['me', 'agent'],
-              title: 'Assignee',
-              labelOf: (value) => value == 'agent' ? 'Agent' : 'Me',
-              onChanged: _busy
-                  ? null
-                  : (value) => _change(() => _assignee = value),
-            ),
-          ),
-          if (_assignee == 'agent' || widget.initial.assignee == 'agent')
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.md),
-              child: Text(
-                taskAgentNote(
-                  composer: widget.composer,
-                  saved: widget.initial,
-                  assignee: _assignee,
-                  run: widget.agentRun,
-                ),
-                key: const ValueKey('task-agent-note'),
-                style: ts(context.type.uiSmall, c.textTertiary),
+            if (_timed)
+              Row(
+                children: [
+                  Expanded(
+                    child: _label(
+                      'Time',
+                      _field('Time', _time, placeholder: '09:00'),
+                    ),
+                  ),
+                  const Gap(Space.md),
+                  Expanded(
+                    child: _label(
+                      'Duration (min)',
+                      _field('Duration', _duration, placeholder: '60'),
+                    ),
+                  ),
+                ],
+              ),
+            _label(
+              'Calendar',
+              SelectButton<String>(
+                value: _calendar ?? '',
+                options: ['', ...widget.calendars.calendars.map((c) => c.id)],
+                title: 'Calendar',
+                labelOf: (id) {
+                  for (final c in widget.calendars.calendars) {
+                    if (c.id == id) return '● ${c.name}';
+                  }
+                  return id.isEmpty ? 'No calendar' : 'Unavailable calendar';
+                },
+                intent: (id) => _SetTaskCalendarIntent(id),
               ),
             ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.md),
-              child: Semantics(
-                liveRegion: true,
+            if (widget.fromToday && selected?.showInToday == false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
                 child: Text(
-                  _error!,
-                  style: ts(context.type.uiSmall, c.inlineCodeText),
+                  'This calendar is hidden from Today. Your task will appear in Calendar.',
+                  style: ts(context.type.uiSmall, c.textTertiary),
                 ),
+              ),
+            _label(
+              'Assignee',
+              SelectButton<String>(
+                value: _assignee,
+                options: const ['me', 'agent'],
+                title: 'Assignee',
+                labelOf: (value) => value == 'agent' ? 'Agent' : 'Me',
+                intent: (value) => _SetTaskAssigneeIntent(value),
               ),
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (widget.composer) ...[
-                TextBtn(
-                  'Open full',
-                  onTap: _busy ? null : () => _save(openFull: true),
+            if (_assignee == 'agent' || widget.initial.assignee == 'agent')
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: Text(
+                  taskAgentNote(
+                    composer: widget.composer,
+                    saved: widget.initial,
+                    assignee: _assignee,
+                    run: widget.agentRun,
+                  ),
+                  key: const ValueKey('task-agent-note'),
+                  style: ts(context.type.uiSmall, c.textTertiary),
                 ),
-                const Gap(Space.md),
-              ],
-              DialogButton(
-                label: _busy
-                    ? 'Saving…'
-                    : widget.composer
-                    ? 'Create task'
-                    : 'Save task',
-                onTap: _busy || (!widget.composer && !_dirty)
-                    ? null
-                    : () => _save(),
-                filled: true,
               ),
-            ],
-          ),
-        ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: ts(context.type.uiSmall, c.inlineCodeText),
+                  ),
+                ),
+              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (widget.composer) ...[
+                  TextBtn(
+                    'Open full',
+                    intent: const _SaveTaskIntent(openFull: true),
+                  ),
+                  const Gap(Space.md),
+                ],
+                DialogButton(
+                  label: _busy
+                      ? 'Saving…'
+                      : widget.composer
+                      ? 'Create task'
+                      : 'Save task',
+                  intent: const _SaveTaskIntent(openFull: false),
+                  filled: true,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _RetryLoadCalendarsIntent extends Intent {
+  const _RetryLoadCalendarsIntent();
+}
+
+class _SetTaskDoneIntent extends ValueIntent {
+  const _SetTaskDoneIntent(this.done);
+  final bool done;
+  @override
+  List<Object?> get props => [done];
+}
+
+class _SetTaskStatusIntent extends ValueIntent {
+  const _SetTaskStatusIntent(this.status);
+  final String status;
+  @override
+  List<Object?> get props => [status];
+}
+
+class _ToggleTaskCheckboxIntent extends Intent {
+  const _ToggleTaskCheckboxIntent();
+}
+
+class _ClearTaskDateIntent extends Intent {
+  const _ClearTaskDateIntent();
+}
+
+class _SetTaskTimedIntent extends ValueIntent {
+  const _SetTaskTimedIntent(this.timed);
+  final bool timed;
+  @override
+  List<Object?> get props => [timed];
+}
+
+class _SetTaskCalendarIntent extends ValueIntent {
+  const _SetTaskCalendarIntent(this.calendarId);
+  final String calendarId;
+  @override
+  List<Object?> get props => [calendarId];
+}
+
+class _SetTaskAssigneeIntent extends ValueIntent {
+  const _SetTaskAssigneeIntent(this.assignee);
+  final String assignee;
+  @override
+  List<Object?> get props => [assignee];
+}
+
+class _SaveTaskIntent extends ValueIntent {
+  const _SaveTaskIntent({required this.openFull});
+  final bool openFull;
+  @override
+  List<Object?> get props => [openFull];
 }

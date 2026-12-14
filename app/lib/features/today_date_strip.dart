@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,8 +13,7 @@ import '../ui/ui.dart';
 String todayDateKey(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
 
-/// A lazy strip with dates on both sides of a fixed origin. Browsing the strip
-/// never changes the selected day; selection belongs to the shared agenda.
+/// Fixed 7-day Monday-to-Sunday week strip synced to [AgendaStore.selectedDay].
 class TodayDateStrip extends StatefulWidget {
   const TodayDateStrip({super.key});
 
@@ -24,16 +21,31 @@ class TodayDateStrip extends StatefulWidget {
   State<TodayDateStrip> createState() => _TodayDateStripState();
 }
 
+class _JumpMonthIntent extends Intent {
+  const _JumpMonthIntent();
+}
+
+class _BackToTodayIntent extends Intent {
+  const _BackToTodayIntent();
+}
+
+class _StepWeekIntent extends ValueIntent {
+  const _StepWeekIntent(this.delta);
+  final int delta;
+
+  @override
+  List<Object?> get props => [delta];
+}
+
+class _RetryStripMarkersIntent extends Intent {
+  const _RetryStripMarkersIntent();
+}
+
 class _TodayDateStripState extends State<TodayDateStrip> {
-  final _center = GlobalKey();
   final _focus = FocusNode();
   final _debounce = Debounce();
-  late final ScrollController _scroll;
   AppState? _app;
-  late DateTime _origin;
-  DateTime? _selected;
-  double _extent = 58;
-  int? _from, _to;
+  DateTime? _loadedWeek;
   int _generation = 0;
   bool _jumpOpen = false;
   bool _failed = false;
@@ -53,55 +65,31 @@ class _TodayDateStripState extends State<TodayDateStrip> {
     final app = context.app;
     if (_app == null) {
       _app = app;
-      _origin = calendarDay(app.agenda.selectedDay);
-      _selected = _origin;
-      _extent = context.touch ? DateStrip.extentTouch : DateStrip.extent;
-      _scroll = ScrollController(initialScrollOffset: _extent / 2)
-        ..addListener(_scrolled);
       app.feed.addListener(_changed);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadVisible();
+        if (mounted) unawaited(_loadWeek());
       });
-    } else {
-      final nextExtent = context.touch ? DateStrip.extentTouch : DateStrip.extent;
-      if (_extent != nextExtent) {
-        _extent = nextExtent;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _showSelected(animate: false);
-        });
-      }
     }
   }
 
   void _changed(ChangeBatch _) {
-    _from = _to = null;
+    _loadedWeek = null;
     _generation++;
     _debounce.run(
       const Duration(milliseconds: 150),
-      () => unawaited(_loadVisible()),
+      () => unawaited(_loadWeek()),
     );
   }
 
-  void _scrolled() => _debounce.run(
-    const Duration(milliseconds: 100),
-    () => unawaited(_loadVisible()),
-  );
-
-  Future<void> _loadVisible() async {
+  Future<void> _loadWeek({bool force = false}) async {
     final app = _app;
     if (!mounted || app == null || app.vault.isClosed) return;
-    final middle = _scroll.hasClients ? (_scroll.offset / _extent).floor() : 0;
-    final visible = _scroll.hasClients
-        ? (_scroll.position.viewportDimension / _extent).ceil()
-        : 14;
-    // Keep a small buffer so swiping shows marks without a query per tile.
-    final radius = math.max(14, visible + 7);
-    final first = _add(_origin, middle - radius);
-    final last = _add(_origin, middle + radius + 1);
-    final from = dayStamp(first), to = dayStamp(last);
-    if (_from != null && from >= _from! && to <= _to!) return;
-    _from = from;
-    _to = to;
+    final first = app.agenda.weekStart;
+    if (!force && _loadedWeek != null && sameDay(_loadedWeek!, first)) return;
+    _loadedWeek = first;
+    final last = _add(first, 7);
+    final from = dayStamp(first);
+    final to = dayStamp(last);
     final generation = ++_generation;
     try {
       await app.vault.flush();
@@ -125,8 +113,6 @@ class _TodayDateStripState extends State<TodayDateStrip> {
           item.startMs.toInt(),
           isUtc: !item.hasTime,
         );
-        // Today places a timed item on its start day, including when an
-        // event continues past midnight in Calendar.
         marks.putIfAbsent(dayStamp(day), () => []).add(item);
       }
       setState(() {
@@ -137,27 +123,9 @@ class _TodayDateStripState extends State<TodayDateStrip> {
       });
     } catch (_) {
       if (!mounted || generation != _generation) return;
-      _from = _to = null;
+      _loadedWeek = null;
       setState(() => _failed = true);
     }
-  }
-
-  void _showSelected({bool animate = true}) {
-    if (!_scroll.hasClients) return;
-    final offset =
-        (dayStamp(_app!.agenda.selectedDay) - dayStamp(_origin)) /
-            Duration.millisecondsPerDay *
-            _extent +
-        _extent / 2;
-    final duration = animate ? Motion.of(context).standard : Duration.zero;
-    if (duration == Duration.zero) {
-      _scroll.jumpTo(offset);
-    } else {
-      unawaited(
-        _scroll.animateTo(offset, duration: duration, curve: Motion.settle),
-      );
-    }
-    unawaited(_loadVisible());
   }
 
   void _select(DateTime day) {
@@ -165,20 +133,10 @@ class _TodayDateStripState extends State<TodayDateStrip> {
     _focus.requestFocus();
   }
 
-  void _browse(int direction) {
-    if (!_scroll.hasClients) return;
-    final offset =
-        _scroll.offset +
-        direction * math.max(200, _scroll.position.viewportDimension * .75);
-    final duration = Motion.of(context).standard;
-    if (duration == Duration.zero) {
-      _scroll.jumpTo(offset);
-    } else {
-      unawaited(
-        _scroll.animateTo(offset, duration: duration, curve: Motion.settle),
-      );
-    }
+  void _stepWeek(int delta) {
+    _app!.agenda.moveWeek(delta);
     _focus.requestFocus();
+    unawaited(_loadWeek());
   }
 
   Future<void> _jump() async {
@@ -227,7 +185,6 @@ class _TodayDateStripState extends State<TodayDateStrip> {
       );
     } else if (key == LogicalKeyboardKey.keyT) {
       _app!.agenda.backToToday();
-      _showSelected();
     } else if (key == LogicalKeyboardKey.keyG) {
       unawaited(_jump());
     } else {
@@ -284,7 +241,13 @@ class _TodayDateStripState extends State<TodayDateStrip> {
             children: [
               Text(
                 weekdays[day.weekday - 1].substring(0, 3),
-                style: ts(context.type.caption, selected ? ink : c.textSecondary, weight: Weight.strong),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: ts(
+                  context.type.caption,
+                  selected ? ink : c.textSecondary,
+                  weight: Weight.strong,
+                ),
               ),
               const Gap(Space.hair),
               Container(
@@ -302,7 +265,8 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                   style: tsDisplay(
                     context.type.h3,
                     today && !selected ? c.accentText : ink,
-                   weight: Weight.display),
+                    weight: Weight.display,
+                  ),
                 ),
               ),
               const Gap(Space.xxs),
@@ -345,135 +309,101 @@ class _TodayDateStripState extends State<TodayDateStrip> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AgendaStore>();
-    if (!sameDay(_selected!, store.selectedDay)) {
-      _selected = store.selectedDay;
+    if (_loadedWeek == null || !sameDay(_loadedWeek!, store.weekStart)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _showSelected();
-        }
+        if (mounted) unawaited(_loadWeek());
       });
     }
     final c = context.colors;
-    return Focus(
-      key: const ValueKey('today-strip-focus'),
-      focusNode: _focus,
-      onKeyEvent: _key,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextBtn(
-                  '${months[store.selectedDay.month - 1]} ${store.selectedDay.year}',
-                  key: const ValueKey('today-jump'),
-                  onTap: _jump,
-                  color: c.textSecondary,
-                ),
-              ),
-              TextBtn(
-                'Today',
-                key: const ValueKey('today-back'),
-                onTap: () {
-                  store.backToToday();
-                  _showSelected();
-                  _focus.requestFocus();
-                },
-                color: c.accentText,
-              ),
-            ],
-          ),
-          const Gap(Space.xs),
-          Row(
-            children: [
-              IconBtn(
-                Ico.chevronLeft,
-                key: const ValueKey('today-strip-previous'),
-                semanticLabel: 'Earlier dates',
-                size: context.touch ? ControlSize.lg : ControlSize.sm,
-                glyph: IconSize.sm,
-                onTap: () => _browse(-1),
-              ),
-              Expanded(
-                child: SizedBox(
-                  height: DateStrip.height,
-                  child: Listener(
-                    onPointerSignal: (event) {
-                      if (event is PointerScrollEvent &&
-                          event.scrollDelta.dy.abs() >
-                              event.scrollDelta.dx.abs() &&
-                          !isCommandKeyPressed) {
-                        GestureBinding.instance.pointerSignalResolver.register(
-                          event,
-                          (_) {
-                            if (_scroll.hasClients) {
-                              _scroll.jumpTo(
-                                _scroll.offset + event.scrollDelta.dy,
-                              );
-                            }
-                          },
-                        );
-                      }
-                    },
-                    child: ScrollConfiguration(
-                      behavior: ScrollConfiguration.of(context).copyWith(
-                        scrollbars: false,
-                        dragDevices: {
-                          PointerDeviceKind.touch,
-                          PointerDeviceKind.mouse,
-                          PointerDeviceKind.stylus,
-                          PointerDeviceKind.invertedStylus,
-                          PointerDeviceKind.trackpad,
-                        },
-                      ),
-                      child: CustomScrollView(
-                        key: const ValueKey('today-date-strip'),
-                        controller: _scroll,
-                        scrollDirection: Axis.horizontal,
-                        center: _center,
-                        anchor: .5,
-                        slivers: [
-                          SliverFixedExtentList(
-                            itemExtent: _extent,
-                            delegate: SliverChildBuilderDelegate(
-                              (_, index) =>
-                                  _tile(_add(_origin, -index - 1), store),
-                            ),
-                          ),
-                          SliverFixedExtentList(
-                            key: _center,
-                            itemExtent: _extent,
-                            delegate: SliverChildBuilderDelegate(
-                              (_, index) => _tile(_add(_origin, index), store),
-                            ),
-                          ),
-                        ],
-                      ),
+    return Actions(
+      actions: {
+        _JumpMonthIntent: IntentAction<_JumpMonthIntent>((_, _) => _jump()),
+        _BackToTodayIntent: IntentAction<_BackToTodayIntent>((_, _) {
+          store.backToToday();
+          _focus.requestFocus();
+          unawaited(_loadWeek());
+        }),
+        _StepWeekIntent: IntentAction<_StepWeekIntent>(
+          (intent, _) => _stepWeek(intent.delta),
+        ),
+        _RetryStripMarkersIntent: IntentAction<_RetryStripMarkersIntent>(
+          (_, _) => unawaited(_loadWeek(force: true)),
+        ),
+      },
+      child: Focus(
+        key: const ValueKey('today-strip-focus'),
+        focusNode: _focus,
+        onKeyEvent: _key,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextBtn(
+                      '${months[store.selectedDay.month - 1]} ${store.selectedDay.year}',
+                      key: const ValueKey('today-jump'),
+                      intent: const _JumpMonthIntent(),
+                      color: c.textSecondary,
                     ),
                   ),
                 ),
-              ),
-              IconBtn(
-                Ico.chevronRight,
-                key: const ValueKey('today-strip-next'),
-                semanticLabel: 'Later dates',
-                size: context.touch ? ControlSize.lg : ControlSize.sm,
-                glyph: IconSize.sm,
-                onTap: () => _browse(1),
-              ),
-            ],
-          ),
-          if (_failed)
-            TextBtn(
-              'Could not load date markers · Retry',
-              key: const ValueKey('today-strip-retry'),
-              onTap: () => unawaited(_loadVisible()),
-              color: c.textSecondary,
+                if (!store.isToday)
+                  TextBtn(
+                    'Today',
+                    key: const ValueKey('today-back'),
+                    intent: const _BackToTodayIntent(),
+                    color: c.accentText,
+                  ),
+              ],
             ),
-          const Gap(Space.md),
-          Container(height: Stroke.hair, color: c.border),
-        ],
+            const Gap(Space.xs),
+            Row(
+              children: [
+                IconBtn(
+                  Ico.chevronLeft,
+                  key: const ValueKey('today-strip-previous'),
+                  semanticLabel: 'Previous week',
+                  size: context.touch ? ControlSize.lg : ControlSize.sm,
+                  glyph: IconSize.sm,
+                  intent: const _StepWeekIntent(-1),
+                ),
+                Expanded(
+                  child: SizedBox(
+                    key: const ValueKey('today-date-strip'),
+                    height: DateStrip.height,
+                    child: Row(
+                      children: [
+                        for (final day in store.days)
+                          Expanded(child: _tile(day, store)),
+                      ],
+                    ),
+                  ),
+                ),
+                IconBtn(
+                  Ico.chevronRight,
+                  key: const ValueKey('today-strip-next'),
+                  semanticLabel: 'Next week',
+                  size: context.touch ? ControlSize.lg : ControlSize.sm,
+                  glyph: IconSize.sm,
+                  intent: const _StepWeekIntent(1),
+                ),
+              ],
+            ),
+            if (_failed)
+              TextBtn(
+                'Could not load date markers · Retry',
+                key: const ValueKey('today-strip-retry'),
+                intent: const _RetryStripMarkersIntent(),
+                color: c.textSecondary,
+              ),
+            const Gap(Space.md),
+            Container(height: Stroke.hair, color: c.border),
+          ],
+        ),
       ),
     );
   }
@@ -483,7 +413,6 @@ class _TodayDateStripState extends State<TodayDateStrip> {
     _generation++;
     _app?.feed.removeListener(_changed);
     _debounce.cancel();
-    _scroll.dispose();
     _focus.dispose();
     super.dispose();
   }

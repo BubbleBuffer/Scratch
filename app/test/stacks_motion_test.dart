@@ -18,6 +18,14 @@ Widget fixture(Widget child, {bool reduced = false}) => MediaQuery(
   ),
 );
 
+class _ToggleCheckboxIntent extends ValueIntent {
+  const _ToggleCheckboxIntent(this.checked);
+  final bool checked;
+
+  @override
+  List<Object?> get props => [checked];
+}
+
 void main() {
   test(
     'display type preserves condensed and weight axes with optical sizing',
@@ -180,9 +188,16 @@ void main() {
         await tester.pumpWidget(
           fixture(
             StatefulBuilder(
-              builder: (context, setState) => StacksCheckbox(
-                checked: checked,
-                onChanged: (value) => setState(() => checked = value),
+              builder: (context, setState) => Actions(
+                actions: {
+                  _ToggleCheckboxIntent: IntentAction<_ToggleCheckboxIntent>(
+                    (intent, _) => setState(() => checked = intent.checked),
+                  ),
+                },
+                child: StacksCheckbox(
+                  checked: checked,
+                  intent: _ToggleCheckboxIntent.new,
+                ),
               ),
             ),
           ),

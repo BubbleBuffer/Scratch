@@ -162,7 +162,21 @@ class _AddChatReferenceBoxState extends State<AddChatReferenceBox> {
     final ty = context.type;
     final r = widget.reference;
     final pages = context.watch<PagesStore>();
-    return ConstrainedBox(
+    return Actions(
+      actions: {
+        _SelectNoteTargetIntent: IntentAction<_SelectNoteTargetIntent>(
+          (intent, _) => setState(() => _target = intent.target),
+        ),
+        DismissIntent: IntentAction<DismissIntent>(
+          (_, ctx) => Navigator.of(ctx).maybePop(),
+          enabled: (_) => !_busy,
+        ),
+        _AddReferenceIntent: IntentAction<_AddReferenceIntent>(
+          (_, _) => unawaited(_add()),
+          enabled: (_) => _canAdd,
+        ),
+      },
+      child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AgentSheets.addToNote),
       child: PickerSheet(
         header: Padding(
@@ -247,14 +261,14 @@ class _AddChatReferenceBoxState extends State<AddChatReferenceBox> {
                   color: c.iconSecondary,
                 ),
                 selected: _target == n.id,
-                onTap: () => setState(() => _target = n.id),
+                intent: _SelectNoteTargetIntent(n.id),
               ),
             SheetItem(
               key: const ValueKey('add-note-new'),
               label: 'New note',
               icon: Ico.plus,
               selected: _target == _newNoteTarget,
-              onTap: () => setState(() => _target = _newNoteTarget),
+              intent: const _SelectNoteTargetIntent(_newNoteTarget),
             ),
           ],
         ),
@@ -264,22 +278,32 @@ class _AddChatReferenceBoxState extends State<AddChatReferenceBox> {
             SecondaryButton(
               label: 'Cancel',
               size: ControlSize.lg,
-              onTap: _busy ? null : () => Navigator.of(context).pop(),
+              intent: const DismissIntent(),
             ),
             const Gap(Space.sm),
             PrimaryButton(
               key: const ValueKey('add-go'),
               label: 'Add',
               size: ControlSize.lg,
-              onTap: () {
-                if (_canAdd) unawaited(_add());
-              },
+              intent: const _AddReferenceIntent(),
             ),
           ],
         ),
       ),
+    ),
     );
   }
+}
+
+class _SelectNoteTargetIntent extends ValueIntent {
+  const _SelectNoteTargetIntent(this.target);
+  final String target;
+  @override
+  List<Object?> get props => [target];
+}
+
+class _AddReferenceIntent extends Intent {
+  const _AddReferenceIntent();
 }
 
 class _ShowAsOption extends StatelessWidget {

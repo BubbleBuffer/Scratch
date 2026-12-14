@@ -101,7 +101,7 @@ class _PathDialog extends StatelessWidget {
 }
 
 Widget _pathField(BuildContext context, Key key, TextEditingController ctl, FocusNode focus, String placeholder,
-    VoidCallback onSubmit, {Key? chooseKey, VoidCallback? onChoose}) {
+    VoidCallback onSubmit, {Key? chooseKey, Intent? chooseIntent}) {
   final c = context.colors;
   final field = InputBox(
     child: PlainField(
@@ -115,11 +115,11 @@ Widget _pathField(BuildContext context, Key key, TextEditingController ctl, Focu
       onSubmitted: (_) => onSubmit(),
     ),
   );
-  if (onChoose == null) return field;
+  if (chooseIntent == null) return field;
   return Row(children: [
     Expanded(child: field),
     const Gap(Space.sm),
-    DialogButton(key: chooseKey, label: 'Choose…', onTap: onChoose),
+    DialogButton(key: chooseKey, label: 'Choose…', intent: chooseIntent),
   ]);
 }
 
@@ -134,6 +134,14 @@ Widget _status(BuildContext context, Key key, bool busy, String? text, bool erro
     ]);
   }
   return Text(text ?? '', key: key, style: style);
+}
+
+class _ChooseImportIntent extends Intent {
+  const _ChooseImportIntent();
+}
+
+class _RunImportIntent extends Intent {
+  const _RunImportIntent();
 }
 
 class ImportPanel extends StatefulWidget {
@@ -244,23 +252,42 @@ class _ImportPanelState extends State<ImportPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => _PathDialog(
-        icon: Ix.import,
-        title: 'Import',
-        hint: FileDialogs.instance.available && !FileDialogs.instance.folders
-            // Choose picks files here; a typed folder path still works.
-            ? (widget.parent == null
-                ? 'Import Markdown files (for example from an Obsidian vault) as pages.'
-                : 'Import Markdown files as pages inside this page.')
-            : (widget.parent == null
-                ? 'Import a folder of Markdown files (for example an Obsidian vault) as pages.'
-                : 'Import a folder of Markdown files as pages inside this page.'),
-        field: _pathField(context, const ValueKey('import-path'), _ctl, _focus, 'Path to a folder…', _run,
-            chooseKey: const ValueKey('import-choose'),
-            onChoose: FileDialogs.instance.available && !_busy ? _choose : null),
-        button: DialogButton(key: const ValueKey('import-run'), label: 'Import', filled: true, onTap: _busy ? null : _run),
-        status: _status(context, const ValueKey('import-result'), _busy, _result, _error, 'Importing…'),
+  Widget build(BuildContext context) => Actions(
+        actions: {
+          _ChooseImportIntent: IntentAction<_ChooseImportIntent>((_, _) => _choose(), enabled: (_) => !_busy),
+          _RunImportIntent: IntentAction<_RunImportIntent>((_, _) => _run(), enabled: (_) => !_busy),
+        },
+        child: _PathDialog(
+          icon: Ix.import,
+          title: 'Import',
+          hint: FileDialogs.instance.available && !FileDialogs.instance.folders
+              // Choose picks files here; a typed folder path still works.
+              ? (widget.parent == null
+                  ? 'Import Markdown files (for example from an Obsidian vault) as pages.'
+                  : 'Import Markdown files as pages inside this page.')
+              : (widget.parent == null
+                  ? 'Import a folder of Markdown files (for example an Obsidian vault) as pages.'
+                  : 'Import a folder of Markdown files as pages inside this page.'),
+          field: _pathField(context, const ValueKey('import-path'), _ctl, _focus, 'Path to a folder…', _run,
+              chooseKey: const ValueKey('import-choose'),
+              chooseIntent: FileDialogs.instance.available ? const _ChooseImportIntent() : null),
+          button: const DialogButton(
+            key: ValueKey('import-run'),
+            label: 'Import',
+            filled: true,
+            intent: _RunImportIntent(),
+          ),
+          status: _status(context, const ValueKey('import-result'), _busy, _result, _error, 'Importing…'),
+        ),
       );
+}
+
+class _ChooseExportIntent extends Intent {
+  const _ChooseExportIntent();
+}
+
+class _RunExportIntent extends Intent {
+  const _RunExportIntent();
 }
 
 class ExportPanel extends StatefulWidget {
@@ -372,15 +399,31 @@ class _ExportPanelState extends State<ExportPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => _PathDialog(
-        icon: Ix.export,
-        title: 'Export as Markdown',
-        hint: 'Writes this page as Markdown with its metadata and body.',
-        field: _pathField(context, const ValueKey('export-path'), _ctl, _focus, 'Path to a .md file…', _run,
-            chooseKey: const ValueKey('export-choose'),
-            onChoose: FileDialogs.instance.available && !_busy && _page != null ? _choose : null),
-        button: DialogButton(
-            key: const ValueKey('export-run'), label: 'Export', filled: true, onTap: _busy || _page == null ? null : _run),
-        status: _status(context, const ValueKey('export-result'), _busy, _result, _error, 'Exporting…'),
+  Widget build(BuildContext context) => Actions(
+        actions: {
+          _ChooseExportIntent: IntentAction<_ChooseExportIntent>(
+            (_, _) => _choose(),
+            enabled: (_) => !_busy && _page != null,
+          ),
+          _RunExportIntent: IntentAction<_RunExportIntent>(
+            (_, _) => _run(),
+            enabled: (_) => !_busy && _page != null,
+          ),
+        },
+        child: _PathDialog(
+          icon: Ix.export,
+          title: 'Export as Markdown',
+          hint: 'Writes this page as Markdown with its metadata and body.',
+          field: _pathField(context, const ValueKey('export-path'), _ctl, _focus, 'Path to a .md file…', _run,
+              chooseKey: const ValueKey('export-choose'),
+              chooseIntent: FileDialogs.instance.available ? const _ChooseExportIntent() : null),
+          button: const DialogButton(
+            key: ValueKey('export-run'),
+            label: 'Export',
+            filled: true,
+            intent: _RunExportIntent(),
+          ),
+          status: _status(context, const ValueKey('export-result'), _busy, _result, _error, 'Exporting…'),
+        ),
       );
 }

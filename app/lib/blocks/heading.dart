@@ -6,7 +6,6 @@ import '../core/models.dart';
 import '../editor/model.dart';
 import '../registry/block_registry.dart';
 import '../ui/ui.dart';
-import '../ui/confetti.dart';
 
 /// Optional editor projection; nothing is stored in the page's blocks.
 abstract interface class HeadingProgressHost {
@@ -49,73 +48,7 @@ HeadingProgress? headingProgressOf(Node heading, List<Node> order) {
   return total < 2 ? null : HeadingProgress(done, total);
 }
 
-Widget decorateHeadingProgress(BlockContext b, Widget text) {
-  final host = b.host;
-  if (host is! HeadingProgressHost) return text;
-  final projection = host as HeadingProgressHost;
-  final progress = headingProgressOf(b.node, projection.headingProgressOrder);
-  if (progress == null) return text;
-  final placeholder = b.node.kind.startsWith('toggle')
-      ? 'Toggle heading ${headingLevel(b.node.kind)}'
-      : 'Heading ${headingLevel(b.node.kind)}';
-  final placeholderPainter = TextPainter(
-    text: TextSpan(text: placeholder, style: b.style),
-    textDirection: Directionality.of(b.context),
-    textScaler: MediaQuery.textScalerOf(b.context),
-  )..layout();
-  final emptyWidth = placeholderPainter.width + 2;
-  placeholderPainter.dispose();
-  return LayoutBuilder(
-    builder: (context, box) => Row(
-      children: [
-        Flexible(
-          fit: FlexFit.loose,
-          child: IntrinsicWidth(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: b.node.text.isEmpty ? emptyWidth : 0,
-              ),
-              child: text,
-            ),
-          ),
-        ),
-        const Gap(Space.md),
-        SizedBox(
-          width: (box.maxWidth * .32).clamp(0, 220),
-          child: ConfettiBurst(
-            key: ValueKey('heading-confetti-${b.node.id}'),
-            trigger: host is HeadingCompletionHost
-                ? (host as HeadingCompletionHost).headingCompletionRevision(
-                    b.node.id,
-                  )
-                : 0,
-            patch:
-                spacePatch(
-                  projection.headingProgressSpaceColor,
-                  b.colors.dark ? Brightness.dark : Brightness.light,
-                ) ??
-                spacePatch(
-                  'apricot',
-                  b.colors.dark ? Brightness.dark : Brightness.light,
-                )!,
-            child: HeadingProgressBar(
-              progress: progress,
-              spaceName: projection.headingProgressSpaceColor,
-            ),
-          ),
-        ),
-        const Gap(Space.md),
-        Text(
-          progress.done == progress.total
-              ? 'All done'
-              : '${progress.done} of ${progress.total}',
-          key: ValueKey('heading-progress-${b.node.id}'),
-          style: ts(context.type.ui, b.colors.textSecondary, weight: Weight.regular),
-        ),
-      ],
-    ),
-  );
-}
+Widget decorateHeadingProgress(BlockContext b, Widget text) => text;
 
 class HeadingProgressBar extends StatelessWidget {
   const HeadingProgressBar({super.key, required this.progress, this.spaceName});

@@ -94,48 +94,65 @@ class _FormulaEditorState extends State<FormulaEditor> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final props = [for (final p in widget.store.schema) if (p.key != widget.def.key) p];
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(
-          child: MenuField(
-            key: const ValueKey('formula-field'),
-            controller: _ctl,
-            placeholder: 'Type a formula…',
-            autofocus: !context.touch,
-            onSubmitted: (_) => _done(),
+    return Actions(
+      actions: {
+        _FormulaDoneIntent: IntentAction<_FormulaDoneIntent>((_, _) => _done()),
+        _InsertFormulaTokenIntent: IntentAction<_InsertFormulaTokenIntent>((i, _) => _insert(i.token)),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: MenuField(
+              key: const ValueKey('formula-field'),
+              controller: _ctl,
+              placeholder: 'Type a formula…',
+              autofocus: !context.touch,
+              onSubmitted: (_) => _done(),
+            ),
+          ),
+          const Gap(Space.xs),
+          const PrimaryButton(key: ValueKey('formula-done'), label: 'Done', intent: _FormulaDoneIntent()),
+        ]),
+        const Gap(Space.xxs),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const MenuHeader('Properties'),
+              MenuItem(
+                key: const ValueKey('formula-prop-title'),
+                label: 'Name',
+                leading: DbIcon(DbIco.title, size: IconSize.md.px, color: c.iconSecondary),
+                intent: const _InsertFormulaTokenIntent('prop("Name")'),
+              ),
+              for (final p in props)
+                MenuItem(
+                  key: ValueKey('formula-prop-${p.name}'),
+                  label: p.name,
+                  leading: DbIcon(propertyRegistry.of(p.kind)?.icon ?? DbIco.text, size: IconSize.md.px, color: c.iconSecondary),
+                  intent: _InsertFormulaTokenIntent('prop("${p.name}")'),
+                ),
+              const MenuHeader('Functions'),
+              for (final (name, usage) in formulaFunctions)
+                MenuItem(
+                  key: ValueKey('formula-fn-$name'),
+                  label: usage,
+                  intent: _InsertFormulaTokenIntent(name == 'now' ? 'now()' : '$name('),
+                ),
+            ]),
           ),
         ),
-        const Gap(Space.xs),
-        PrimaryButton(key: const ValueKey('formula-done'), label: 'Done', onTap: _done),
       ]),
-      const Gap(Space.xxs),
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const MenuHeader('Properties'),
-            MenuItem(
-              key: const ValueKey('formula-prop-title'),
-              label: 'Name',
-              leading: DbIcon(DbIco.title, size: IconSize.md.px, color: c.iconSecondary),
-              onTap: () => _insert('prop("Name")'),
-            ),
-            for (final p in props)
-              MenuItem(
-                key: ValueKey('formula-prop-${p.name}'),
-                label: p.name,
-                leading: DbIcon(propertyRegistry.of(p.kind)?.icon ?? DbIco.text, size: IconSize.md.px, color: c.iconSecondary),
-                onTap: () => _insert('prop("${p.name}")'),
-              ),
-            const MenuHeader('Functions'),
-            for (final (name, usage) in formulaFunctions)
-              MenuItem(
-                key: ValueKey('formula-fn-$name'),
-                label: usage,
-                onTap: () => _insert(name == 'now' ? 'now()' : '$name('),
-              ),
-          ]),
-        ),
-      ),
-    ]);
+    );
   }
+}
+
+class _FormulaDoneIntent extends Intent {
+  const _FormulaDoneIntent();
+}
+
+class _InsertFormulaTokenIntent extends ValueIntent {
+  const _InsertFormulaTokenIntent(this.token);
+  final String token;
+  @override
+  List<Object?> get props => [token];
 }

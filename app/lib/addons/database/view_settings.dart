@@ -148,41 +148,50 @@ Future<void> showViewMenu(BuildContext anchor, DbController ctl, ViewDef v) {
   return showPanel<void>(
     anchor,
     globalRectOf(anchor),
-    (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: Space.xxs),
-        child: MenuField(
-          key: const ValueKey('view-name'),
-          controller: name,
-          leading: DbIcon(layoutIcon(v.kind), size: IconSize.sm.px, color: ctx.colors.iconSecondary),
-          onSubmitted: (_) => Navigator.of(ctx).pop(),
-        ),
-      ),
-      const MenuHeader('Layout'),
-      for (final k in tabLayoutOrder)
-        dbItem(ctx, viewLabel(k), layoutIcon(k),
-            key: ValueKey('view-layout-${k.name}'),
-            selected: k == v.kind,
-            trailing: k == v.kind ? Icon20(Ico.check, size: IconSize.sm, color: ctx.colors.accent) : null, onTap: () {
-          Navigator.of(ctx).pop();
+    (ctx) => Actions(
+      actions: {
+        _TabLayoutIntent: IntentAction<_TabLayoutIntent>((i, c) {
+          Navigator.of(c).pop();
           final cur = store.views.where((x) => x.id == v.id).firstOrNull ?? v;
-          changeLayout(store, cur, k);
+          changeLayout(store, cur, i.kind);
         }),
-      const MenuSeparator(),
-      dbItem(ctx, 'Edit view', DbIco.sliders, key: const ValueKey('view-edit'), onTap: () {
-        Navigator.of(ctx).pop();
-        showViewSettings(anchor, ctl);
-      }),
-      dbItem(ctx, 'Duplicate view', null, ico: Ico.duplicate, key: const ValueKey('view-duplicate'), onTap: () {
-        Navigator.of(ctx).pop();
-        store.duplicateView(v);
-      }),
-      if (store.canDeleteView(v))
-        dbItem(ctx, 'Delete view', null, ico: Ico.trash, danger: true, key: const ValueKey('view-delete'), onTap: () {
-          Navigator.of(ctx).pop();
+        _EditViewFromTabIntent: IntentAction<_EditViewFromTabIntent>((_, c) {
+          Navigator.of(c).pop();
+          showViewSettings(anchor, ctl);
+        }),
+        _DuplicateViewFromTabIntent: IntentAction<_DuplicateViewFromTabIntent>((_, c) {
+          Navigator.of(c).pop();
+          store.duplicateView(v);
+        }),
+        _DeleteViewFromTabIntent: IntentAction<_DeleteViewFromTabIntent>((_, c) {
+          Navigator.of(c).pop();
           store.deleteView(v);
         }),
-    ]),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.xxs),
+          child: MenuField(
+            key: const ValueKey('view-name'),
+            controller: name,
+            leading: DbIcon(layoutIcon(v.kind), size: IconSize.sm.px, color: ctx.colors.iconSecondary),
+            onSubmitted: (_) => Navigator.of(ctx).pop(),
+          ),
+        ),
+        const MenuHeader('Layout'),
+        for (final k in tabLayoutOrder)
+          dbItem(ctx, viewLabel(k), layoutIcon(k),
+              key: ValueKey('view-layout-${k.name}'),
+              selected: k == v.kind,
+              trailing: k == v.kind ? Icon20(Ico.check, size: IconSize.sm, color: ctx.colors.accent) : null,
+              intent: _TabLayoutIntent(k)),
+        const MenuSeparator(),
+        dbItem(ctx, 'Edit view', DbIco.sliders, key: const ValueKey('view-edit'), intent: const _EditViewFromTabIntent()),
+        dbItem(ctx, 'Duplicate view', null, ico: Ico.duplicate, key: const ValueKey('view-duplicate'), intent: const _DuplicateViewFromTabIntent()),
+        if (store.canDeleteView(v))
+          dbItem(ctx, 'Delete view', null, ico: Ico.trash, danger: true, key: const ValueKey('view-delete'), intent: const _DeleteViewFromTabIntent()),
+      ]),
+    ),
   ).whenComplete(() {
     rename();
     name.dispose();
@@ -278,7 +287,7 @@ class _ViewSettingsState extends State<ViewSettings> {
   Widget build(BuildContext context) {
     final v = store.view;
     if (v == null) return const SizedBox.shrink();
-    return switch (page) {
+    final child = switch (page) {
       _Page.main => _main(context, v),
       _Page.layout => _layout(context, v),
       _Page.properties => _properties(context, v),
@@ -286,6 +295,61 @@ class _ViewSettingsState extends State<ViewSettings> {
       _Page.openIn => _openIn(context, v),
       _Page.agenda => _agendaPage(context),
     };
+    return Actions(
+      actions: {
+        _SetSettingsPageIntent: IntentAction<_SetSettingsPageIntent>((i, _) => setState(() => page = i.page)),
+        _OpenFilterFromSettingsIntent: IntentAction<_OpenFilterFromSettingsIntent>((_, _) {
+          final a = widget.anchor;
+          _close();
+          filterButton(a, store);
+        }),
+        _OpenSortFromSettingsIntent: IntentAction<_OpenSortFromSettingsIntent>((_, _) {
+          final a = widget.anchor;
+          _close();
+          sortButton(a, store);
+        }),
+        _DuplicateViewIntent: IntentAction<_DuplicateViewIntent>((_, _) {
+          _close();
+          store.duplicateView(v);
+        }),
+        _DeleteViewIntent: IntentAction<_DeleteViewIntent>((_, _) {
+          _close();
+          store.deleteView(v);
+        }),
+        _RunViewOptionIntent: IntentAction<_RunViewOptionIntent>((i, ctx) => i.option.onTap(ctx, globalRectOf(ctx))),
+        _PropertyRowIntent: IntentAction<_PropertyRowIntent>((_, _) {}, enabled: (_) => false),
+        _NewPropertyIntent: IntentAction<_NewPropertyIntent>((_, ctx) async {
+          final kind = await pickPropertyType(ctx, globalRectOf(ctx));
+          if (kind != null) await store.addProperty(kind, inView: v);
+        }),
+        _GroupByPropIntent: IntentAction<_GroupByPropIntent>((i, _) => store.updateView(v.copyWith(groupBy: i.propKey))),
+        _ToggleHideEmptyGroupsIntent: IntentAction<_ToggleHideEmptyGroupsIntent>(
+          (_, _) => store.updateConfig(v, (c) => c.hideEmptyGroups = !c.hideEmptyGroups),
+        ),
+        _ToggleColorColumnsIntent: IntentAction<_ToggleColorColumnsIntent>(
+          (_, _) => store.updateConfig(v, (c) => c.colorColumns = !c.colorColumns),
+        ),
+        _ToggleGroupVisibilityIntent: IntentAction<_ToggleGroupVisibilityIntent>(
+          (i, _) => store.updateConfig(v, (c) {
+            final h = c.hiddenGroups;
+            h.contains(i.groupKey) ? h.remove(i.groupKey) : h.add(i.groupKey);
+            c.hiddenGroups = h;
+          }),
+        ),
+        _SetAgendaRoleIntent: IntentAction<_SetAgendaRoleIntent>(
+          (i, _) => _saveAgenda(AgendaSettings(role: i.role, dateProp: _agenda.dateProp)),
+          enabled: (_) => _agendaLoaded && !_agendaSaving,
+        ),
+        _SetAgendaDateIntent: IntentAction<_SetAgendaDateIntent>(
+          (i, _) => _saveAgenda(AgendaSettings(role: _agenda.role, dateProp: i.propKey)),
+          enabled: (_) => _agendaLoaded && !_agendaSaving,
+        ),
+        _SetOpenInIntent: IntentAction<_SetOpenInIntent>(
+          (i, _) => store.updateConfig(v, (c) => c.openInValue = i.openIn),
+        ),
+      },
+      child: child,
+    );
   }
 
   Widget _col(List<Widget> children) =>
@@ -310,55 +374,41 @@ class _ViewSettingsState extends State<ViewSettings> {
       dbItem(context, 'Layout', layoutIcon(v.kind),
           key: const ValueKey('settings-layout'),
           trailing: menuValue(context, viewLabel(v.kind)),
-          onTap: () => setState(() => page = _Page.layout)),
+          intent: const _SetSettingsPageIntent(_Page.layout)),
       const MenuSeparator(),
       dbItem(context, 'Properties', DbIco.eye,
           key: const ValueKey('settings-properties'),
           trailing: menuValue(context, '${v.visibleProps.length} shown'),
-          onTap: () => setState(() => page = _Page.properties)),
+          intent: const _SetSettingsPageIntent(_Page.properties)),
       dbItem(context, 'Filter', DbIco.filter,
           key: const ValueKey('settings-filter'),
           trailing: menuValue(context, rules == 0 ? 'None' : '$rules ${rules == 1 ? 'rule' : 'rules'}'),
-          onTap: () {
-        final a = widget.anchor;
-        _close();
-        filterButton(a, store);
-      }),
+          intent: const _OpenFilterFromSettingsIntent()),
       dbItem(context, 'Sort', DbIco.sort,
           key: const ValueKey('settings-sort'),
           trailing: menuValue(context, v.sorts.isEmpty ? 'None' : '${v.sorts.length} ${v.sorts.length == 1 ? 'sort' : 'sorts'}'),
-          onTap: () {
-        final a = widget.anchor;
-        _close();
-        sortButton(a, store);
-      }),
+          intent: const _OpenSortFromSettingsIntent()),
       if (v.kind == ViewKind.board)
         dbItem(context, 'Group', DbIco.group,
             key: const ValueKey('settings-group'),
             trailing: menuValue(context, group?.name ?? 'None'),
-            onTap: () => setState(() => page = _Page.group)),
+            intent: const _SetSettingsPageIntent(_Page.group)),
       ..._layoutOptions(context, v),
       dbItem(context, 'Show in Today', DbIco.calendar,
           key: const ValueKey('settings-agenda'),
           trailing: menuValue(context, _agendaLoaded ? agendaSettingsLabel(store.schema, _agenda) : '…'),
-          onTap: () => setState(() => page = _Page.agenda)),
+          intent: const _SetSettingsPageIntent(_Page.agenda)),
       // A wider screen opens every row as a sheet; the setting stays in the
       // config.
       if (context.sizeClass.isCompact)
         dbItem(context, 'Open pages in', DbIco.peekSide,
           key: const ValueKey('settings-open-in'),
           trailing: menuValue(context, _openLabel(v.cfg.openIn(v.kind))),
-          onTap: () => setState(() => page = _Page.openIn)),
+          intent: const _SetSettingsPageIntent(_Page.openIn)),
       const MenuSeparator(),
-      dbItem(context, 'Duplicate view', null, ico: Ico.duplicate, key: const ValueKey('settings-duplicate'), onTap: () {
-        _close();
-        store.duplicateView(v);
-      }),
+      dbItem(context, 'Duplicate view', null, ico: Ico.duplicate, key: const ValueKey('settings-duplicate'), intent: const _DuplicateViewIntent()),
       if (store.canDeleteView(v))
-        dbItem(context, 'Delete view', null, ico: Ico.trash, danger: true, key: const ValueKey('settings-delete'), onTap: () {
-          _close();
-          store.deleteView(v);
-        }),
+        dbItem(context, 'Delete view', null, ico: Ico.trash, danger: true, key: const ValueKey('settings-delete'), intent: const _DeleteViewIntent()),
     ]);
   }
 
@@ -369,10 +419,8 @@ class _ViewSettingsState extends State<ViewSettings> {
     return [
       const MenuSeparator(),
       for (final o in opts)
-        Builder(
-          builder: (b) => dbItem(context, o.label, o.icon,
-              key: ValueKey('opt-${o.label}'), trailing: o.value, onTap: () => o.onTap(b, globalRectOf(b))),
-        ),
+        dbItem(context, o.label, o.icon,
+            key: ValueKey('opt-${o.label}'), trailing: o.value, intent: _RunViewOptionIntent(o)),
     ];
   }
 
@@ -383,7 +431,7 @@ class _ViewSettingsState extends State<ViewSettings> {
       };
 
   Widget _layout(BuildContext context, ViewDef v) => _col([
-        menuBack(context, 'Layout', () => setState(() => page = _Page.main)),
+        menuBack(context, 'Layout', const _SetSettingsPageIntent(_Page.main)),
         LayoutGrid(current: v.kind, onPick: (k) => changeLayout(store, v, k)),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.xxs, Space.sm, Space.xxs, Space.xxs),
@@ -391,7 +439,7 @@ class _ViewSettingsState extends State<ViewSettings> {
         ),
         ..._layoutOptions(context, v),
         dbItem(context, 'Open pages in', null,
-            trailing: menuValue(context, _openLabel(v.cfg.openIn(v.kind))), onTap: () => setState(() => page = _Page.openIn)),
+            trailing: menuValue(context, _openLabel(v.cfg.openIn(v.kind))), intent: const _SetSettingsPageIntent(_Page.openIn)),
       ]);
 
   Widget _properties(BuildContext context, ViewDef v) {
@@ -413,14 +461,14 @@ class _ViewSettingsState extends State<ViewSettings> {
                 label: visible ? 'Hide' : 'Show',
                 onTap: () => store.updateView(v.copyWith(
                     visibleProps: visible ? ([...v.visibleProps]..remove(d.key)) : [...v.visibleProps, d.key]))),
-        onTap: null,
+        intent: _PropertyRowIntent(d?.key ?? BuiltinKeys.title),
       );
       if (index == null) return item;
       return ReorderableDragStartListener(key: ValueKey('drag-${d!.key}'), index: index, child: item);
     }
 
     return _col([
-      menuBack(context, 'Properties', () => setState(() => page = _Page.main)),
+      menuBack(context, 'Properties', const _SetSettingsPageIntent(_Page.main)),
       row(null, true),
       if (shown.isNotEmpty)
         ConstrainedBox(
@@ -443,16 +491,11 @@ class _ViewSettingsState extends State<ViewSettings> {
         for (final d in hidden) row(d, false),
       ],
       const MenuSeparator(),
-      Builder(
-        builder: (b) => MenuItem(
-          key: const ValueKey('settings-new-prop'),
-          label: 'New property',
-          icon: Ico.plus,
-          onTap: () async {
-            final kind = await pickPropertyType(b, globalRectOf(b));
-            if (kind != null) await store.addProperty(kind, inView: v);
-          },
-        ),
+      const MenuItem(
+        key: ValueKey('settings-new-prop'),
+        label: 'New property',
+        icon: Ico.plus,
+        intent: _NewPropertyIntent(),
       ),
     ]);
   }
@@ -462,23 +505,23 @@ class _ViewSettingsState extends State<ViewSettings> {
     final candidates = [for (final d in store.schema) if (propertyRegistry.of(d.kind)?.groupable ?? false) d];
     final cfg = v.cfg;
     return _col([
-      menuBack(context, 'Group', () => setState(() => page = _Page.main)),
+      menuBack(context, 'Group', const _SetSettingsPageIntent(_Page.main)),
       const MenuHeader('Group by'),
       for (final d in candidates)
         dbItem(context, d.name, propIcon(d),
             key: ValueKey('group-by-${d.name}'),
             trailing: v.groupBy == d.key ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-            onTap: () => store.updateView(v.copyWith(groupBy: d.key))),
+            intent: _GroupByPropIntent(d.key)),
       if (store.groupDef != null) ...[
         const MenuSeparator(),
         dbItem(context, 'Hide empty groups', null,
             key: const ValueKey('group-hide-empty'),
             trailing: Toggle(on: cfg.hideEmptyGroups),
-            onTap: () => store.updateConfig(v, (c) => c.hideEmptyGroups = !c.hideEmptyGroups)),
+            intent: const _ToggleHideEmptyGroupsIntent()),
         dbItem(context, 'Color columns', null,
             key: const ValueKey('group-color'),
             trailing: Toggle(on: cfg.colorColumns),
-            onTap: () => store.updateConfig(v, (c) => c.colorColumns = !c.colorColumns)),
+            intent: const _ToggleColorColumnsIntent()),
         const MenuSeparator(),
         const MenuHeader('Groups'),
         for (final g in store.groups)
@@ -486,11 +529,7 @@ class _ViewSettingsState extends State<ViewSettings> {
               key: ValueKey('group-vis-${g.key}'),
               trailing: DbIcon(cfg.hiddenGroups.contains(g.key) ? DbIco.eyeOff : DbIco.eye,
                   size: IconSize.sm.px, color: cfg.hiddenGroups.contains(g.key) ? c.iconTertiary : c.iconSecondary),
-              onTap: () => store.updateConfig(v, (c) {
-                    final h = c.hiddenGroups;
-                    h.contains(g.key) ? h.remove(g.key) : h.add(g.key);
-                    c.hiddenGroups = h;
-                  })),
+              intent: _ToggleGroupVisibilityIntent(g.key)),
       ],
     ]);
   }
@@ -499,24 +538,24 @@ class _ViewSettingsState extends State<ViewSettings> {
     final c = context.colors;
     final dates = store.schema.where((p) => p.kind == PropKind.date);
     return _col([
-      menuBack(context, 'Show in Today', () => setState(() => page = _Page.main)),
+      menuBack(context, 'Show in Today', const _SetSettingsPageIntent(_Page.main)),
       for (final role in AgendaRole.values)
         dbItem(context, role == AgendaRole.auto ? agendaSettingsLabel(store.schema, const AgendaSettings(role: AgendaRole.auto)) : agendaRoleLabel(role), null,
           key: ValueKey('agenda-role-${role.name}'),
           trailing: _agenda.role == role ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-          onTap: !_agendaLoaded || _agendaSaving ? null : () => _saveAgenda(AgendaSettings(role: role, dateProp: _agenda.dateProp))),
+          intent: _SetAgendaRoleIntent(role)),
       const MenuSeparator(),
       const MenuHeader('Date property'),
       dbItem(context, 'First date property', DbIco.date,
           key: const ValueKey('agenda-date-first'),
           trailing: _agenda.dateProp == null || !dates.any((p) => p.key == _agenda.dateProp)
               ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-          onTap: !_agendaLoaded || _agendaSaving ? null : () => _saveAgenda(AgendaSettings(role: _agenda.role))),
+          intent: const _SetAgendaDateIntent(null)),
       for (final prop in dates)
         dbItem(context, prop.name, DbIco.date,
           key: ValueKey('agenda-date-${prop.key}'),
           trailing: _agenda.dateProp == prop.key ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-          onTap: !_agendaLoaded || _agendaSaving ? null : () => _saveAgenda(AgendaSettings(role: _agenda.role, dateProp: prop.key))),
+          intent: _SetAgendaDateIntent(prop.key)),
       if (_agendaError != null) Padding(padding: const EdgeInsets.all(Space.sm), child: Text(_agendaError!, style: ts(context.type.uiSmall, c.inlineCodeText))),
     ]);
   }
@@ -525,7 +564,7 @@ class _ViewSettingsState extends State<ViewSettings> {
     final c = context.colors;
     final cur = v.cfg.openIn(v.kind);
     return _col([
-      menuBack(context, 'Open pages in', () => setState(() => page = _Page.main)),
+      menuBack(context, 'Open pages in', const _SetSettingsPageIntent(_Page.main)),
       for (final (o, icon) in const [
         (OpenIn.sidePeek, DbIco.peekSide),
         (OpenIn.centerPeek, DbIco.peekCenter),
@@ -534,7 +573,110 @@ class _ViewSettingsState extends State<ViewSettings> {
         dbItem(context, _openLabel(o), icon,
             key: ValueKey('open-in-${o.name}'),
             trailing: o == cur ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-            onTap: () => store.updateConfig(v, (c) => c.openInValue = o)),
+            intent: _SetOpenInIntent(o)),
     ]);
   }
+}
+
+class _TabLayoutIntent extends ValueIntent {
+  const _TabLayoutIntent(this.kind);
+  final ViewKind kind;
+  @override
+  List<Object?> get props => [kind];
+}
+
+class _EditViewFromTabIntent extends Intent {
+  const _EditViewFromTabIntent();
+}
+
+class _DuplicateViewFromTabIntent extends Intent {
+  const _DuplicateViewFromTabIntent();
+}
+
+class _DeleteViewFromTabIntent extends Intent {
+  const _DeleteViewFromTabIntent();
+}
+
+class _SetSettingsPageIntent extends ValueIntent {
+  const _SetSettingsPageIntent(this.page);
+  final _Page page;
+  @override
+  List<Object?> get props => [page];
+}
+
+class _OpenFilterFromSettingsIntent extends Intent {
+  const _OpenFilterFromSettingsIntent();
+}
+
+class _OpenSortFromSettingsIntent extends Intent {
+  const _OpenSortFromSettingsIntent();
+}
+
+class _DuplicateViewIntent extends Intent {
+  const _DuplicateViewIntent();
+}
+
+class _DeleteViewIntent extends Intent {
+  const _DeleteViewIntent();
+}
+
+class _RunViewOptionIntent extends ValueIntent {
+  const _RunViewOptionIntent(this.option);
+  final ViewOption option;
+  @override
+  List<Object?> get props => [option.label];
+}
+
+class _PropertyRowIntent extends ValueIntent {
+  const _PropertyRowIntent(this.propKey);
+  final String propKey;
+  @override
+  List<Object?> get props => [propKey];
+}
+
+class _NewPropertyIntent extends Intent {
+  const _NewPropertyIntent();
+}
+
+class _GroupByPropIntent extends ValueIntent {
+  const _GroupByPropIntent(this.propKey);
+  final String propKey;
+  @override
+  List<Object?> get props => [propKey];
+}
+
+class _ToggleHideEmptyGroupsIntent extends Intent {
+  const _ToggleHideEmptyGroupsIntent();
+}
+
+class _ToggleColorColumnsIntent extends Intent {
+  const _ToggleColorColumnsIntent();
+}
+
+class _ToggleGroupVisibilityIntent extends ValueIntent {
+  const _ToggleGroupVisibilityIntent(this.groupKey);
+  final String groupKey;
+  @override
+  List<Object?> get props => [groupKey];
+}
+
+class _SetAgendaRoleIntent extends ValueIntent {
+  const _SetAgendaRoleIntent(this.role);
+  final AgendaRole role;
+  @override
+  List<Object?> get props => [role];
+}
+
+class _SetAgendaDateIntent extends ValueIntent {
+  const _SetAgendaDateIntent(this.propKey);
+  final String? propKey;
+  @override
+  List<Object?> get props => [propKey];
+}
+
+class _SetOpenInIntent extends ValueIntent {
+  const _SetOpenInIntent(this.openIn);
+  final OpenIn openIn;
+  @override
+  List<Object?> get props => [openIn];
 }

@@ -720,16 +720,23 @@ class SSelect<T> extends StatelessWidget {
     if (context.sizeClass.isCompact) {
       picked = await showSheet<T>(
         context,
-        (ctx) => SheetSurface(children: [
-          if (title != null) SheetHeader(title!),
-          for (final o in options)
-            SheetItem(
-              key: ValueKey('option-${labelOf(o)}'),
-              label: labelOf(o),
-              selected: o == value,
-              onTap: () => Navigator.of(ctx).pop(o),
+        (ctx) => Actions(
+          actions: {
+            PickIntent<T>: IntentAction<PickIntent<T>>(
+              (intent, c) => Navigator.of(c).pop(intent.value),
             ),
-        ]),
+          },
+          child: SheetSurface(children: [
+            if (title != null) SheetHeader(title!),
+            for (final o in options)
+              SheetItem(
+                key: ValueKey('option-${labelOf(o)}'),
+                label: labelOf(o),
+                selected: o == value,
+                intent: PickIntent<T>(o),
+              ),
+          ]),
+        ),
       );
     } else {
       final rect = globalRectOf(context);
@@ -741,7 +748,7 @@ class SSelect<T> extends StatelessWidget {
             MenuItem(
               key: ValueKey('option-${labelOf(o)}'),
               label: labelOf(o),
-              onTap: () => Navigator.of(ctx).pop(o),
+              intent: PickIntent<T>(o),
               trailing: o == value ? SIcon(Sx.check, color: ctx.colors.iconPrimary) : null,
             ),
         ]),

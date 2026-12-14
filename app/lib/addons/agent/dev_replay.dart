@@ -220,42 +220,50 @@ class _ReplaySpeedPickerState extends State<_ReplaySpeedPicker> {
   }
 
   @override
-  Widget build(BuildContext context) => PickerSheet(
-    header: const SheetHeader('Replay chat live'),
-    list: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.name,
-            style: ts(context.type.ui, context.colors.textPrimary),
-          ),
-          const Gap(Space.md),
-          Text(
-            'Delay in milliseconds',
-            style: ts(context.type.ui, context.colors.textSecondary),
-          ),
-          const Gap(Space.xs),
-          InputBox(
-            child: PlainField(
-              key: const ValueKey('replay-delay'),
-              controller: _controller,
-              focusNode: _focus,
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      _StartReplayIntent: IntentAction<_StartReplayIntent>((_, _) => _start()),
+    },
+    child: PickerSheet(
+      header: const SheetHeader('Replay chat live'),
+      list: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.name,
               style: ts(context.type.ui, context.colors.textPrimary),
-              placeholder: '300',
-              onSubmitted: (_) => _start(),
             ),
-          ),
-          const Gap(Space.sm),
-          Text(
-            _error ?? 'Each paragraph and the gap between user messages use this delay.',
-            style: ts(context.type.ui, context.colors.textSecondary),
-          ),
-        ],
+            const Gap(Space.md),
+            Text(
+              'Delay in milliseconds',
+              style: ts(context.type.ui, context.colors.textSecondary),
+            ),
+            const Gap(Space.xs),
+            InputBox(
+              child: PlainField(
+                key: const ValueKey('replay-delay'),
+                controller: _controller,
+                focusNode: _focus,
+                style: ts(context.type.ui, context.colors.textPrimary),
+                placeholder: '300',
+                onSubmitted: (_) => _start(),
+              ),
+            ),
+            const Gap(Space.sm),
+            Text(
+              _error ?? 'Each paragraph and the gap between user messages use this delay.',
+              style: ts(context.type.ui, context.colors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+      footer: PrimaryButton(
+        label: 'Start replay',
+        intent: const _StartReplayIntent(),
       ),
     ),
-    footer: PrimaryButton(label: 'Start replay', onTap: _start),
   );
 }
 
@@ -263,32 +271,54 @@ class ReplayControls extends StatelessWidget {
   const ReplayControls({super.key, required this.playback});
   final ReplayPlayback playback;
   @override
-  Widget build(BuildContext context) => Padding(
-    key: const ValueKey('replay-controls'),
-    padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            playback.error ??
-                (playback.finished
-                    ? 'Replay finished'
-                    : playback.stopped
-                    ? 'Replay stopped'
-                    : 'Replay ${playback.sent}/${playback.userTexts.length}${playback.paused ? ' · paused' : ''}'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: ts(context.type.ui, context.colors.textSecondary),
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      _ToggleReplayPauseIntent: IntentAction<_ToggleReplayPauseIntent>(
+        (_, _) => unawaited(playback.togglePause()),
+      ),
+      _StopReplayIntent: IntentAction<_StopReplayIntent>(
+        (_, _) => unawaited(playback.stop()),
+      ),
+    },
+    child: Padding(
+      key: const ValueKey('replay-controls'),
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              playback.error ??
+                  (playback.finished
+                      ? 'Replay finished'
+                      : playback.stopped
+                      ? 'Replay stopped'
+                      : 'Replay ${playback.sent}/${playback.userTexts.length}${playback.paused ? ' · paused' : ''}'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ts(context.type.ui, context.colors.textSecondary),
+            ),
           ),
-        ),
-        if (playback.active) ...[
-          TextBtn(
-            playback.paused ? 'Resume' : 'Pause',
-            onTap: () => unawaited(playback.togglePause()),
-          ),
-          TextBtn('Stop', onTap: () => unawaited(playback.stop())),
+          if (playback.active) ...[
+            TextBtn(
+              playback.paused ? 'Resume' : 'Pause',
+              intent: const _ToggleReplayPauseIntent(),
+            ),
+            TextBtn('Stop', intent: const _StopReplayIntent()),
+          ],
         ],
-      ],
+      ),
     ),
   );
+}
+
+class _StartReplayIntent extends Intent {
+  const _StartReplayIntent();
+}
+
+class _ToggleReplayPauseIntent extends Intent {
+  const _ToggleReplayPauseIntent();
+}
+
+class _StopReplayIntent extends Intent {
+  const _StopReplayIntent();
 }

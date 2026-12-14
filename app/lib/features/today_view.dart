@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../addons/tasks/api.dart';
@@ -24,8 +25,42 @@ class TodayView extends StatefulWidget {
   State<TodayView> createState() => _TodayViewState();
 }
 
+class _AddTaskIntent extends Intent {
+  const _AddTaskIntent();
+}
+
+class _RetryAgendaIntent extends Intent {
+  const _RetryAgendaIntent();
+}
+
+class _MoreOverdueIntent extends Intent {
+  const _MoreOverdueIntent();
+}
+
+class _LessOverdueIntent extends Intent {
+  const _LessOverdueIntent();
+}
+
+class _MoreTodayIntent extends Intent {
+  const _MoreTodayIntent();
+}
+
+class _LessTodayIntent extends Intent {
+  const _LessTodayIntent();
+}
+
+class _MoveAllOverdueIntent extends Intent {
+  const _MoveAllOverdueIntent();
+}
+
+class _QuickAddTaskIntent extends Intent {
+  const _QuickAddTaskIntent();
+}
+
 class _TodayViewState extends State<TodayView> {
   final _debounce = Debounce();
+  final _quickCtl = TextEditingController();
+  final _quickFocus = FocusNode();
   AppState? _app;
   DateTime? _day;
   CalendarSettings? _calendars;
@@ -37,7 +72,9 @@ class _TodayViewState extends State<TodayView> {
   bool _overdueOpen = true;
   bool _doneOpen = false;
   bool _loadingOverdue = false;
+  bool _movingOverdue = false;
   bool _creating = false;
+  bool _quickAdding = false;
 
   @override
   void didChangeDependencies() {
@@ -141,6 +178,56 @@ class _TodayViewState extends State<TodayView> {
       }
     } finally {
       if (mounted) setState(() => _loadingOverdue = false);
+    }
+  }
+
+  Future<void> _moveAllOverdue(
+    AgendaStore store,
+    List<AgendaItem> overdue,
+  ) async {
+    if (_movingOverdue) return;
+    final targets = overdue.where(canRescheduleCalendarItem).toList();
+    if (targets.isEmpty) return;
+    setState(() => _movingOverdue = true);
+    var failed = 0;
+    for (final item in targets) {
+      try {
+        await rescheduleCalendarItem(_app!.vault, item, store.today);
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    await store.reload();
+    if (!mounted) return;
+    setState(() => _movingOverdue = false);
+    if (failed > 0) {
+      showErrorToast(
+        context,
+        'Could not move $failed ${failed == 1 ? 'task' : 'tasks'} to today.',
+      );
+    }
+  }
+
+  Future<void> _quickAdd(AgendaStore store) async {
+    final title = _quickCtl.text.trim();
+    if (title.isEmpty || _quickAdding) return;
+    setState(() => _quickAdding = true);
+    try {
+      final vault = _app!.vault;
+      final id = await vault.createPage(title: title, pageType: taskType);
+      await saveTask(
+        vault,
+        id,
+        TaskData(date: taskDateString(store.selectedDay)),
+      );
+      if (!mounted) return;
+      _quickCtl.clear();
+      await store.reload();
+    } catch (_) {
+      if (mounted) showErrorToast(context, 'Could not add task. Try again.');
+    } finally {
+      if (mounted) setState(() => _quickAdding = false);
     }
   }
 
@@ -299,153 +386,216 @@ class _TodayViewState extends State<TodayView> {
     final shortDay =
         '${weekdays[store.selectedDay.weekday - 1].substring(0, 3)} '
         '${store.selectedDay.day} ${months[store.selectedDay.month - 1].substring(0, 3)}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.includeStrip) const TodayDateStrip(),
-        const Gap(Space.lg),
-        Row(
-          children: [
-            Expanded(
-              child: Wrap(
-                spacing: Space.md,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    shortDay,
-                    key: const ValueKey('today-selected-heading'),
-                    style: tsDisplay(
-                      context.type.h3,
-                      c.textPrimary,
-                     weight: Weight.display),
-                  ),
-                  if (store.isToday)
-                    Text('Today', style: ts(context.type.uiSmall, c.accentText)),
-                ],
-              ),
-            ),
-            if (const AddonServices().addonEnabled('tasks'))
-              TextBtn(
-                'Add task',
-                key: const ValueKey('today-add-task'),
-                onTap: _create,
-                color: c.textSecondary,
-              ),
-          ],
+    final tasksEnabled = const AddonServices().addonEnabled('tasks');
+    final movableOverdue =
+        store.isToday && overdue.any(canRescheduleCalendarItem);
+    return Actions(
+      actions: {
+        _AddTaskIntent: IntentAction<_AddTaskIntent>((_, _) => _create()),
+        _QuickAddTaskIntent: IntentAction<_QuickAddTaskIntent>(
+          (_, _) => unawaited(_quickAdd(store)),
+          enabled: (_) => !_quickAdding,
         ),
-        const Gap(Space.sm),
-        if (store.loading && store.items.isEmpty)
-          Text(
-            'Loading…',
-            key: const ValueKey('today-loading'),
-            style: ts(context.type.uiSmall, c.textSecondary),
-          ),
-        if (store.error != null)
+        _MoveAllOverdueIntent: IntentAction<_MoveAllOverdueIntent>(
+          (_, _) => unawaited(_moveAllOverdue(store, overdue)),
+          enabled: (_) => !_movingOverdue && movableOverdue,
+        ),
+        _RetryAgendaIntent: IntentAction<_RetryAgendaIntent>((_, _) => store.reload()),
+        _MoreOverdueIntent: IntentAction<_MoreOverdueIntent>(
+          (_, _) => _moreOverdue(store, fetch: fetchOverdue),
+          enabled: (_) => !_loadingOverdue,
+        ),
+        _LessOverdueIntent: IntentAction<_LessOverdueIntent>(
+          (_, _) => setState(() => _overdueLimit = 5),
+        ),
+        _MoreTodayIntent: IntentAction<_MoreTodayIntent>(
+          (_, _) => setState(() => _limit += 5),
+        ),
+        _LessTodayIntent: IntentAction<_LessTodayIntent>(
+          (_, _) => setState(() => _limit = 5),
+        ),
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.includeStrip) const TodayDateStrip(),
+          const Gap(Space.lg),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  store.error!,
-                  style: ts(context.type.uiSmall, c.textSecondary),
+                  store.isToday ? 'Today · $shortDay' : shortDay,
+                  key: const ValueKey('today-selected-heading'),
+                  style: tsDisplay(
+                    context.type.h3,
+                    c.textPrimary,
+                    weight: Weight.display,
+                  ),
                 ),
               ),
-              TextBtn(
-                'Retry',
-                key: const ValueKey('today-retry'),
-                onTap: store.reload,
-              ),
+              if (tasksEnabled)
+                TextBtn(
+                  'Add task',
+                  key: const ValueKey('today-add-task'),
+                  intent: const _AddTaskIntent(),
+                  color: c.textSecondary,
+                ),
             ],
           ),
-        if (store.isToday && store.overdueCount > 0) ...[
-          _disclosure(
-            'Overdue',
-            store.overdueCount,
-            _overdueOpen,
-            const ValueKey('today-overdue'),
-            () => setState(() => _overdueOpen = !_overdueOpen),
-          ),
-          for (final item in shownOverdue) _card(item, store, overdue: true),
-          if (overdueHidden > 0)
+          const Gap(Space.sm),
+          if (store.loading && store.items.isEmpty)
+            Text(
+              'Loading…',
+              key: const ValueKey('today-loading'),
+              style: ts(context.type.uiSmall, c.textSecondary),
+            ),
+          if (store.error != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    store.error!,
+                    style: ts(context.type.uiSmall, c.textSecondary),
+                  ),
+                ),
+                const TextBtn(
+                  'Retry',
+                  key: ValueKey('today-retry'),
+                  intent: _RetryAgendaIntent(),
+                ),
+              ],
+            ),
+          if (store.isToday && store.overdueCount > 0) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _disclosure(
+                    'Overdue',
+                    store.overdueCount,
+                    _overdueOpen,
+                    const ValueKey('today-overdue'),
+                    () => setState(() => _overdueOpen = !_overdueOpen),
+                  ),
+                ),
+                if (movableOverdue)
+                  TextBtn(
+                    _movingOverdue ? 'Moving…' : 'Move all to today',
+                    key: const ValueKey('today-overdue-move-all'),
+                    intent: const _MoveAllOverdueIntent(),
+                    color: c.accentText,
+                  ),
+              ],
+            ),
+            for (final item in shownOverdue) _card(item, store, overdue: true),
+            if (overdueHidden > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextBtn(
+                  _loadingOverdue ? 'Loading…' : 'Show $overdueHidden more',
+                  key: const ValueKey('today-overdue-more'),
+                  intent: const _MoreOverdueIntent(),
+                  color: c.accentText,
+                ),
+              )
+            else if (_overdueLimit > 5 && shownOverdue.length > 5)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextBtn(
+                  'Show less',
+                  key: const ValueKey('today-overdue-less'),
+                  intent: const _LessOverdueIntent(),
+                  color: c.accentText,
+                ),
+              ),
+            const Gap(Space.xs),
+          ],
+          for (final item in shownOpen) _card(item, store),
+          if (!store.loading && selected.isEmpty && done.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, Space.xs, 0, Space.sm),
+              child: Text(
+                'Nothing scheduled',
+                key: const ValueKey('today-empty'),
+                style: ts(context.type.uiSmall, c.textTertiary),
+              ),
+            ),
+          if (tasksEnabled)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
+              child: FieldFrame(
+                height: ControlSize.lg.height,
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: PlainField(
+                        key: const ValueKey('today-inline-add-task'),
+                        controller: _quickCtl,
+                        focusNode: _quickFocus,
+                        style: ts(context.type.ui, c.textPrimary),
+                        placeholder: 'Add a task…',
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => unawaited(_quickAdd(store)),
+                      ),
+                    ),
+                    TextBtn(
+                      'Add',
+                      key: const ValueKey('today-inline-add-submit'),
+                      color: c.accentText,
+                      intent: const _QuickAddTaskIntent(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (done.isNotEmpty) ...[
+            if (done.length > 2)
+              _disclosure(
+                'Done',
+                done.length,
+                _doneOpen,
+                const ValueKey('today-done'),
+                () => setState(() => _doneOpen = !_doneOpen),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                child: Text(
+                  'Done · ${done.length}',
+                  key: const ValueKey('today-done'),
+                  style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.strong),
+                ),
+              ),
+            for (final item in shownDone) _card(item, store),
+          ],
+          if (hidden > 0)
             Align(
               alignment: Alignment.centerLeft,
               child: TextBtn(
-                _loadingOverdue ? 'Loading…' : 'Show $overdueHidden more',
-                key: const ValueKey('today-overdue-more'),
-                onTap: _loadingOverdue
-                    ? null
-                    : () => _moreOverdue(store, fetch: fetchOverdue),
+                'Show $hidden more',
+                key: const ValueKey('today-more'),
+                intent: const _MoreTodayIntent(),
                 color: c.accentText,
               ),
             )
-          else if (_overdueLimit > 5 && shownOverdue.length > 5)
+          else if (_limit > 5 && shown > 5)
             Align(
               alignment: Alignment.centerLeft,
               child: TextBtn(
                 'Show less',
-                key: const ValueKey('today-overdue-less'),
-                onTap: () => setState(() => _overdueLimit = 5),
+                key: const ValueKey('today-less'),
+                intent: const _LessTodayIntent(),
                 color: c.accentText,
               ),
             ),
-          const Gap(Space.xs),
+          if (widget.note != null) ...[
+            const Gap(Space.lg),
+            Container(height: Stroke.hair, color: c.border),
+            const Gap(Space.lg),
+            widget.note!,
+          ],
         ],
-        for (final item in shownOpen) _card(item, store),
-        if (!store.loading && selected.isEmpty && done.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, Space.xs, 0, Space.lg),
-            child: Text(
-              'Nothing scheduled',
-              key: const ValueKey('today-empty'),
-              style: ts(context.type.uiSmall, c.textTertiary),
-            ),
-          ),
-        if (done.isNotEmpty) ...[
-          if (done.length > 2)
-            _disclosure(
-              'Done',
-              done.length,
-              _doneOpen,
-              const ValueKey('today-done'),
-              () => setState(() => _doneOpen = !_doneOpen),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.xs),
-              child: Text(
-                'Done · ${done.length}',
-                key: const ValueKey('today-done'),
-                style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.strong),
-              ),
-            ),
-          for (final item in shownDone) _card(item, store),
-        ],
-        if (hidden > 0)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextBtn(
-              'Show $hidden more',
-              key: const ValueKey('today-more'),
-              onTap: () => setState(() => _limit += 5),
-              color: c.accentText,
-            ),
-          )
-        else if (_limit > 5 && shown > 5)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextBtn(
-              'Show less',
-              key: const ValueKey('today-less'),
-              onTap: () => setState(() => _limit = 5),
-              color: c.accentText,
-            ),
-          ),
-        if (widget.note != null) ...[
-          const Gap(Space.lg),
-          Container(height: Stroke.hair, color: c.border),
-          const Gap(Space.lg),
-          widget.note!,
-        ],
-      ],
+      ),
     );
   }
 
@@ -453,6 +603,8 @@ class _TodayViewState extends State<TodayView> {
   void dispose() {
     _generation++;
     _debounce.cancel();
+    _quickCtl.dispose();
+    _quickFocus.dispose();
     _app?.feed.removeListener(_changed);
     _app?.agenda.removeListener(_agendaChanged);
     super.dispose();

@@ -56,22 +56,27 @@ Future<void> pickDateProp(BuildContext ctx, Rect rect, ViewArgs a) async {
   final k = await showPanel<String>(
     ctx,
     rect,
-    (c) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final d in dates)
-          dbItem(
-            c,
-            d.name,
-            propIcon(d),
-            key: ValueKey('date-prop-${d.name}'),
-            trailing: a.view.dateProp == d.key
-                ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
-                : null,
-            onTap: () => Navigator.of(c).pop(d.key),
-          ),
-      ],
+    (c) => Actions(
+      actions: {
+        PickIntent<String>: IntentAction<PickIntent<String>>((i, ctx) => Navigator.of(ctx).pop(i.value)),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final d in dates)
+            dbItem(
+              c,
+              d.name,
+              propIcon(d),
+              key: ValueKey('date-prop-${d.name}'),
+              trailing: a.view.dateProp == d.key
+                  ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
+                  : null,
+              intent: PickIntent(d.key),
+            ),
+        ],
+      ),
     ),
     width: 220,
   );
@@ -191,19 +196,14 @@ class _CalendarViewState extends State<CalendarView> {
               glyph: context.touch ? IconSize.lg : IconSize.sm,
               color: c.iconSecondary,
               semanticLabel: 'Previous month',
-              onTap: () => _shiftMonth(-1),
+              intent: const _ShiftCalendarMonthIntent(-1),
             ),
             TextBtn(
               'Today',
               key: const ValueKey('calendar-today'),
               size: m ? ControlSize.lg : ControlSize.xs,
               color: c.textSecondary,
-              onTap: () {
-                setState(() {
-                  _month = _firstOfMonth(Day.of(clockNow()));
-                  _selected = Day.of(clockNow());
-                });
-              },
+              intent: const _CalendarTodayIntent(),
             ),
             IconBtn(
               Ico.chevronRight,
@@ -212,7 +212,7 @@ class _CalendarViewState extends State<CalendarView> {
               glyph: context.touch ? IconSize.lg : IconSize.sm,
               color: c.iconSecondary,
               semanticLabel: 'Next month',
-              onTap: () => _shiftMonth(1),
+              intent: const _ShiftCalendarMonthIntent(1),
             ),
           ],
         ),
@@ -222,13 +222,25 @@ class _CalendarViewState extends State<CalendarView> {
     final body = m
         ? _mobile(context, first, entries)
         : _desktop(context, first, entries);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: a.inline ? MainAxisSize.min : MainAxisSize.max,
-      children: [
-        head,
-        if (a.inline) body else Expanded(child: body),
-      ],
+    return Actions(
+      actions: {
+        _ShiftCalendarMonthIntent: IntentAction<_ShiftCalendarMonthIntent>((i, _) => _shiftMonth(i.delta)),
+        _CalendarTodayIntent: IntentAction<_CalendarTodayIntent>((_, _) {
+          setState(() {
+            _month = _firstOfMonth(Day.of(clockNow()));
+            _selected = Day.of(clockNow());
+          });
+        }),
+        _AddDayPageIntent: IntentAction<_AddDayPageIntent>((i, _) => _addOn(i.day)),
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: a.inline ? MainAxisSize.min : MainAxisSize.max,
+        children: [
+          head,
+          if (a.inline) body else Expanded(child: body),
+        ],
+      ),
     );
   }
 
@@ -395,21 +407,26 @@ class _CalendarViewState extends State<CalendarView> {
     return showPanel<void>(
       anchor,
       globalRectOf(anchor),
-      (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MenuHeader(formatDay(day)),
-          for (final e in list)
-            MenuItem(
-              label: displayTitle(e.page.title, firstLine: untitledLine(ctx, e.page)),
-              leading: PageIcon(icon: e.page.icon, size: IconSize.md.px),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                a.ctl.openRow(context, e.page.id, title: e.page.title);
-              },
-            ),
-        ],
+      (ctx) => Actions(
+        actions: {
+          _OpenDayEntryIntent: IntentAction<_OpenDayEntryIntent>((i, c) {
+            Navigator.of(c).pop();
+            a.ctl.openRow(context, i.pageId, title: i.title);
+          }),
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MenuHeader(formatDay(day)),
+            for (final e in list)
+              MenuItem(
+                label: displayTitle(e.page.title, firstLine: untitledLine(ctx, e.page)),
+                leading: PageIcon(icon: e.page.icon, size: IconSize.md.px),
+                intent: _OpenDayEntryIntent(e.page.id, e.page.title),
+              ),
+          ],
+        ),
       ),
       width: 260,
     );
@@ -713,7 +730,7 @@ class _DayCellState extends State<_DayCell> {
                     glyph: IconSize.xs,
                     color: c.iconTertiary,
                     semanticLabel: 'New page on ${formatDay(d)}',
-                    onTap: () => widget.state._addOn(d),
+                    intent: _AddDayPageIntent(d),
                   ),
                 ),
               if (widget.hidden > 0)
@@ -826,4 +843,30 @@ class _EntryChip extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ShiftCalendarMonthIntent extends ValueIntent {
+  const _ShiftCalendarMonthIntent(this.delta);
+  final int delta;
+  @override
+  List<Object?> get props => [delta];
+}
+
+class _CalendarTodayIntent extends Intent {
+  const _CalendarTodayIntent();
+}
+
+class _AddDayPageIntent extends ValueIntent {
+  const _AddDayPageIntent(this.day);
+  final Day day;
+  @override
+  List<Object?> get props => [day];
+}
+
+class _OpenDayEntryIntent extends ValueIntent {
+  const _OpenDayEntryIntent(this.pageId, this.title);
+  final String pageId;
+  final String title;
+  @override
+  List<Object?> get props => [pageId, title];
 }

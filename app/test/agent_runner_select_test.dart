@@ -15,6 +15,7 @@ import 'package:notes_app/addons/agent/api.dart';
 import 'package:notes_app/features/ai/ai_settings.dart';
 import 'package:notes_app/features/settings/controls.dart';
 import 'package:notes_app/features/settings/settings_store.dart';
+import 'package:notes_app/ui/ui.dart' show valueHandler;
 
 import 'agent_test.dart' show openAgentScreen, openAgentStore;
 import 'cert_helpers.dart' show homeContext;
@@ -22,6 +23,12 @@ import 'harness.dart';
 import 'sync_helpers.dart';
 
 Finder key(String k) => find.byKey(ValueKey(k));
+
+ValueChanged<KitChoice>? _runnerHandler(WidgetTester t) {
+  final f = key('agent-runner');
+  final w = t.widget<SelectButton<KitChoice>>(f);
+  return valueHandler<KitChoice>(t.element(f), w.intent, w.value);
+}
 
 const _at = '2026-10-20T10:00:00Z';
 
@@ -379,13 +386,13 @@ void main() {
     final picker = t.widget<SelectButton<KitChoice>>(key('agent-runner'));
     expect(picker.options.map((c) => c.id), [for (final h in AgentHost.values) h.name]);
     expect(picker.value.id, AgentHost.local.name);
-    expect(picker.onChanged, isNotNull, reason: 'a draft can switch');
+    expect(_runnerHandler(t), isNotNull, reason: 'a draft can switch');
 
     final s = await real(t, () => store.createSession(title: 'Runner'));
     await settle(t);
     expect(store.hostOf(s!.id), AgentHost.local, reason: 'saved with the chat');
     expect(
-      t.widget<SelectButton<KitChoice>>(key('agent-runner')).onChanged,
+      _runnerHandler(t),
       isNotNull,
       reason: 'an empty chat can still switch',
     );
@@ -395,7 +402,7 @@ void main() {
     await settle(t);
     expect(store.state!.messages, isNotEmpty);
     final locked = t.widget<SelectButton<KitChoice>>(key('agent-runner'));
-    expect(locked.onChanged, isNull, reason: 'a chat with messages is fixed');
+    expect(_runnerHandler(t), isNull, reason: 'a chat with messages is fixed');
     expect(locked.value.id, AgentHost.local.name, reason: 'it shows its runner');
   });
 
@@ -414,7 +421,7 @@ void main() {
     final s = await real(t, () => store.createSession(title: 'Busy'));
     await settle(t);
     expect(
-      t.widget<SelectButton<KitChoice>>(key('agent-runner')).onChanged,
+      _runnerHandler(t),
       isNotNull,
       reason: 'an empty chat can switch',
     );
@@ -425,7 +432,7 @@ void main() {
     expect(store.running, isTrue);
     expect(store.hostLocked, isFalse);
     expect(
-      t.widget<SelectButton<KitChoice>>(key('agent-runner')).onChanged,
+      _runnerHandler(t),
       isNull,
       reason: 'a running reply fixes the runner',
     );

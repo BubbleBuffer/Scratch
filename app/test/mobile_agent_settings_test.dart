@@ -136,8 +136,12 @@ void main() {
       expect(key('agent-sign-in-prompt'), findsOneWidget);
       expect(find.textContaining('The agent is off'), findsNothing);
       expect(find.byType(AgentComposer), findsNothing);
+      final newChat = key('agent-new-chat-mobile');
       expect(
-        tester.widget<IconBtn>(key('agent-new-chat-mobile')).onTap,
+        intentHandler(
+          tester.element(newChat),
+          tester.widget<IconBtn>(newChat).intent,
+        ),
         isNull,
       );
 
