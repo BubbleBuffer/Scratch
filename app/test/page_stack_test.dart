@@ -137,7 +137,7 @@ void main() {
     expect(
       find.descendant(
         of: screen(s.showcaseId, skipOffstage: false),
-        matching: find.byKey(const ValueKey('page-title')),
+        matching: find.byKey(const ValueKey('page-title'), skipOffstage: false),
         skipOffstage: false,
       ),
       findsOneWidget,
