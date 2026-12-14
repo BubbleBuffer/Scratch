@@ -54,17 +54,16 @@ void main() {
       await _open(tester, 'Weekly review', stack: false);
       await _open(tester, 'Garden plan');
       await _open(tester, 'Reading notes');
-      expect(byKey('stack-edge-0'), findsOneWidget);
+      expect(byKey('nav-back'), findsOneWidget);
       await shot('$tag-depth3');
     });
 
-    dbTest('fan-out $tag', (tester) async {
+    dbTest('back history $tag', (tester) async {
       await pumpDb(tester, mobile: false, dark: dark);
       await _open(tester, 'Weekly review', stack: false);
       await _open(tester, 'Garden plan');
       await _open(tester, 'Reading notes');
-      await tapKey(tester, 'stack-edge-0');
-      expect(byKey('stack-fan'), findsOneWidget);
+      await tapKey(tester, 'nav-back');
       await shot('$tag-fan-out');
     });
   }

@@ -34,10 +34,18 @@ Widget chatChip(BuildContext context, NoteArgs args) {
       onTap: args.onOpen ?? () => unawaited(openChatReference(context, ref)),
     );
   }
-  return ReferenceChip(
-    label: args.title.isEmpty ? 'Untitled chat' : args.title,
-    colour: context.colors.accent,
-    onTap: args.onOpen ?? () => unawaited(_openSession(context, args.pageId)),
+  return Actions(
+    actions: {
+      _OpenChatChipIntent: IntentAction<_OpenChatChipIntent>(
+        (_, ctx) =>
+            (args.onOpen ?? () => unawaited(_openSession(ctx, args.pageId)))(),
+      ),
+    },
+    child: ReferenceChip(
+      label: args.title.isEmpty ? 'Untitled chat' : args.title,
+      colour: context.colors.accent,
+      intent: const _OpenChatChipIntent(),
+    ),
   );
 }
 
@@ -250,7 +258,14 @@ class _ChatSessionCardState extends State<ChatSessionCard> {
     final count = chapters.length == 1
         ? '1 chapter'
         : '${chapters.length} chapters';
-    return FoldableStackCard(
+    return Actions(
+      actions: {
+        _OpenChatSessionIntent: IntentAction<_OpenChatSessionIntent>(
+          (_, _) => widget.onOpen?.call(),
+          enabled: (_) => widget.onOpen != null,
+        ),
+      },
+      child: FoldableStackCard(
       faceKey: const ValueKey('chatwhole-fold'),
       edge: c.accent,
       label: 'Chat',
@@ -286,10 +301,11 @@ class _ChatSessionCardState extends State<ChatSessionCard> {
                 FooterAction(
                   key: const ValueKey('chatwhole-open'),
                   label: 'Open in chat',
-                  onTap: widget.onOpen,
+                  intent: const _OpenChatSessionIntent(),
                 ),
               ],
             ),
+    ),
     );
   }
 }
@@ -304,4 +320,12 @@ Future<void> _openSession(BuildContext context, String id) async {
   if (await store.ensureOpen() == null || !context.mounted) return;
   await store.openSession(id);
   if (context.mounted) unawaited(openAgent(context));
+}
+
+class _OpenChatChipIntent extends Intent {
+  const _OpenChatChipIntent();
+}
+
+class _OpenChatSessionIntent extends Intent {
+  const _OpenChatSessionIntent();
 }

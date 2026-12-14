@@ -192,15 +192,26 @@ class UpdateRailRow extends StatelessWidget {
 /// The panel behind the "Update ready" row.
 Future<void> showUpdateReady(BuildContext context, UpdateController u) => showModalPanel<void>(
       context,
-      (ctx) => _UpdateReadyBox(u: u, onClose: () => Navigator.of(ctx).pop()),
+      (_) => _UpdateReadyBox(u: u),
       width: SmallPanels.update,
       shrink: true,
     );
 
+class _OpenReleaseNotesIntent extends ValueIntent {
+  const _OpenReleaseNotesIntent(this.url);
+  final String url;
+
+  @override
+  List<Object?> get props => [url];
+}
+
+class _InstallUpdateIntent extends Intent {
+  const _InstallUpdateIntent();
+}
+
 class _UpdateReadyBox extends StatelessWidget {
-  const _UpdateReadyBox({required this.u, required this.onClose});
+  const _UpdateReadyBox({required this.u});
   final UpdateController u;
-  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -210,38 +221,49 @@ class _UpdateReadyBox extends StatelessWidget {
       listenable: u,
       builder: (context, _) {
         final r = u.release;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Update ready', textAlign: TextAlign.center, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
-            const Gap(Space.xs),
-            Text(
-              r == null
-                  ? updateStatusText(u)
-                  : '$appName ${_version(r.tag)} is downloaded and verified. $appName closes, the installer runs, then $appName opens again.',
-              textAlign: TextAlign.center,
-              style: ts(ty.uiSmall, c.textSecondary, weight: Weight.regular),
+        return Actions(
+          actions: {
+            _OpenReleaseNotesIntent: IntentAction<_OpenReleaseNotesIntent>(
+              (intent, _) => _openNotes(intent.url),
             ),
-            if (r != null && r.notesUrl.isNotEmpty) ...[
-              const Gap(Space.sm),
-              Center(
-                child: TextBtn('Release notes', key: const ValueKey('update-ready-notes'), onTap: () => _openNotes(r.notesUrl)),
+            _InstallUpdateIntent: IntentAction<_InstallUpdateIntent>(
+              (_, _) => u.install(),
+              enabled: (_) => u.ready,
+            ),
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Update ready', textAlign: TextAlign.center, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
+              const Gap(Space.xs),
+              Text(
+                r == null
+                    ? updateStatusText(u)
+                    : '$appName ${_version(r.tag)} is downloaded and verified. $appName closes, the installer runs, then $appName opens again.',
+                textAlign: TextAlign.center,
+                style: ts(ty.uiSmall, c.textSecondary, weight: Weight.regular),
               ),
-            ],
-            if (u.problem != null && u.phase == UpdatePhase.available) ...[
+              if (r != null && r.notesUrl.isNotEmpty) ...[
+                const Gap(Space.sm),
+                Center(
+                  child: TextBtn('Release notes', key: const ValueKey('update-ready-notes'), intent: _OpenReleaseNotesIntent(r.notesUrl)),
+                ),
+              ],
+              if (u.problem != null && u.phase == UpdatePhase.available) ...[
+                const Gap(Space.sm),
+                Text(u.problem!, textAlign: TextAlign.center, style: ts(ty.uiSmall, c.inlineCodeText, weight: Weight.regular)),
+              ],
+              const Gap(Space.lg),
+              DialogButton(
+                key: const ValueKey('update-ready-install'),
+                label: u.phase == UpdatePhase.installing ? 'Starting…' : 'Restart to update',
+                filled: true,
+                intent: const _InstallUpdateIntent(),
+              ),
               const Gap(Space.sm),
-              Text(u.problem!, textAlign: TextAlign.center, style: ts(ty.uiSmall, c.inlineCodeText, weight: Weight.regular)),
-            ],
-            const Gap(Space.lg),
-            DialogButton(
-              key: const ValueKey('update-ready-install'),
-              label: u.phase == UpdatePhase.installing ? 'Starting…' : 'Restart to update',
-              filled: true,
-              onTap: u.ready ? u.install : null,
-            ),
-            const Gap(Space.sm),
-            DialogButton(key: const ValueKey('update-ready-later'), label: 'Later', onTap: onClose),
-          ]),
+              const DialogButton(key: ValueKey('update-ready-later'), label: 'Later', intent: DismissIntent()),
+            ]),
+          ),
         );
       },
     );

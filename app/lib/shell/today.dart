@@ -267,25 +267,39 @@ class _TodayCaptureState extends State<TodayCapture> {
   }
 }
 
+class _ShiftWeekIntent extends ValueIntent {
+  const _ShiftWeekIntent(this.delta);
+  final int delta;
+
+  @override
+  List<Object?> get props => [delta];
+}
+
 class WeekStrip extends StatelessWidget {
   const WeekStrip({super.key});
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AgendaStore>();
     final c = context.colors;
-    return Semantics(
-      label: 'Week',
-      child: Row(
-        key: const ValueKey('week-strip'),
-        children: [
-          IconBtn(
-            Ico.chevronLeft,
-            key: const ValueKey('week-previous'),
-            onTap: () => store.moveWeek(-1),
-            size: context.touch ? ControlSize.xs : ControlSize.sm,
-            glyph: IconSize.sm,
-            semanticLabel: 'Previous week',
-          ),
+    return Actions(
+      actions: {
+        _ShiftWeekIntent: IntentAction<_ShiftWeekIntent>(
+          (intent, _) => store.moveWeek(intent.delta),
+        ),
+      },
+      child: Semantics(
+        label: 'Week',
+        child: Row(
+          key: const ValueKey('week-strip'),
+          children: [
+            IconBtn(
+              Ico.chevronLeft,
+              key: const ValueKey('week-previous'),
+              intent: const _ShiftWeekIntent(-1),
+              size: context.touch ? ControlSize.xs : ControlSize.sm,
+              glyph: IconSize.sm,
+              semanticLabel: 'Previous week',
+            ),
           for (final day in store.days)
             Expanded(
               child: Semantics(
@@ -376,15 +390,16 @@ class WeekStrip extends StatelessWidget {
                 ),
               ),
             ),
-          IconBtn(
-            Ico.chevronRight,
-            key: const ValueKey('week-next'),
-            onTap: () => store.moveWeek(1),
-            size: context.touch ? ControlSize.xs : ControlSize.sm,
-            glyph: IconSize.sm,
-            semanticLabel: 'Next week',
-          ),
-        ],
+            IconBtn(
+              Ico.chevronRight,
+              key: const ValueKey('week-next'),
+              intent: const _ShiftWeekIntent(1),
+              size: context.touch ? ControlSize.xs : ControlSize.sm,
+              glyph: IconSize.sm,
+              semanticLabel: 'Next week',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1024,12 +1039,12 @@ class _AgendaDayState extends State<AgendaDay>
     padding: const EdgeInsets.only(top: Space.md, bottom: Space.xxs),
     child: Text(text, style: ts(context.type.ui, context.colors.textSecondary, weight: Weight.strong)),
   );
-  Widget _more(String group, int remaining, VoidCallback? onTap) => Align(
+  Widget _more(String group, int remaining) => Align(
     alignment: Alignment.centerLeft,
     child: TextBtn(
       'Show $remaining more',
       key: ValueKey('agenda-more-$group'),
-      onTap: onTap,
+      intent: _ShowMoreAgendaIntent(group),
       color: context.colors.textSecondary,
     ),
   );
@@ -1095,7 +1110,7 @@ class _AgendaDayState extends State<AgendaDay>
               TextBtn(
                 'Back to today',
                 key: const ValueKey('back-today'),
-                onTap: store.backToToday,
+                intent: const _BackToTodayIntent(),
                 color: c.accentText,
               ),
           ],
@@ -1111,7 +1126,7 @@ class _AgendaDayState extends State<AgendaDay>
                   style: ts(context.type.ui, c.textSecondary),
                 ),
               ),
-              TextBtn('Retry', onTap: store.reload),
+              const TextBtn('Retry', intent: _ReloadAgendaIntent()),
             ],
           ),
         if (allDay.isNotEmpty) ...[
@@ -1129,22 +1144,13 @@ class _AgendaDayState extends State<AgendaDay>
           _label('Overdue · ${store.overdueCount}'),
           ..._taskGroup(overdue, store, _overdueLimit, overdue: true),
           if (store.overdueCount > _overdueLimit)
-            _more(
-              'overdue',
-              store.overdueCount - _overdueLimit,
-              _loadingOverdue ? null : () => _moreOverdue(store),
-            ),
+            _more('overdue', store.overdueCount - _overdueLimit),
         ],
         if (due.isNotEmpty ||
             _departing.values.any((task) => !task.overdue)) ...[
           _label('Due · ${due.length}'),
           ..._taskGroup(due, store, _dueLimit),
-          if (due.length > _dueLimit)
-            _more(
-              'due',
-              due.length - _dueLimit,
-              () => setState(() => _dueLimit += 50),
-            ),
+          if (due.length > _dueLimit) _more('due', due.length - _dueLimit),
         ],
         if (!store.loading &&
             events.isEmpty &&
@@ -1236,65 +1242,100 @@ class _AgendaDayState extends State<AgendaDay>
           for (final i in done.take(_doneLimit))
             if (!_departing.containsKey(AgendaStore.itemKey(i)))
               _task(i, store),
-          if (done.length > _doneLimit)
-            _more(
-              'done',
-              done.length - _doneLimit,
-              () => setState(() => _doneLimit += 50),
-            ),
+          if (done.length > _doneLimit) _more('done', done.length - _doneLimit),
         ],
       ],
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.md),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: DonePile.backLeft,
-            right: DonePile.backRight,
-            bottom: -DonePile.backDrop,
-            height: DonePile.card,
-            child: Container(
-              decoration: BoxDecoration(
-                color: c.bgPrimary.withValues(alpha: Alpha.strong),
-                border: Border.all(color: c.border),
-                borderRadius: Radii.panel,
+    return Actions(
+      actions: {
+        _BackToTodayIntent: IntentAction<_BackToTodayIntent>(
+          (_, _) => store.backToToday(),
+        ),
+        _ReloadAgendaIntent: IntentAction<_ReloadAgendaIntent>(
+          (_, _) => store.reload(),
+        ),
+        _ShowMoreAgendaIntent: IntentAction<_ShowMoreAgendaIntent>(
+          (intent, _) {
+            switch (intent.group) {
+              case 'overdue':
+                _moreOverdue(store);
+              case 'due':
+                setState(() => _dueLimit += 50);
+              case 'done':
+                setState(() => _doneLimit += 50);
+            }
+          },
+          enabled: (intent) =>
+              intent.group != 'overdue' || !_loadingOverdue,
+        ),
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: Space.md),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: DonePile.backLeft,
+              right: DonePile.backRight,
+              bottom: -DonePile.backDrop,
+              height: DonePile.card,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: c.bgPrimary.withValues(alpha: Alpha.strong),
+                  border: Border.all(color: c.border),
+                  borderRadius: Radii.panel,
+                ),
               ),
             ),
-          ),
-          Positioned(
-            left: DonePile.frontInset,
-            right: DonePile.frontInset,
-            bottom: -DonePile.frontDrop,
-            height: DonePile.card,
-            child: Container(
+            Positioned(
+              left: DonePile.frontInset,
+              right: DonePile.frontInset,
+              bottom: -DonePile.frontDrop,
+              height: DonePile.card,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: c.bgPrimary,
+                  border: Border.all(color: c.border),
+                  borderRadius: Radii.panel,
+                ),
+              ),
+            ),
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                context.sizeClass.isCompact ? Space.lg : Space.xl,
+                Space.xl,
+                context.sizeClass.isCompact ? Space.lg : Space.xl,
+                Space.lg,
+              ),
               decoration: BoxDecoration(
                 color: c.bgPrimary,
                 border: Border.all(color: c.border),
                 borderRadius: Radii.panel,
+                boxShadow: c.shadowSmall,
               ),
+              child: content,
             ),
-          ),
-          Container(
-            padding: EdgeInsets.fromLTRB(
-              context.sizeClass.isCompact ? Space.lg : Space.xl,
-              Space.xl,
-              context.sizeClass.isCompact ? Space.lg : Space.xl,
-              Space.lg,
-            ),
-            decoration: BoxDecoration(
-              color: c.bgPrimary,
-              border: Border.all(color: c.border),
-              borderRadius: Radii.panel,
-              boxShadow: c.shadowSmall,
-            ),
-            child: content,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+class _ShowMoreAgendaIntent extends ValueIntent {
+  const _ShowMoreAgendaIntent(this.group);
+  final String group;
+
+  @override
+  List<Object?> get props => [group];
+}
+
+class _BackToTodayIntent extends Intent {
+  const _BackToTodayIntent();
+}
+
+class _ReloadAgendaIntent extends Intent {
+  const _ReloadAgendaIntent();
 }
 
 class _EventNodePainter extends CustomPainter {

@@ -93,7 +93,7 @@ abstract final class SearchOverlay {
 /// The sidebar's page tree: the indent per level, the resize handle's grab
 /// area, and where a dragged page's label floats from the pointer.
 abstract final class SidebarTree {
-  static const double indent = 12, resizeHandle = 6;
+  static const double indent = 12, resizeHandle = 6, spaceDot = 6;
   static const ghostOffset = Offset(8, -14);
 }
 

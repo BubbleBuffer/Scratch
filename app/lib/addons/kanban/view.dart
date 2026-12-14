@@ -387,66 +387,80 @@ class _KanbanBoardState extends State<KanbanBoard> {
       anchor,
       (panel) => KeyboardMenu(
         restoreFocus: restoreFocus,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MenuItem(
-              key: const ValueKey('kanban-open-card'),
-              label: 'Open',
-              onTap: () {
-                Navigator.of(panel).pop();
-                source.openNote(context, card);
-              },
-            ),
-            if (runners != null)
-              MenuItem(
-                key: const ValueKey('kanban-assign-card'),
-                label: 'Assign to Agent',
-                icon: Ico.sendHorizontal,
-                onTap: () {
-                  Navigator.of(panel).pop();
-                  _assignCard(context, anchor, card, runners);
-                },
-              ),
-            if (runners != null &&
-                runners.of(card.id)?.state == AssignState.running)
-              MenuItem(
-                key: const ValueKey('kanban-cancel-run'),
-                label: 'Cancel run',
-                onTap: () {
-                  Navigator.of(panel).pop();
-                  _runCommand(context, runners.cancel(card.id));
-                },
-              ),
-            if (runners != null && (runners.of(card.id)?.outdated ?? false))
-              MenuItem(
-                key: const ValueKey('kanban-send-update'),
-                label: 'Send note update to agent',
-                onTap: () {
-                  Navigator.of(panel).pop();
+        child: Actions(
+          actions: {
+            _OpenCardNoteIntent: IntentAction<_OpenCardNoteIntent>((_, ctx) {
+              Navigator.of(ctx).pop();
+              source.openNote(context, card);
+            }),
+            _AssignCardIntent: IntentAction<_AssignCardIntent>((_, ctx) {
+              Navigator.of(ctx).pop();
+              if (runners != null) _assignCard(context, anchor, card, runners);
+            }),
+            _CancelCardRunIntent: IntentAction<_CancelCardRunIntent>((_, ctx) {
+              Navigator.of(ctx).pop();
+              if (runners != null) _runCommand(context, runners.cancel(card.id));
+            }),
+            _SendCardUpdateIntent: IntentAction<_SendCardUpdateIntent>(
+              (_, ctx) {
+                Navigator.of(ctx).pop();
+                if (runners != null) {
                   _runCommand(context, runners.sendUpdate(card.id));
-                },
-              ),
-            if (phone && others.isNotEmpty)
-              MenuItem(
-                key: const ValueKey('kanban-move-card'),
-                label: 'Move to column…',
-                onTap: () {
-                  Navigator.of(panel).pop();
-                  _moveMenu(context, column, card, others);
-                },
-              ),
-            MenuItem(
-              key: const ValueKey('kanban-remove-card'),
-              label: 'Remove from board',
-              danger: true,
-              onTap: () {
-                Navigator.of(panel).pop();
-                source.removeCard(column.id, card.id);
+                }
               },
             ),
-          ],
+            _OpenMoveMenuIntent: IntentAction<_OpenMoveMenuIntent>((_, ctx) {
+              Navigator.of(ctx).pop();
+              _moveMenu(context, column, card, others);
+            }),
+            _RemoveCardIntent: IntentAction<_RemoveCardIntent>((_, ctx) {
+              Navigator.of(ctx).pop();
+              source.removeCard(column.id, card.id);
+            }),
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const MenuItem(
+                key: ValueKey('kanban-open-card'),
+                label: 'Open',
+                intent: _OpenCardNoteIntent(),
+              ),
+              if (runners != null)
+                const MenuItem(
+                  key: ValueKey('kanban-assign-card'),
+                  label: 'Assign to Agent',
+                  icon: Ico.sendHorizontal,
+                  intent: _AssignCardIntent(),
+                ),
+              if (runners != null &&
+                  runners.of(card.id)?.state == AssignState.running)
+                const MenuItem(
+                  key: ValueKey('kanban-cancel-run'),
+                  label: 'Cancel run',
+                  intent: _CancelCardRunIntent(),
+                ),
+              if (runners != null && (runners.of(card.id)?.outdated ?? false))
+                const MenuItem(
+                  key: ValueKey('kanban-send-update'),
+                  label: 'Send note update to agent',
+                  intent: _SendCardUpdateIntent(),
+                ),
+              if (phone && others.isNotEmpty)
+                const MenuItem(
+                  key: ValueKey('kanban-move-card'),
+                  label: 'Move to column…',
+                  intent: _OpenMoveMenuIntent(),
+                ),
+              const MenuItem(
+                key: ValueKey('kanban-remove-card'),
+                label: 'Remove from board',
+                danger: true,
+                intent: _RemoveCardIntent(),
+              ),
+            ],
+          ),
         ),
       ),
       width: 220,
@@ -489,23 +503,30 @@ class _KanbanBoardState extends State<KanbanBoard> {
       context,
       anchor,
       (panel) => KeyboardMenu(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final target in source.columns)
-              MenuItem(
-                key: ValueKey('kanban-status-choice-${target.id}'),
-                label: target.title,
-                selected: target.id == from.id,
-                onTap: () {
-                  Navigator.of(panel).pop();
-                  if (target.id != from.id) {
-                    source.moveCardToEnd(card.id, from.id, target.id);
-                  }
-                },
-              ),
-          ],
+        child: Actions(
+          actions: {
+            _MoveCardToColumnIntent: IntentAction<_MoveCardToColumnIntent>(
+              (intent, ctx) {
+                Navigator.of(ctx).pop();
+                if (intent.columnId != from.id) {
+                  source.moveCardToEnd(card.id, from.id, intent.columnId);
+                }
+              },
+            ),
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final target in source.columns)
+                MenuItem(
+                  key: ValueKey('kanban-status-choice-${target.id}'),
+                  label: target.title,
+                  selected: target.id == from.id,
+                  intent: _MoveCardToColumnIntent(target.id),
+                ),
+            ],
+          ),
         ),
       ),
       width: 220,
@@ -525,20 +546,27 @@ class _KanbanBoardState extends State<KanbanBoard> {
     showPanel<void>(
       anchor,
       globalRectOf(anchor),
-      (panel) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final target in targets)
-            MenuItem(
-              key: ValueKey('kanban-move-target-${target.id}'),
-              label: target.title,
-              onTap: () {
-                Navigator.of(panel).pop();
-                source.moveCardToEnd(card.id, from.id, target.id);
-              },
-            ),
-        ],
+      (panel) => Actions(
+        actions: {
+          _MoveCardToColumnIntent: IntentAction<_MoveCardToColumnIntent>(
+            (intent, ctx) {
+              Navigator.of(ctx).pop();
+              source.moveCardToEnd(card.id, from.id, intent.columnId);
+            },
+          ),
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final target in targets)
+              MenuItem(
+                key: ValueKey('kanban-move-target-${target.id}'),
+                label: target.title,
+                intent: _MoveCardToColumnIntent(target.id),
+              ),
+          ],
+        ),
       ),
       width: 220,
     );
@@ -611,14 +639,22 @@ class _CardShellState extends State<_CardShell> {
                       // Its own semantics node, apart from the card's.
                       child: Semantics(
                         container: true,
-                        child: IconBtn(
-                          Ico.more,
-                          key: widget.menuKey,
-                          size: phone ? ControlSize.xl : ControlSize.sm,
-                          glyph: IconSize.lg,
-                          color: c.iconTertiary,
-                          semanticLabel: 'Card menu',
-                          onTap: _openMenu,
+                        child: Actions(
+                          actions: {
+                            _OpenCardMenuIntent:
+                                IntentAction<_OpenCardMenuIntent>(
+                                  (_, _) => _openMenu(),
+                                ),
+                          },
+                          child: IconBtn(
+                            Ico.more,
+                            key: widget.menuKey,
+                            size: phone ? ControlSize.xl : ControlSize.sm,
+                            glyph: IconSize.lg,
+                            color: c.iconTertiary,
+                            semanticLabel: 'Card menu',
+                            intent: const _OpenCardMenuIntent(),
+                          ),
                         ),
                       ),
                     ),
@@ -775,4 +811,40 @@ class _KanbanTitleState extends State<_KanbanTitle> {
       ),
     );
   }
+}
+
+class _OpenCardNoteIntent extends Intent {
+  const _OpenCardNoteIntent();
+}
+
+class _AssignCardIntent extends Intent {
+  const _AssignCardIntent();
+}
+
+class _CancelCardRunIntent extends Intent {
+  const _CancelCardRunIntent();
+}
+
+class _SendCardUpdateIntent extends Intent {
+  const _SendCardUpdateIntent();
+}
+
+class _OpenMoveMenuIntent extends Intent {
+  const _OpenMoveMenuIntent();
+}
+
+class _RemoveCardIntent extends Intent {
+  const _RemoveCardIntent();
+}
+
+class _MoveCardToColumnIntent extends ValueIntent {
+  const _MoveCardToColumnIntent(this.columnId);
+  final String columnId;
+
+  @override
+  List<Object?> get props => [columnId];
+}
+
+class _OpenCardMenuIntent extends Intent {
+  const _OpenCardMenuIntent();
 }

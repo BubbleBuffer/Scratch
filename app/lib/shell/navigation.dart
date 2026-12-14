@@ -10,11 +10,13 @@ import 'package:flutter/widgets.dart';
 import '../core/page_link.dart';
 import '../editor/page_screen.dart';
 import '../features/bakeoff.dart';
+import '../registry/command_registry.dart';
 import '../state/app_state.dart';
 import '../state/page_store.dart';
 import '../features/settings/settings_store.dart';
 import '../state/sync_store.dart';
 import '../state/tree_store.dart';
+import '../ui/icon_x.dart';
 import '../ui/toast.dart';
 import '../ui/ui.dart';
 import 'page_link_fetch.dart';
@@ -31,6 +33,8 @@ export '../addons/agent/api.dart'
         openAgentPage;
 export 'page_stack.dart'
     show
+        NavEntry,
+        NavKind,
         PageStackScope,
         PageStackNavigator,
         PageLabel,
@@ -53,6 +57,7 @@ Future<void> openPage(
   String? initialBlock,
   bool stack = false,
   bool preserveMobileStack = false,
+  MobilePageHistoryState? mobileHistory,
 }) async {
   final nav =
       PageStackScope.maybeOf(context)?.navigator ?? Navigator.of(context);
@@ -70,7 +75,7 @@ Future<void> openPage(
       isNew: isNew,
       initialBlock: initialBlock,
     );
-    final host = MobilePageHistoryScope.maybeOf(context);
+    final host = mobileHistory ?? MobilePageHistoryScope.maybeOf(context);
     if (host != null && host.mounted) {
       await host.append(entry);
       await host.widget.route.popped;
@@ -99,6 +104,7 @@ Future<void> openPage(
     return;
   }
   tree.visit(id);
+  sheets.recordNav(NavEntry.page(id, title));
   if (!mobile) {
     // Pages open over Home, not over the Agent screen.
     if (!stack) _closePanels(nav, sheets);
@@ -144,13 +150,17 @@ Future<void> openPage(
 }
 
 /// Creates an empty page (inside [parent], or at the top level) and opens it.
-Future<void> createPage(BuildContext context, {String? parent}) async {
+Future<void> createPage(
+  BuildContext context, {
+  String? parent,
+  MobilePageHistoryState? mobileHistory,
+}) async {
   final vault = context.app.vault;
   final tree = context.read<TreeStore>();
   final id = await vault.createPage(parent: parent);
   if (parent != null) tree.expand(parent);
   if (!context.mounted) return;
-  await openPage(context, id, '', isNew: true);
+  await openPage(context, id, '', isNew: true, mobileHistory: mobileHistory);
 }
 
 /// Moves page [id] and its subpages to the trash. An open editor of it
@@ -159,9 +169,85 @@ Future<void> trashPage(BuildContext context, String id) =>
     context.read<PageStore>().trash(id);
 
 /// Back to home.
-void goHome(BuildContext context) =>
-    (PageStackScope.maybeOf(context)?.navigator ?? Navigator.of(context))
-        .popUntil((r) => r.isFirst);
+void goHome(BuildContext context) {
+  PageStackScope.maybeOf(context)?.recordNav(const NavEntry.home());
+  (PageStackScope.maybeOf(context)?.navigator ?? Navigator.of(context))
+      .popUntil((r) => r.isFirst);
+}
+
+Future<void> _navigateToEntry(BuildContext context, NavEntry entry) async {
+  final nav =
+      PageStackScope.maybeOf(context)?.navigator ?? Navigator.of(context);
+  final host = nav.overlay?.context ?? context;
+  switch (entry.kind) {
+    case NavKind.home:
+      nav.popUntil((r) => r.isFirst);
+    case NavKind.calendar:
+      if (host.mounted) commandRegistry.run('calendar.open', host);
+    case NavKind.page:
+      if (host.mounted && entry.pageId != null) {
+        await openPage(host, entry.pageId!, entry.title);
+      }
+  }
+}
+
+/// Steps back through the desktop navigation history (or mobile page history).
+Future<void> navBack(BuildContext context) async {
+  final mobileHistory = MobilePageHistoryScope.maybeOf(context);
+  if (mobileHistory != null) {
+    await mobileHistory.back();
+    return;
+  }
+  final stack = PageStackScope.maybeOf(context);
+  if (stack == null || !stack.canBack) return;
+  final entry = stack.stepBack();
+  if (entry == null) return;
+  await stack.runHistoryStep(() => _navigateToEntry(context, entry));
+}
+
+/// Steps forward through the desktop navigation history.
+Future<void> navForward(BuildContext context) async {
+  final stack = PageStackScope.maybeOf(context);
+  if (stack == null || !stack.canForward) return;
+  final entry = stack.stepForward();
+  if (entry == null) return;
+  await stack.runHistoryStep(() => _navigateToEntry(context, entry));
+}
+
+/// Desktop Back / Forward history buttons shared by Today, Calendar, and Pages.
+class HistoryNavButtons extends StatelessWidget {
+  const HistoryNavButtons({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final stack = PageStackScope.maybeOf(context);
+    if (stack == null) return const SizedBox.shrink();
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconBtnX(
+          Ix.arrowLeft,
+          key: const ValueKey('nav-back'),
+          semanticLabel: 'Back',
+          size: ControlSize.sm,
+          glyph: IconSize.md,
+          color: stack.canBack ? c.iconSecondary : c.textDisabled,
+          onTap: stack.canBack ? () => unawaited(navBack(context)) : null,
+        ),
+        IconBtnX(
+          Ix.arrowRight,
+          key: const ValueKey('nav-forward'),
+          semanticLabel: 'Forward',
+          size: ControlSize.sm,
+          glyph: IconSize.md,
+          color: stack.canForward ? c.iconSecondary : c.textDisabled,
+          onTap: stack.canForward ? () => unawaited(navForward(context)) : null,
+        ),
+      ],
+    );
+  }
+}
 
 /// Notification payloads use the same page/block navigation as Today.
 Future<void> openReminder(BuildContext context, String payload) async {

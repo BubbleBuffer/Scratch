@@ -19,6 +19,8 @@ export 'calendar_screen.dart'
         CalendarJumpPicker,
         openCalendar,
         calendarRouteName;
+export 'calendar_reschedule.dart'
+    show canRescheduleCalendarItem, rescheduleCalendarItem;
 export 'categories.dart' show showCalendarCategories;
 export 'item_card.dart' show ShortItemCard;
 export 'navigation.dart' show openTask, showTaskComposer;
@@ -85,7 +87,8 @@ class TasksAddon extends Addon {
         label: 'Calendar',
         icon: Ico.clock,
         routeName: calendarRouteName,
-        mobileDock: true,
+        sidebar: false,
+        mobileDock: false,
         open: (context) {
           openCalendar(context);
         },

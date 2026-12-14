@@ -66,7 +66,14 @@ class ChatReferenceCard extends StatelessWidget {
       if (chapter && r.sections.isNotEmpty) '${r.sections.length} sections',
     ].join(' · ');
 
-    return FoldableStackCard(
+    return Actions(
+      actions: {
+        _OpenReferenceInChatIntent: IntentAction<_OpenReferenceInChatIntent>(
+          (_, _) => onOpenInChat?.call(),
+          enabled: (_) => onOpenInChat != null,
+        ),
+      },
+      child: FoldableStackCard(
       faceKey: const ValueKey('chatref-fold'),
       edge: _edgeColour(context, r.colour),
       label: r.label,
@@ -133,10 +140,11 @@ class ChatReferenceCard extends StatelessWidget {
                   FooterAction(
                     key: const ValueKey('chatref-open'),
                     label: 'Open in chat',
-                    onTap: onOpenInChat,
+                    intent: const _OpenReferenceInChatIntent(),
                   ),
               ],
             ),
+    ),
     );
   }
 }
@@ -162,15 +170,24 @@ class ChatReferenceChip extends StatelessWidget {
     source: source,
     onCacheChanged: onCacheChanged,
     builder: (context, current, availability) {
-      final chip = ReferenceChip(
+      final rawChip = ReferenceChip(
         segments: [
           current.chatTitle,
           current.chapterName,
           if (current.isSection) current.title,
         ],
         colour: _edgeColour(context, current.colour),
-        onTap: onTap,
+        intent: onTap == null ? null : const _OpenReferenceChipIntent(),
       );
+      final chip = onTap == null
+          ? rawChip
+          : Actions(
+              actions: {
+                _OpenReferenceChipIntent:
+                    IntentAction<_OpenReferenceChipIntent>((_, _) => onTap!()),
+              },
+              child: rawChip,
+            );
       if (availability != ChatReferenceAvailability.missing) return chip;
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -188,3 +205,11 @@ Widget _unavailable(BuildContext context) => Padding(
     style: ts(context.type.uiSmall, context.colors.textTertiary),
   ),
 );
+
+class _OpenReferenceInChatIntent extends Intent {
+  const _OpenReferenceInChatIntent();
+}
+
+class _OpenReferenceChipIntent extends Intent {
+  const _OpenReferenceChipIntent();
+}

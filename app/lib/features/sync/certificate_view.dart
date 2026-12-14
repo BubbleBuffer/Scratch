@@ -127,6 +127,30 @@ class SyncCertificateProblem extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // The error
 
+class _ViewCertificateIntent extends Intent {
+  const _ViewCertificateIntent();
+}
+
+class _TrustCertificateIntent extends Intent {
+  const _TrustCertificateIntent();
+}
+
+class _ConfirmTrustCertIntent extends Intent {
+  const _ConfirmTrustCertIntent();
+}
+
+class _CopyFingerprintIntent extends Intent {
+  const _CopyFingerprintIntent();
+}
+
+class _RevokeTrustIntent extends Intent {
+  const _RevokeTrustIntent();
+}
+
+class _TrustViewCertIntent extends Intent {
+  const _TrustViewCertIntent();
+}
+
 /// "Can't verify the certificate for [host]." with what it means and the
 /// two actions: "View certificate" leads, "Trust certificate" is small.
 class CertificateProblem extends StatelessWidget {
@@ -156,20 +180,26 @@ class CertificateProblem extends StatelessWidget {
         ? 'Trust the new one only if you changed it yourself.'
         : "Its issuer isn't known to this device, for example a self-signed or private CA certificate. "
             'Sync is paused; your notes are safe on this device.';
-    return Column(
-      key: const ValueKey('cert-problem'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, key: messageKey, style: ts(context.type.ui, c.inlineCodeText, weight: Weight.strong)),
-        const Gap(Space.xxs),
-        Text(body, style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
-        const Gap(Space.md),
-        Wrap(spacing: Space.xxs, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          OutlineButton(key: const ValueKey('cert-view'), label: 'View certificate', onTap: onView),
-          IntrinsicWidth(child: TextBtn('Trust certificate', key: const ValueKey('cert-trust'), onTap: onTrust, color: c.textSecondary)),
-        ]),
-      ],
+    return Actions(
+      actions: {
+        _ViewCertificateIntent: IntentAction<_ViewCertificateIntent>((_, _) => onView()),
+        _TrustCertificateIntent: IntentAction<_TrustCertificateIntent>((_, _) => onTrust()),
+      },
+      child: Column(
+        key: const ValueKey('cert-problem'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, key: messageKey, style: ts(context.type.ui, c.inlineCodeText, weight: Weight.strong)),
+          const Gap(Space.xxs),
+          Text(body, style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
+          const Gap(Space.md),
+          Wrap(spacing: Space.xxs, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            OutlineButton(key: const ValueKey('cert-view'), label: 'View certificate', intent: const _ViewCertificateIntent()),
+            IntrinsicWidth(child: TextBtn('Trust certificate', key: const ValueKey('cert-trust'), intent: const _TrustCertificateIntent(), color: c.textSecondary)),
+          ]),
+        ],
+      ),
     );
   }
 }
@@ -211,28 +241,33 @@ class _TrustConfirm extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
-      child: Column(
-        key: const ValueKey('cert-trust-confirm'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Trust this certificate?', textAlign: TextAlign.center, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
-          const Gap(Space.xs),
-          Text(
-            trustConfirmText(host, issuer),
-            key: const ValueKey('cert-confirm-text'),
-            textAlign: TextAlign.center,
-            style: ts(ty.uiSmall, c.textSecondary, weight: Weight.regular),
-          ),
-          const Gap(Space.md),
-          FingerprintBox(fingerprint, textKey: const ValueKey('cert-confirm-fingerprint'), copy: false),
-          const Gap(Space.lg),
-          DialogButton(key: const ValueKey('confirm-ok'), label: 'Trust', color: c.accent, filled: true, onTap: () => onDone(true)),
-          const Gap(Space.sm),
-          DialogButton(key: const ValueKey('confirm-cancel'), label: 'Cancel', onTap: () => onDone(false)),
-        ],
+    return Actions(
+      actions: {
+        _ConfirmTrustCertIntent: IntentAction<_ConfirmTrustCertIntent>((_, _) => onDone(true)),
+      },
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
+        child: Column(
+          key: const ValueKey('cert-trust-confirm'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Trust this certificate?', textAlign: TextAlign.center, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
+            const Gap(Space.xs),
+            Text(
+              trustConfirmText(host, issuer),
+              key: const ValueKey('cert-confirm-text'),
+              textAlign: TextAlign.center,
+              style: ts(ty.uiSmall, c.textSecondary, weight: Weight.regular),
+            ),
+            const Gap(Space.md),
+            FingerprintBox(fingerprint, textKey: const ValueKey('cert-confirm-fingerprint'), copy: false),
+            const Gap(Space.lg),
+            DialogButton(key: const ValueKey('confirm-ok'), label: 'Trust', color: c.accent, filled: true, intent: const _ConfirmTrustCertIntent()),
+            const Gap(Space.sm),
+            const DialogButton(key: ValueKey('confirm-cancel'), label: 'Cancel', intent: DismissIntent()),
+          ],
+        ),
       ),
     );
   }
@@ -279,23 +314,28 @@ class _FingerprintBoxState extends State<FingerprintBox> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: EdgeInsets.fromLTRB(Space.md, Space.xs, widget.copy ? Space.xxs : Space.md, Space.xs),
-      decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.field, border: Border.all(color: c.borderSubtle)),
-      child: Row(children: [
-        Expanded(
-          child: SelectableRegion(
-            focusNode: _focus,
-            selectionControls: noteSelectionControls,
-            // Eight pairs per line, so lines break between pairs, never inside one.
-            child: Text(widget.text.replaceAllMapped(RegExp(r'((?:[0-9A-F]{2}:){8})'), (m) => '${m[1]}\n'), key: widget.textKey, style: ts(context.type.code, c.textPrimary, mono: true)),
+    return Actions(
+      actions: {
+        _CopyFingerprintIntent: IntentAction<_CopyFingerprintIntent>((_, _) => _copy()),
+      },
+      child: Container(
+        padding: EdgeInsets.fromLTRB(Space.md, Space.xs, widget.copy ? Space.xxs : Space.md, Space.xs),
+        decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.field, border: Border.all(color: c.borderSubtle)),
+        child: Row(children: [
+          Expanded(
+            child: SelectableRegion(
+              focusNode: _focus,
+              selectionControls: noteSelectionControls,
+              // Eight pairs per line, so lines break between pairs, never inside one.
+              child: Text(widget.text.replaceAllMapped(RegExp(r'((?:[0-9A-F]{2}:){8})'), (m) => '${m[1]}\n'), key: widget.textKey, style: ts(context.type.code, c.textPrimary, mono: true)),
+            ),
           ),
-        ),
-        if (widget.copy) ...[
-          const Gap(Space.sm),
-          TextBtn(_copied ? 'Copied' : 'Copy', key: const ValueKey('cert-copy'), onTap: _copy, color: c.textSecondary),
-        ],
-      ]),
+          if (widget.copy) ...[
+            const Gap(Space.sm),
+            TextBtn(_copied ? 'Copied' : 'Copy', key: const ValueKey('cert-copy'), intent: const _CopyFingerprintIntent(), color: c.textSecondary),
+          ],
+        ]),
+      ),
     );
   }
 }
@@ -390,57 +430,75 @@ class _CertificateViewState extends State<CertificateView> {
     };
     final leaf = w.chain.isEmpty ? null : w.chain.first;
     final trusted = w.status == CertStatus.trusted;
-    return Column(
-      key: const ValueKey('cert-view-body'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!m) ...[
-          Text('Certificate', style: ts(context.type.h3, c.textPrimary)),
-          const Gap(Space.lg),
-        ],
-        Text(w.host, key: const ValueKey('cert-host'), style: ts(context.type.body, c.textPrimary, weight: Weight.strong)),
-        const Gap(Space.hair),
-        Text(status,
-            key: const ValueKey('cert-status'),
-            style: ts(context.type.ui, trusted ? c.textSecondary : c.inlineCodeText, weight: Weight.regular)),
-        const Gap(Space.lg),
-        if (leaf != null) CertFields(leaf, nowMs: now, keyPrefix: 'cert-leaf'),
-        if (w.chain.isNotEmpty) ...[
-          const Gap(Space.xl),
-          const SettingsHeading('Chain'),
-          for (var i = 0; i < w.chain.length; i++) ...[
-            _ChainRow(
-              index: i,
-              cert: w.chain[i],
-              open: _open.contains(i),
-              onTap: () => setState(() => _open.contains(i) ? _open.remove(i) : _open.add(i)),
-            ),
-            if (_open.contains(i))
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.xl, Space.xxs, 0, Space.md),
-                child: CertFields(w.chain[i], nowMs: now, keyPrefix: 'cert-chain-$i'),
-              ),
-            HLine(color: c.borderSubtle),
+    return Actions(
+      actions: {
+        _RevokeTrustIntent: IntentAction<_RevokeTrustIntent>(
+          (_, _) {
+            final f = w.onRevoke;
+            if (f != null) _run(f);
+          },
+          enabled: (_) => !_busy && w.onRevoke != null,
+        ),
+        _TrustViewCertIntent: IntentAction<_TrustViewCertIntent>(
+          (_, _) {
+            final f = w.onTrust;
+            if (f != null) _run(f);
+          },
+          enabled: (_) => !_busy && w.onTrust != null,
+        ),
+      },
+      child: Column(
+        key: const ValueKey('cert-view-body'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!m) ...[
+            Text('Certificate', style: ts(context.type.h3, c.textPrimary)),
+            const Gap(Space.lg),
           ],
+          Text(w.host, key: const ValueKey('cert-host'), style: ts(context.type.body, c.textPrimary, weight: Weight.strong)),
+          const Gap(Space.hair),
+          Text(status,
+              key: const ValueKey('cert-status'),
+              style: ts(context.type.ui, trusted ? c.textSecondary : c.inlineCodeText, weight: Weight.regular)),
+          const Gap(Space.lg),
+          if (leaf != null) CertFields(leaf, nowMs: now, keyPrefix: 'cert-leaf'),
+          if (w.chain.isNotEmpty) ...[
+            const Gap(Space.xl),
+            const SettingsHeading('Chain'),
+            for (var i = 0; i < w.chain.length; i++) ...[
+              _ChainRow(
+                index: i,
+                cert: w.chain[i],
+                open: _open.contains(i),
+                onTap: () => setState(() => _open.contains(i) ? _open.remove(i) : _open.add(i)),
+              ),
+              if (_open.contains(i))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.xl, Space.xxs, 0, Space.md),
+                  child: CertFields(w.chain[i], nowMs: now, keyPrefix: 'cert-chain-$i'),
+                ),
+              HLine(color: c.borderSubtle),
+            ],
+          ],
+          const Gap(Space.xl),
+          Row(children: [
+            if (trusted && w.onRevoke != null)
+              const OutlineButton(
+                key: ValueKey('cert-revoke'),
+                label: 'Revoke trust',
+                danger: true,
+                intent: _RevokeTrustIntent(),
+              )
+            else if (!trusted && w.onTrust != null)
+              const OutlineButton(
+                key: ValueKey('cert-view-trust'),
+                label: 'Trust certificate',
+                intent: _TrustViewCertIntent(),
+              ),
+          ]),
         ],
-        const Gap(Space.xl),
-        Row(children: [
-          if (trusted && w.onRevoke != null)
-            OutlineButton(
-              key: const ValueKey('cert-revoke'),
-              label: 'Revoke trust',
-              danger: true,
-              onTap: _busy ? null : () => _run(w.onRevoke!),
-            )
-          else if (!trusted && w.onTrust != null)
-            OutlineButton(
-              key: const ValueKey('cert-view-trust'),
-              label: 'Trust certificate',
-              onTap: _busy ? null : () => _run(w.onTrust!),
-            ),
-        ]),
-      ],
+      ),
     );
   }
 }

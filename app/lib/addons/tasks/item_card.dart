@@ -125,7 +125,9 @@ class ShortItemCard extends StatelessWidget {
             child: StacksCheckbox(
               checked: item.done,
               size: IconSize.md.px,
-              onChanged: busy || onToggle == null ? null : (_) => onToggle!(),
+              intent: onToggle == null
+                  ? null
+                  : (done) => _ToggleItemIntent(item.page, item.block, done),
             ),
           )
         : item.collection != null
@@ -137,7 +139,14 @@ class ShortItemCard extends StatelessWidget {
             size: IconSize.md,
             color: c.iconTertiary,
           );
-    return Semantics(
+    return Actions(
+      actions: {
+        _ToggleItemIntent: IntentAction<_ToggleItemIntent>(
+          (_, _) => onToggle?.call(),
+          enabled: (_) => !busy && onToggle != null,
+        ),
+      },
+      child: Semantics(
       label:
           '${item.title}${item.done ? ', done' : ''}${overdue ? ', overdue' : ''}',
       child: ClipRRect(
@@ -255,8 +264,18 @@ class ShortItemCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
+}
+
+class _ToggleItemIntent extends ValueIntent {
+  const _ToggleItemIntent(this.page, this.block, this.done);
+  final String page;
+  final String? block;
+  final bool done;
+  @override
+  List<Object?> get props => [page, block, done];
 }
 
 class _ItemSource extends StatefulWidget {

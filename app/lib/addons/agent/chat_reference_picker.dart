@@ -5,7 +5,7 @@ import 'outline_names.dart';
 
 import 'package:flutter/widgets.dart';
 
-import '../../src/rust/api/agent.dart' show OutlineChapter;
+import '../../src/rust/api/agent.dart' show OutlineChapter, OutlineSection;
 import '../../ui/ui.dart';
 import 'chat_reference.dart';
 
@@ -60,7 +60,48 @@ class _ChatReferencePickerState extends State<ChatReferencePicker> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    return ConstrainedBox(
+    return Actions(
+      actions: {
+        _PickChatIntent: IntentAction<_PickChatIntent>(
+          (intent, _) => setState(() => _chat = intent.chat),
+        ),
+        _PickChapterIntent: IntentAction<_PickChapterIntent>(
+          (intent, _) {
+            if (intent.chapter.sections.isEmpty) {
+              _pick(
+                ChatReference.fromChapter(
+                  sessionId: intent.chat.sessionId,
+                  chatTitle: intent.chat.title,
+                  chapter: intent.chapter,
+                ),
+              );
+            } else {
+              setState(() => _chapter = intent.chapter);
+            }
+          },
+        ),
+        _PickWholeChapterIntent: IntentAction<_PickWholeChapterIntent>(
+          (intent, _) => _pick(
+            ChatReference.fromChapter(
+              sessionId: intent.chat.sessionId,
+              chatTitle: intent.chat.title,
+              chapter: intent.chapter,
+            ),
+          ),
+        ),
+        _PickSectionIntent: IntentAction<_PickSectionIntent>(
+          (intent, _) => _pick(
+            ChatReference.fromSection(
+              sessionId: intent.chat.sessionId,
+              chatTitle: intent.chat.title,
+              chapter: intent.chapter,
+              section: intent.section,
+            ),
+          ),
+        ),
+        _BackIntent: IntentAction<_BackIntent>((_, _) => _back()),
+      },
+      child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AgentSheets.picker),
       child: PickerSheet(
         header: Padding(
@@ -95,7 +136,7 @@ class _ChatReferencePickerState extends State<ChatReferencePicker> {
                       key: ValueKey('picker-chat-${ch.sessionId}'),
                       label: ch.title,
                       icon: Ico.comment,
-                      onTap: () => setState(() => _chat = ch),
+                      intent: _PickChatIntent(ch),
                     ),
                 ],
               );
@@ -104,7 +145,7 @@ class _ChatReferencePickerState extends State<ChatReferencePicker> {
             if (chapter == null) {
               return Column(
                 children: [
-                  _BackRow(label: chat.title, onTap: _back),
+                  _BackRow(label: chat.title),
                   if (chat.chapters.isEmpty)
                     _Empty('No chapters yet', ty: ty, c: c),
                   for (final chp in chat.chapters)
@@ -112,19 +153,7 @@ class _ChatReferencePickerState extends State<ChatReferencePicker> {
                       key: ValueKey('picker-chapter-${chp.id}'),
                       label: outlineNameGist(chp.title, chp.summary).name,
                       icon: Ico.page,
-                      onTap: () {
-                        if (chp.sections.isEmpty) {
-                          _pick(
-                            ChatReference.fromChapter(
-                              sessionId: chat.sessionId,
-                              chatTitle: chat.title,
-                              chapter: chp,
-                            ),
-                          );
-                        } else {
-                          setState(() => _chapter = chp);
-                        }
-                      },
+                      intent: _PickChapterIntent(chat, chp),
                     ),
                 ],
               );
@@ -133,19 +162,12 @@ class _ChatReferencePickerState extends State<ChatReferencePicker> {
               children: [
                 _BackRow(
                   label: outlineNameGist(chapter.title, chapter.summary).name,
-                  onTap: _back,
                 ),
                 SheetItem(
                   key: const ValueKey('picker-whole-chapter'),
                   label: 'Whole chapter',
                   icon: Ico.page,
-                  onTap: () => _pick(
-                    ChatReference.fromChapter(
-                      sessionId: chat.sessionId,
-                      chatTitle: chat.title,
-                      chapter: chapter,
-                    ),
-                  ),
+                  intent: _PickWholeChapterIntent(chat, chapter),
                 ),
                 for (final s in chapter.sections)
                   SheetItem(
@@ -159,32 +181,61 @@ class _ChatReferencePickerState extends State<ChatReferencePicker> {
                       ).name,
                     ).name,
                     icon: Ico.text,
-                    onTap: () => _pick(
-                      ChatReference.fromSection(
-                        sessionId: chat.sessionId,
-                        chatTitle: chat.title,
-                        chapter: chapter,
-                        section: s,
-                      ),
-                    ),
+                    intent: _PickSectionIntent(chat, chapter, s),
                   ),
               ],
             );
           },
         ),
       ),
+    ),
     );
   }
 }
 
 class _BackRow extends StatelessWidget {
-  const _BackRow({required this.label, required this.onTap});
+  const _BackRow({required this.label});
   final String label;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) =>
-      SheetItem(label: label, icon: Ico.chevronLeft, onTap: onTap);
+      SheetItem(label: label, icon: Ico.chevronLeft, intent: const _BackIntent());
+}
+
+class _PickChatIntent extends ValueIntent {
+  const _PickChatIntent(this.chat);
+  final ChatRefChat chat;
+  @override
+  List<Object?> get props => [chat.sessionId];
+}
+
+class _PickChapterIntent extends ValueIntent {
+  const _PickChapterIntent(this.chat, this.chapter);
+  final ChatRefChat chat;
+  final OutlineChapter chapter;
+  @override
+  List<Object?> get props => [chat.sessionId, chapter.id];
+}
+
+class _PickWholeChapterIntent extends ValueIntent {
+  const _PickWholeChapterIntent(this.chat, this.chapter);
+  final ChatRefChat chat;
+  final OutlineChapter chapter;
+  @override
+  List<Object?> get props => [chat.sessionId, chapter.id];
+}
+
+class _PickSectionIntent extends ValueIntent {
+  const _PickSectionIntent(this.chat, this.chapter, this.section);
+  final ChatRefChat chat;
+  final OutlineChapter chapter;
+  final OutlineSection section;
+  @override
+  List<Object?> get props => [chat.sessionId, chapter.id, section.id];
+}
+
+class _BackIntent extends Intent {
+  const _BackIntent();
 }
 
 class _Empty extends StatelessWidget {

@@ -79,6 +79,11 @@ class MobilePageHistoryRoute extends PageRouteBuilder<void> {
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) => const SizedBox.shrink(),
       );
+
+  /// True while the user is actively dragging right from the first page to
+  /// reveal Home underneath.
+  static final ValueNotifier<bool> homeRevealing = ValueNotifier<bool>(false);
+
   final MobilePageHistory history;
   final hostKey = GlobalKey<MobilePageHistoryState>();
   @override
@@ -181,6 +186,7 @@ class MobilePageHistoryState extends State<MobilePageHistoryScreen>
 
   Future<void> _move(int delta) async {
     if (_busy || !mounted) return;
+    MobilePageHistoryRoute.homeRevealing.value = false;
     setState(() {
       _busy = true;
       _leaving = true;
@@ -214,16 +220,22 @@ class MobilePageHistoryState extends State<MobilePageHistoryScreen>
       _direction = _distance > 0 ? 1 : -1;
     }
     if (_direction < 0 && !history.canForward) {
+      MobilePageHistoryRoute.homeRevealing.value = false;
       _slide.value = 0;
       return;
     }
+    MobilePageHistoryRoute.homeRevealing.value =
+        _direction > 0 && history.index == 0;
     _slide.value = _direction > 0
         ? _distance.clamp(0, _width).toDouble()
         : _distance.clamp(-_width, 0).toDouble();
   }
 
   Future<void> _release([DragEndDetails? details]) async {
-    if (_busy || _direction == 0) return;
+    if (_busy || _direction == 0) {
+      MobilePageHistoryRoute.homeRevealing.value = false;
+      return;
+    }
     final velocity = details?.velocity.pixelsPerSecond.dx ?? 0;
     final commit =
         details != null &&
@@ -252,11 +264,16 @@ class MobilePageHistoryState extends State<MobilePageHistoryScreen>
             )
             .orCancel;
       } on TickerCanceled {
+        MobilePageHistoryRoute.homeRevealing.value = false;
         return;
       }
     }
-    if (!mounted) return;
+    if (!mounted) {
+      MobilePageHistoryRoute.homeRevealing.value = false;
+      return;
+    }
     _busy = false;
+    MobilePageHistoryRoute.homeRevealing.value = false;
     if (commit) {
       if (_direction > 0) {
         await back();
@@ -274,6 +291,7 @@ class MobilePageHistoryState extends State<MobilePageHistoryScreen>
 
   @override
   void dispose() {
+    MobilePageHistoryRoute.homeRevealing.value = false;
     _slide.dispose();
     super.dispose();
   }

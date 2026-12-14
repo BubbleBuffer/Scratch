@@ -201,7 +201,21 @@ class _RunnerPickerState extends State<_RunnerPicker> {
         final now = DateTime.now();
         return KeyboardMenu(
           focusFirst: false,
-          child: Column(
+          child: Actions(
+            actions: {
+              _OpenRunnerSettingsIntent: IntentAction<_OpenRunnerSettingsIntent>(
+                (_, ctx) => unawaited(
+                  showSettings(ctx, section: SettingsSection.agent),
+                ),
+              ),
+              _AssignRunnerIntent: IntentAction<_AssignRunnerIntent>(
+                (_, _) {
+                  if (chosen != null) _assign(chosen);
+                },
+                enabled: (_) => chosen != null && !_busy,
+              ),
+            },
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -248,28 +262,33 @@ class _RunnerPickerState extends State<_RunnerPicker> {
                   TextBtn(
                     'Change default in Settings',
                     color: c.accentText,
-                    onTap: () => unawaited(
-                      showSettings(context, section: SettingsSection.agent),
-                    ),
+                    intent: const _OpenRunnerSettingsIntent(),
                   ),
                   const Spacer(),
-                  PrimaryButton(
-                    key: const ValueKey('runner-assign'),
+                  const PrimaryButton(
+                    key: ValueKey('runner-assign'),
                     label: 'Assign',
                     size: ControlSize.lg,
-                    onTap: chosen == null || _busy
-                        ? () {}
-                        : () => _assign(chosen),
+                    intent: _AssignRunnerIntent(),
                   ),
                 ],
               ),
             ),
           ],
           ),
+          ),
         );
       },
     );
   }
+}
+
+class _OpenRunnerSettingsIntent extends Intent {
+  const _OpenRunnerSettingsIntent();
+}
+
+class _AssignRunnerIntent extends Intent {
+  const _AssignRunnerIntent();
 }
 
 /// The Project block under the chosen PC: None, then each project by name.

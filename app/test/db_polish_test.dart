@@ -15,8 +15,10 @@ import 'package:notes_app/ui/ui.dart' show MenuSurface;
 
 import 'db_harness.dart';
 
-Finder editableText(String text) =>
-    find.byWidgetPredicate((w) => w is EditableText && w.controller.text == text);
+Finder editableText(String text, {bool skipOffstage = true}) => find.byWidgetPredicate(
+  (w) => w is EditableText && w.controller.text == text,
+  skipOffstage: skipOffstage,
+);
 
 void main() {
   setUpAll(initCore);
@@ -28,12 +30,12 @@ void main() {
     await hover(tester, byKey('title-Website redesign'));
     await tapKey(tester, 'open-Website redesign');
     final row = await rowNamed(tester, 'Website redesign');
-    final stack = PageStackScope.of(tester.element(find.byType(DatabaseView).first));
+    final stack = PageStackScope.of(tester.element(find.byType(DatabaseView, skipOffstage: false).first));
     expect(stack.topId, row.id);
     final sheet = tester.getRect(byKey('stack-sheet-${row.id}'));
     expect(sheet.width, greaterThanOrEqualTo(1440 - 240 - 12 - 58 - 12));
     // The page below keeps its text column; nothing squeezes it.
-    expect(tester.getTopRight(editableText('Notes after the database.').first).dx, before);
+    expect(tester.getTopRight(editableText('Notes after the database.', skipOffstage: false).first).dx, before);
     await closeRowSheet(tester);
     expect(tester.getTopRight(editableText('Notes after the database.')).dx, before);
   });

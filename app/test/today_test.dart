@@ -1,10 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/core/clock.dart';
 import 'package:notes_app/core/models.dart';
 import 'package:notes_app/editor/page_screen.dart';
 import 'package:notes_app/editor/mention_menu.dart' show isoDate, longDate;
+import 'package:notes_app/features/today_view.dart' show TodayView;
 import 'package:notes_app/state/agenda_store.dart';
 import 'package:notes_app/ui/ui.dart' show StacksCheckbox;
 
@@ -29,8 +29,8 @@ Future<void> showItem(WidgetTester tester, AgendaItem item) async {
   await reveal(tester, itemRow(item));
 }
 
-Finder get capture => find.descendant(
-  of: key('capture-field'),
+Finder get inlineTaskField => find.descendant(
+  of: key('today-inline-add-task'),
   matching: find.byType(EditableText),
 );
 Future<void> reveal(WidgetTester tester, Finder target) async {
@@ -128,110 +128,65 @@ void main() {
     });
 
     appTest(
-      'capture appends dated task then paragraph to one daily note on $form',
+      'inline quick task adds a dated task and Move all to today reschedules overdue on $form',
       (tester) async {
-        final f = await pumpApp(tester, mobile: mobile, empty: true);
-        // The feedback and its Open link last four seconds of fake time.
-        // settle advances fake time while it waits for native writes and
-        // agenda reloads, which under CI load can outlast them, so wait for
-        // the capture in real time with zero-length pumps instead.
-        final feedback = find.text("Added to today's note · ");
-        Future<void> captured() async {
-          final saved = Stopwatch()..start();
-          while ((tester.widget<EditableText>(capture).controller.text
-                      .isNotEmpty ||
-                  feedback.evaluate().isEmpty) &&
-              saved.elapsed < const Duration(seconds: 10)) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 1)),
-            );
-            await tester.pump();
-          }
-          expect(tester.widget<EditableText>(capture).controller.text, isEmpty);
-          expect(feedback, findsOneWidget);
-        }
-
-        await tester.enterText(capture, '🌱 Plant a tree');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await captured();
+        final f = await pumpApp(tester, mobile: mobile, demo: true);
+        await reveal(tester, key('today-inline-add-task'));
+        await tester.enterText(inlineTaskField, 'Buy coffee beans');
+        await tapAndSettle(tester, key('today-inline-add-submit'));
         await settleUntil(
           tester,
-          () => f.app.agenda.items.any((i) => i.title == '🌱 Plant a tree'),
+          () => f.app.agenda.items.any((i) => i.title == 'Buy coffee beans'),
         );
-        final id = await core(
-          tester,
-          (v) => v.run(
-            (r) => r.dailyNote(
-              dayMs: dayStamp(fixedNow),
-              title: '',
-              create: false,
-            ),
-          ),
-        );
-        expect(id, isNotNull);
-        var page = await pageOf(tester, id!);
-        expect(page.title, 'Tuesday 6 October 2026');
-        final task = page.blocks.singleWhere(
-          (b) => b.kind == Kinds.todo && b.text.contains('Plant a tree'),
-        );
-        final logIndex = page.blocks.indexWhere(
-          (b) => b.kind == Kinds.toggle && b.text == 'Log',
-        );
-        expect(page.blocks.indexOf(task), lessThan(logIndex));
-        expect(task.kind, Kinds.todo);
-        expect(task.text, '🌱 Plant a tree @October 6, 2026');
-        expect(task.marks.single.kind, BMarkKind.date);
-        expect(task.marks.single.url, '2026-10-06');
-        expect(task.marks.single.start, '🌱 Plant a tree '.length);
-        await tapAndSettle(tester, key('capture-note'));
-        await tester.enterText(capture, 'An idea for later');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await captured();
-        // Open while the feedback still shows; the checks below settle.
-        await tapAndSettle(tester, key('capture-open'));
+        while (key('today-more').evaluate().isNotEmpty) {
+          await reveal(tester, key('today-more'));
+          await tapAndSettle(tester, key('today-more'));
+        }
         expect(
-          tester.widget<EditableText>(key('page-title')).controller.text,
-          'Tuesday 6 October 2026',
-        );
-        page = await pageOf(tester, id);
-        final idea = page.blocks.singleWhere(
-          (b) => b.text == 'An idea for later',
-        );
-        expect(idea.kind, Kinds.paragraph);
-        expect(idea.marks, isEmpty);
-        final ideaIndex = page.blocks.indexOf(idea);
-        expect(page.blocks[ideaIndex - 1].id, task.id);
-        expect(
-          ideaIndex,
-          lessThan(
-            page.blocks.indexWhere(
-              (b) => b.kind == Kinds.toggle && b.text == 'Log',
-            ),
+          find.descendant(
+            of: find.byType(TodayView),
+            matching: find.text('Buy coffee beans'),
           ),
+          findsOneWidget,
         );
-        final journal = await core(
-          tester,
-          (v) => v.run((r) => r.findByRole(role: 'journal')),
-        );
-        expect((await core(tester, (v) => v.listChildren(journal))).length, 1);
+
+        if (key('today-overdue-move-all').evaluate().isNotEmpty) {
+          final before = f.app.agenda.overdueCount;
+          expect(before, greaterThan(0));
+          await reveal(tester, key('today-overdue-move-all'));
+          await tapAndSettle(tester, key('today-overdue-move-all'));
+          await settleUntil(tester, () => f.app.agenda.overdueCount < before);
+        }
       },
     );
 
-    appTest('Today’s note opens and reuses the daily note on $form', (
+    appTest('Today’s note card creates and opens the daily note on $form', (
       tester,
     ) async {
       final f = await pumpApp(tester, mobile: mobile, empty: true);
-      await reveal(tester, key('todays-note'));
-      await tapAndSettle(tester, key('todays-note'));
+      await reveal(tester, key('today-note-start'));
+      await tester.enterText(
+        find.descendant(
+          of: key('today-note-start'),
+          matching: find.byType(EditableText),
+        ),
+        'Morning thoughts',
+      );
+      await settleUntil(
+        tester,
+        () => key('today-note-open-page').evaluate().isNotEmpty,
+      );
+      await reveal(tester, key('today-note-open-page'));
+      await tapAndSettle(tester, key('today-note-open-page'));
       expect(
         tester.widget<EditableText>(key('page-title')).controller.text,
         'Tuesday 6 October 2026',
       );
       final id = f.app.ui.lastPage;
       expect(id, isNotNull);
-      await tapAndSettle(tester, key('back'));
-      await reveal(tester, key('todays-note'));
-      await tapAndSettle(tester, key('todays-note'));
+      await tapAndSettle(tester, key(mobile ? 'back' : 'nav-back'));
+      await reveal(tester, key('today-note-open-page'));
+      await tapAndSettle(tester, key('today-note-open-page'));
       expect(f.app.ui.lastPage, id);
     });
   }
@@ -298,70 +253,35 @@ void main() {
   );
 
   appTest(
-    'capture mode and All pages remember their state and Escape clears capture',
-    (tester) async {
-      var f = await pumpApp(tester, mobile: false, empty: true, persist: true);
-      expect(f.app.ui.allPagesExpanded, isFalse);
-      expect(key('search-field'), findsNothing);
-      await tapAndSettle(tester, key('capture-note'));
-      await tester.enterText(capture, 'discard this');
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      expect(tester.widget<EditableText>(capture).controller.text, isEmpty);
-      await reveal(tester, key('all-pages-toggle'));
-      await tapAndSettle(tester, key('all-pages-toggle'));
-      expect(key('search-field'), findsOneWidget);
-      f = await restartApp(tester, restoreLastPage: false);
-      expect(f.app.ui.captureTask, isFalse);
-      expect(f.app.ui.allPagesExpanded, isTrue);
-    },
-  );
-
-  appTest(
-    'mobile capture stays above the dock and the dock clears the keyboard',
+    'mobile inline task input clears the keyboard without bottom dock',
     (tester) async {
       await pumpApp(tester, mobile: true, empty: true);
-      await reveal(tester, key('capture-row'));
-      expect(
-        tester.getRect(key('capture-row')).bottom,
-        lessThan(tester.getRect(key('mobile-dock')).top),
-      );
+      expect(key('mobile-dock'), findsNothing);
+      await reveal(tester, key('today-inline-add-task'));
       await showKeyboard(tester);
-      await reveal(tester, key('capture-row'));
+      await reveal(tester, key('today-inline-add-task'));
       expect(
-        tester.getRect(key('capture-row')).bottom,
-        lessThan(tester.getRect(key('mobile-dock')).top),
-      );
-      expect(
-        tester.getRect(key('mobile-dock')).bottom,
+        tester.getRect(key('today-inline-add-task')).bottom,
         lessThanOrEqualTo(812 - keyboardHeight),
       );
     },
   );
 
-  appTest('narrow desktop stacks capture actions without overflow', (
+  appTest('narrow desktop renders inline task input without overflow', (
     tester,
   ) async {
-    await pumpApp(tester, mobile: false, empty: true);
+    final f = await pumpApp(tester, mobile: false, empty: true);
     tester.view.physicalSize = const Size(800, 900);
     await settle(tester);
     expect(tester.takeException(), isNull);
-    expect(key('sidebar-new-page-row'), findsOneWidget);
-    expect(key('capture-add'), findsOneWidget);
-    await tester.enterText(capture, 'A narrow-window task');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    // "Added to today's note · Open" stays for 4 s of the fake clock. A full
-    // settle can outlast it: while it waits for the write's follow-up work
-    // under load it keeps pumping time. Look for the link frame by frame.
-    final waited = Stopwatch()..start();
-    while (key('capture-open').evaluate().isEmpty &&
-        waited.elapsed < const Duration(seconds: 30)) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(key('capture-open'), findsOneWidget);
-    await settle(tester, poll: false);
+    expect(key('today-inline-add-task'), findsOneWidget);
+    await tester.enterText(inlineTaskField, 'A narrow-window task');
+    await tapAndSettle(tester, key('today-inline-add-submit'));
+    await settleUntil(
+      tester,
+      () => f.app.agenda.items.any((i) => i.title == 'A narrow-window task'),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   appTest(

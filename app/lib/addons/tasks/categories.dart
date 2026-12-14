@@ -141,13 +141,13 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
           MenuItem(
             label: 'Rename or change colour',
             icon: Ico.compose,
-            onTap: () => Navigator.of(c).pop('edit'),
+            intent: const PickIntent<String>('edit'),
           ),
           MenuItem(
             label: 'Delete calendar',
             icon: Ico.trash,
             danger: true,
-            onTap: () => Navigator.of(c).pop('delete'),
+            intent: const PickIntent<String>('delete'),
           ),
         ],
       ),
@@ -171,15 +171,16 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
     }
   }
 
-  Widget _toggle(String label, bool value, VoidCallback action) => Semantics(
-    label: label,
-    toggled: value,
-    child: Hover(
-      onTap: _busy ? null : action,
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xs),
-        child: Toggle(value: value, onChanged: null),
-      ),
+  Widget _toggle(
+    String label,
+    bool value,
+    Intent Function(bool) intent,
+  ) => Padding(
+    padding: const EdgeInsets.all(Space.xs),
+    child: Toggle(
+      value: value,
+      intent: intent,
+      semanticLabel: label,
     ),
   );
 
@@ -187,28 +188,66 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final settings = _settings;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.sm, Space.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Calendars',
-                  style: tsDisplay(context.type.h3, colors.textPrimary),
-                ),
-              ),
-              if (!widget.compact)
-                IconBtn(
-                  Ico.close,
-                  semanticLabel: 'Close calendars',
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-            ],
+    return Actions(
+      actions: {
+        _SetCalendarVisibilityIntent:
+            IntentAction<_SetCalendarVisibilityIntent>(
+          (intent, _) => _write(
+            () => widget.vault.updateCalendar(
+              _copy(intent.calendar, calendar: intent.showInCalendar),
+            ),
           ),
+          enabled: (_) => !_busy,
         ),
+        _SetCalendarTodayIntent: IntentAction<_SetCalendarTodayIntent>(
+          (intent, _) => _write(
+            () => widget.vault.updateCalendar(
+              _copy(intent.calendar, today: intent.showInToday),
+            ),
+          ),
+          enabled: (_) => !_busy,
+        ),
+        _SetDatabaseVisibilityIntent:
+            IntentAction<_SetDatabaseVisibilityIntent>(
+          (intent, _) => _write(
+            () => widget.vault.setDatabaseCalendarVisibility(
+              intent.dbId,
+              showInCalendar: intent.showInCalendar,
+            ),
+          ),
+          enabled: (_) => !_busy,
+        ),
+        _OpenCalendarMenuIntent: IntentAction<_OpenCalendarMenuIntent>(
+          (intent, ctx) => _menu(ctx, intent.calendar),
+          enabled: (_) => !_busy,
+        ),
+        _NewCalendarIntent: IntentAction<_NewCalendarIntent>(
+          (_, _) => _edit(),
+          enabled: (_) => !_busy,
+        ),
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.sm, Space.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Calendars',
+                    style: tsDisplay(context.type.h3, colors.textPrimary),
+                  ),
+                ),
+                if (!widget.compact)
+                  IconBtn(
+                    Ico.close,
+                    semanticLabel: 'Close calendars',
+                    intent: const DismissIntent(),
+                  ),
+              ],
+            ),
+          ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.all(Space.md),
@@ -266,27 +305,17 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                           _toggle(
                             'Show ${c.name} in calendar',
                             c.showInCalendar,
-                            () => _write(
-                              () => widget.vault.updateCalendar(
-                                _copy(c, calendar: !c.showInCalendar),
-                              ),
-                            ),
+                            (next) => _SetCalendarVisibilityIntent(c, next),
                           ),
                           _toggle(
                             'Show ${c.name} in Today',
                             c.showInToday,
-                            () => _write(
-                              () => widget.vault.updateCalendar(
-                                _copy(c, today: !c.showInToday),
-                              ),
-                            ),
+                            (next) => _SetCalendarTodayIntent(c, next),
                           ),
-                          Builder(
-                            builder: (b) => IconBtn(
-                              Ico.more,
-                              semanticLabel: '${c.name} calendar menu',
-                              onTap: _busy ? null : () => _menu(b, c),
-                            ),
+                          IconBtn(
+                            Ico.more,
+                            semanticLabel: '${c.name} calendar menu',
+                            intent: _OpenCalendarMenuIntent(c),
                           ),
                         ],
                       ),
@@ -324,14 +353,7 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                             !settings.databases.any(
                               (d) => d.id == db.id && !d.showInCalendar,
                             ),
-                            () => _write(
-                              () => widget.vault.setDatabaseCalendarVisibility(
-                                db.id,
-                                showInCalendar: settings.databases.any(
-                                  (d) => d.id == db.id && !d.showInCalendar,
-                                ),
-                              ),
-                            ),
+                            (next) => _SetDatabaseVisibilityIntent(db.id, next),
                           ),
                           // The room of the Today toggle and the menu button.
                           Gap(Sizes.switchWidth + 2 * Space.xs + ControlSize.sm.height),
@@ -341,7 +363,7 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                   const Gap(Space.md),
                   TextBtn(
                     'New calendar',
-                    onTap: _busy ? null : () => _edit(),
+                    intent: const _NewCalendarIntent(),
                     size: ControlSize.xl,
                   ),
                   const Gap(Space.lg),
@@ -354,6 +376,7 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
             ),
           ),
       ],
+    ),
     );
   }
 
@@ -405,75 +428,122 @@ class _CalendarEditorState extends State<_CalendarEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(Space.xl),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.calendar == null ? 'New calendar' : 'Edit calendar',
-          style: tsDisplay(context.type.h3, context.colors.textPrimary),
-        ),
-        const Gap(Space.lg),
-        FieldFrame(
-          child: PlainField(
-            controller: _name,
-            focusNode: _focus,
-            style: ts(context.type.body, context.colors.textPrimary),
-            placeholder: 'Calendar name',
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _save(),
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      _SaveCalendarIntent: IntentAction<_SaveCalendarIntent>(
+        (_, _) => _save(),
+        enabled: (_) => _name.text.trim().isNotEmpty,
+      ),
+    },
+    child: Padding(
+      padding: const EdgeInsets.all(Space.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.calendar == null ? 'New calendar' : 'Edit calendar',
+            style: tsDisplay(context.type.h3, context.colors.textPrimary),
           ),
-        ),
-        const Gap(Space.lg),
-        Wrap(
-          spacing: Space.md,
-          runSpacing: Space.sm,
-          children: [
-            for (final color in spaceColorNames)
-              Semantics(
-                label: color,
-                selected: _color == color,
-                child: Hover(
-                  onTap: () => setState(() => _color = color),
+          const Gap(Space.lg),
+          FieldFrame(
+            child: PlainField(
+              controller: _name,
+              focusNode: _focus,
+              style: ts(context.type.body, context.colors.textPrimary),
+              placeholder: 'Calendar name',
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+            ),
+          ),
+          const Gap(Space.lg),
+          Wrap(
+            spacing: Space.md,
+            runSpacing: Space.sm,
+            children: [
+              for (final color in spaceColorNames)
+                Semantics(
+                  label: color,
                   selected: _color == color,
-                  child: SizedBox(
-                    width: CalendarScreen.colorChoice,
-                    height: CalendarScreen.colorChoice,
-                    child: Center(
-                      child: Container(
-                        width: CalendarScreen.colorSwatch,
-                        height: CalendarScreen.colorSwatch,
-                        decoration: BoxDecoration(
-                          color: spaceColor(
-                            color,
-                            context.colors.dark
-                                ? Brightness.dark
-                                : Brightness.light,
+                  child: Hover(
+                    onTap: () => setState(() => _color = color),
+                    selected: _color == color,
+                    child: SizedBox(
+                      width: CalendarScreen.colorChoice,
+                      height: CalendarScreen.colorChoice,
+                      child: Center(
+                        child: Container(
+                          width: CalendarScreen.colorSwatch,
+                          height: CalendarScreen.colorSwatch,
+                          decoration: BoxDecoration(
+                            color: spaceColor(
+                              color,
+                              context.colors.dark
+                                  ? Brightness.dark
+                                  : Brightness.light,
+                            ),
+                            shape: BoxShape.circle,
+                            border: _color == color
+                                ? Border.all(
+                                    color: context.colors.textPrimary,
+                                    width: Stroke.bold,
+                                  )
+                                : null,
                           ),
-                          shape: BoxShape.circle,
-                          border: _color == color
-                              ? Border.all(
-                                  color: context.colors.textPrimary,
-                                  width: Stroke.bold,
-                                )
-                              : null,
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-        const Gap(Space.xl),
-        SecondaryButton(
-          label: 'Save calendar',
-          onTap: _name.text.trim().isEmpty ? null : _save,
-        ),
-      ],
+            ],
+          ),
+          const Gap(Space.xl),
+          SecondaryButton(
+            label: 'Save calendar',
+            intent: const _SaveCalendarIntent(),
+          ),
+        ],
+      ),
     ),
   );
+}
+
+class _SetCalendarVisibilityIntent extends ValueIntent {
+  const _SetCalendarVisibilityIntent(this.calendar, this.showInCalendar);
+  final CalendarCategory calendar;
+  final bool showInCalendar;
+  @override
+  List<Object?> get props => [calendar.id, showInCalendar];
+}
+
+class _SetCalendarTodayIntent extends ValueIntent {
+  const _SetCalendarTodayIntent(this.calendar, this.showInToday);
+  final CalendarCategory calendar;
+  final bool showInToday;
+  @override
+  List<Object?> get props => [calendar.id, showInToday];
+}
+
+class _SetDatabaseVisibilityIntent extends ValueIntent {
+  const _SetDatabaseVisibilityIntent(this.dbId, this.showInCalendar);
+  final String dbId;
+  final bool showInCalendar;
+  @override
+  List<Object?> get props => [dbId, showInCalendar];
+}
+
+class _OpenCalendarMenuIntent extends ValueIntent {
+  const _OpenCalendarMenuIntent(this.calendar);
+  final CalendarCategory calendar;
+  @override
+  List<Object?> get props => [calendar.id];
+}
+
+class _NewCalendarIntent extends Intent {
+  const _NewCalendarIntent();
+}
+
+class _SaveCalendarIntent extends Intent {
+  const _SaveCalendarIntent();
 }

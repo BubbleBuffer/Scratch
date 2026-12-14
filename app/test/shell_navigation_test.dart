@@ -39,14 +39,14 @@ Future<void> pumpFrame(WidgetTester tester, String destination) async {
 void main() {
   setUpAll(initCore);
 
-  test('Tasks boot registers Calendar navigation and shared task action', () {
+  test('Tasks boot keeps Calendar out of sidebar/dock while preserving command', () {
     final ctx = AddonContext();
     bootAddons(const [TasksAddon()], ctx);
     final entry = ctx.shellNavigation.of('calendar')!;
     expect(entry.label, 'Calendar');
     expect(entry.routeName, calendarRouteName);
-    expect(entry.sidebar, isTrue);
-    expect(entry.mobileDock, isTrue);
+    expect(entry.sidebar, isFalse);
+    expect(entry.mobileDock, isFalse);
     expect(ctx.shellPrimaryActions.of('task.new')!.destinations, {
       'today',
       'calendar',
@@ -62,109 +62,28 @@ void main() {
     ctx.noteTypes.dispose();
   });
 
-  testWidgets(
-    'dock includes only opted-in entries in stable registered order',
-    (tester) async {
-      final previous = activeAddonContext;
-      final ctx = AddonContext();
-      activeAddonContext = ctx;
-      addTearDown(() {
-        activeAddonContext = previous;
-        ctx.noteTypes.dispose();
-      });
-      var opened = '';
-      for (final values in [
-        ('last', 20, true),
-        ('hidden', -10, false),
-        ('first', 10, true),
-      ]) {
-        ctx.shellNavigation.register(
-          AddonShellNavigation(
-            id: values.$1,
-            label: values.$1,
-            icon: Ico.page,
-            routeName: '/${values.$1}',
-            order: values.$2,
-            mobileDock: values.$3,
-            open: (_) {
-              opened = values.$1;
-            },
-          ),
-        );
-      }
-      await pumpFrame(tester, 'today');
-      expect(key('nav-hidden'), findsNothing);
-      expect(
-        tester.getRect(key('nav-first')).left,
-        lessThan(tester.getRect(key('nav-last')).left),
-      );
-      await tester.tap(key('nav-first'));
-      expect(opened, 'first');
-      expect(key('mobile-create'), findsNothing);
-    },
-  );
+  testWidgets('ShellMobileFrame renders bar-free pass-through without dock or FAB', (
+    tester,
+  ) async {
+    await pumpFrame(tester, 'today');
+    expect(key('mobile-dock'), findsNothing);
+    expect(key('mobile-create'), findsNothing);
+  });
 
-  testWidgets(
-    'floating action dispatches through registration on Today and Calendar',
-    (tester) async {
-      final previous = activeAddonContext;
-      final ctx = AddonContext();
-      activeAddonContext = ctx;
-      addTearDown(() {
-        activeAddonContext = previous;
-        ctx.noteTypes.dispose();
-      });
-      var created = 0;
-      ctx.shellPrimaryActions.register(
-        AddonShellPrimaryAction(
-          id: 'example.new',
-          label: 'Create example',
-          destinations: const {'today', 'example'},
-          run: (_) {
-            created++;
-          },
-        ),
-      );
-      await pumpFrame(tester, 'today');
-      await tester.tap(key('mobile-create'));
-      expect(created, 1);
-      await pumpFrame(tester, 'example');
-      await tester.tap(key('mobile-create'));
-      expect(created, 2);
-      await pumpFrame(tester, 'pages');
-      expect(key('mobile-create'), findsNothing);
-      expect(key('new-page'), findsOneWidget);
-    },
-  );
-
-  appTest('Calendar sidebar entry opens and selects its own destination', (
+  appTest('Today/Calendar switch toggles view and keeps Today selected in sidebar', (
     tester,
   ) async {
     await pumpApp(tester, mobile: false, empty: true);
-    expect(key('sidebar-calendar'), findsOneWidget);
-    expect(
-      tester.getRect(key('sidebar-home')).top,
-      lessThan(tester.getRect(key('sidebar-calendar')).top),
-    );
-    expect(
-      tester.getRect(key('sidebar-calendar')).top,
-      lessThan(tester.getRect(key('sidebar-agent')).top),
-    );
-    await tapAndSettle(tester, key('sidebar-calendar'));
+    expect(key('sidebar-calendar'), findsNothing);
+    expect(key('sidebar-agent'), findsNothing);
+    expect(key('today-calendar-switch'), findsOneWidget);
+    await tapAndSettle(tester, key('switch-calendar'));
     expect(find.byType(VaultCalendarScreen), findsOneWidget);
-    final selected = tester.widget<Hover>(
-      find.descendant(
-        of: key('sidebar-calendar'),
-        matching: find.byType(Hover),
-      ),
-    );
-    expect(selected.selected, isTrue);
     final home = tester.widget<Hover>(
       find.descendant(of: key('sidebar-home'), matching: find.byType(Hover)),
     );
-    expect(home.selected, isFalse);
-    await tapAndSettle(tester, key('sidebar-home'));
+    expect(home.selected, isTrue);
+    await tapAndSettle(tester, key('switch-day'));
     expect(find.byType(VaultCalendarScreen), findsNothing);
   });
-
 }

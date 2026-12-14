@@ -148,8 +148,16 @@ void main() {
   testWidgets('Open note is disabled for a deleted page only', (t) async {
     await pumpSection(t);
 
-    expect(t.widget<TextBtn>(key('share-open-a1')).onTap, isNotNull);
-    expect(t.widget<TextBtn>(key('share-open-a2')).onTap, isNull);
+    final openA1 = key('share-open-a1');
+    final openA2 = key('share-open-a2');
+    expect(
+      intentHandler(t.element(openA1), t.widget<TextBtn>(openA1).intent),
+      isNotNull,
+    );
+    expect(
+      intentHandler(t.element(openA2), t.widget<TextBtn>(openA2).intent),
+      isNull,
+    );
   });
 
   testWidgets('Copy copies the link and reads Copied', (t) async {

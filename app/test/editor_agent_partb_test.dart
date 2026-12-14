@@ -50,7 +50,7 @@ Future<void> open(WidgetTester tester, String id, {bool stack = false}) async {
       ? tester.element(find.byType(HomeScreen))
       : editor(tester, sheets.topId!).context;
   unawaited(
-    nav.openPage(context, id, current.app.pages.meta(id)!.title, stack: stack),
+    nav.openPage(context, id, current.app.pages.meta(id)?.title ?? '', stack: stack),
   );
   await settle(tester);
 }

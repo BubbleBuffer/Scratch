@@ -27,6 +27,24 @@ class SpaceDot extends StatelessWidget {
   }
 }
 
+/// A quiet 6 px circular dot indicating a page's space accent colour.
+class SpaceColorDot extends StatelessWidget {
+  const SpaceColorDot(this.name, {super.key});
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = spaceColor(name, c.dark ? Brightness.dark : Brightness.light);
+    if (color == null) return const SizedBox.shrink();
+    return Container(
+      width: SidebarTree.spaceDot,
+      height: SidebarTree.spaceDot,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
 /// Emoji remains authored content; document glyphs use the patch ink.
 class SpaceIconTile extends StatelessWidget {
   const SpaceIconTile({

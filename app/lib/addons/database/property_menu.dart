@@ -50,26 +50,31 @@ class _TypePickerState extends State<TypePicker> {
         key: ValueKey('type-${t.kind.name}'),
         selected: t.kind == widget.current,
         trailing: t.kind == widget.current ? Icon20(Ico.check, size: IconSize.sm, color: context.colors.iconPrimary) : null,
-        onTap: () => widget.onPick(t.kind));
+        intent: _PickTypeIntent(t.kind));
     final basic = [for (final t in types) if (!t.advanced) item(t)];
     final adv = [for (final t in types) if (t.advanced) item(t)];
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      MenuField(
-        key: const ValueKey('type-search'),
-        placeholder: 'Search for a property type…',
-        autofocus: !context.touch,
-        onChanged: (s) => setState(() => q = s.trim().toLowerCase()),
-      ),
-      const Gap(Space.xxs),
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (basic.isNotEmpty) ...[const MenuHeader('Basic'), ...basic],
-            if (adv.isNotEmpty) ...[const MenuHeader('Advanced'), ...adv],
-          ]),
+    return Actions(
+      actions: {
+        _PickTypeIntent: IntentAction<_PickTypeIntent>((i, _) => widget.onPick(i.kind)),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MenuField(
+          key: const ValueKey('type-search'),
+          placeholder: 'Search for a property type…',
+          autofocus: !context.touch,
+          onChanged: (s) => setState(() => q = s.trim().toLowerCase()),
         ),
-      ),
-    ]);
+        const Gap(Space.xxs),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (basic.isNotEmpty) ...[const MenuHeader('Basic'), ...basic],
+              if (adv.isNotEmpty) ...[const MenuHeader('Advanced'), ...adv],
+            ]),
+          ),
+        ),
+      ]),
+    );
   }
 }
 
@@ -157,11 +162,11 @@ class _PropertyMenuState extends State<PropertyMenu> {
 
   @override
   Widget build(BuildContext context) {
-    return switch (page) {
+    final child = switch (page) {
       _Page.main => _main(context),
       _Page.edit => _edit(context),
       _Page.type => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          menuBack(context, 'Type', () => setState(() => page = _Page.edit)),
+          menuBack(context, 'Type', const _SetPropPageIntent(_Page.edit)),
           Flexible(
             child: TypePicker(
               current: def?.kind,
@@ -185,22 +190,96 @@ class _PropertyMenuState extends State<PropertyMenu> {
         }),
       _Page.statusGroup => const SizedBox.shrink(),
     };
+    return Actions(
+      actions: {
+        _SetPropPageIntent: IntentAction<_SetPropPageIntent>(
+          (i, _) => setState(() => page = i.page),
+          enabled: (i) => !(i.page == _Page.type && (def?.isTime ?? false)),
+        ),
+        _FilterByPropIntent: IntentAction<_FilterByPropIntent>((_, _) {
+          final a = widget.anchor;
+          _close();
+          addFilterFor(a, store, _key);
+        }),
+        _SortPropIntent: IntentAction<_SortPropIntent>((i, _) => _sort(i.desc)),
+        _GroupByThisPropIntent: IntentAction<_GroupByThisPropIntent>((_, _) {
+          final d = def;
+          final v = view;
+          if (d == null || v == null) return;
+          _close();
+          store.updateView(v.copyWith(groupBy: d.key));
+        }),
+        _FreezePropIntent: IntentAction<_FreezePropIntent>((_, _) {
+          final d = def;
+          final v = view;
+          if (v == null) return;
+          _close();
+          store.updateConfig(v, (c) => c.frozen = _frozenHere(v) ? 0 : (d == null ? 0 : v.visibleProps.indexOf(d.key) + 1));
+        }),
+        _HidePropIntent: IntentAction<_HidePropIntent>((_, _) => _hide()),
+        _WrapPropIntent: IntentAction<_WrapPropIntent>((_, _) {
+          final v = view;
+          if (v == null) return;
+          final wrapped = v.cfg.wrap || v.cfg.wrapped.contains(_key);
+          _close();
+          store.updateConfig(v, (c) {
+            final w = c.wrapped;
+            wrapped ? w.remove(_key) : w.add(_key);
+            if (c.wrap && wrapped) c.wrap = false;
+            c.wrapped = w;
+          });
+        }),
+        _InsertPropIntent: IntentAction<_InsertPropIntent>((i, _) => _insert(i.right)),
+        _DuplicatePropIntent: IntentAction<_DuplicatePropIntent>((i, _) {
+          final d = def;
+          if (d == null) return;
+          _close();
+          store.duplicateProperty(d, inView: (i.honorInPage && widget.inPage) ? null : view);
+        }),
+        _DeletePropIntent: IntentAction<_DeletePropIntent>((_, _) {
+          final d = def;
+          if (d == null) return;
+          _close();
+          store.deleteProperty(d.key);
+        }),
+        _SetVisibilityIntent: IntentAction<_SetVisibilityIntent>((i, _) {
+          final d = def;
+          if (d == null) return;
+          final c = d.cfg..visibility = i.visibility;
+          _save(d.copyWith(config: c.encode()));
+        }),
+        _AddOptionIntent: IntentAction<_AddOptionIntent>((_, _) {
+          final d = def;
+          if (d == null) return;
+          _save(d.copyWith(options: [
+            ...d.options,
+            SelectOption(id: '', name: _newOptionName(d), color: nextOptionColor(d.options)),
+          ]));
+        }),
+      },
+      child: child,
+    );
   }
 
   Widget _choices(BuildContext context, String title, List<(String, String)> items, String current, ValueChanged<String> pick) =>
-      Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        menuBack(context, title, () => setState(() => page = _Page.edit)),
-        for (final (id, label) in items)
-          MenuItem(
-            key: ValueKey('choice-$id'),
-            label: label,
-            trailing: id == current ? Icon20(Ico.check, size: IconSize.sm, color: context.colors.iconPrimary) : null,
-            onTap: () {
-              pick(id);
-              setState(() => page = _Page.edit);
-            },
-          ),
-      ]);
+      Actions(
+        actions: {
+          _PickChoiceIntent: IntentAction<_PickChoiceIntent>((i, _) {
+            pick(i.id);
+            setState(() => page = _Page.edit);
+          }),
+        },
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          menuBack(context, title, const _SetPropPageIntent(_Page.edit)),
+          for (final (id, label) in items)
+            MenuItem(
+              key: ValueKey('choice-$id'),
+              label: label,
+              trailing: id == current ? Icon20(Ico.check, size: IconSize.sm, color: context.colors.iconPrimary) : null,
+              intent: _PickChoiceIntent(id),
+            ),
+        ]),
+      );
 
   Widget _nameRow(BuildContext context) => Row(children: [
         Container(
@@ -229,7 +308,7 @@ class _PropertyMenuState extends State<PropertyMenu> {
       const Gap(Space.xxs),
       if (d != null)
         dbItem(context, 'Edit property', DbIco.sliders,
-            key: const ValueKey('prop-edit'), onTap: () => setState(() => page = _Page.edit)),
+            key: const ValueKey('prop-edit'), intent: const _SetPropPageIntent(_Page.edit)),
       if (widget.inPage && d != null) ...[
         const MenuSeparator(),
         const MenuHeader('Property visibility'),
@@ -239,59 +318,32 @@ class _PropertyMenuState extends State<PropertyMenu> {
             label: pv.label,
             leading: DbIcon(pv == PropVisibility.hidden ? DbIco.eyeOff : DbIco.eye, size: IconSize.lg.px, color: context.colors.iconPrimary),
             trailing: d.cfg.visibility == pv ? Icon20(Ico.check, size: IconSize.sm, color: context.colors.iconPrimary) : null,
-            onTap: () {
-              final c = d.cfg..visibility = pv;
-              _save(d.copyWith(config: c.encode()));
-            },
+            intent: _SetVisibilityIntent(pv),
           ),
       ],
       if (!widget.inPage) ...[
       const MenuSeparator(),
-      dbItem(context, 'Filter', DbIco.filter, key: const ValueKey('prop-filter'), onTap: () {
-        final a = widget.anchor;
-        _close();
-        addFilterFor(a, store, _key);
-      }),
-      dbItem(context, 'Sort ascending', DbIco.sort, key: const ValueKey('prop-sort-asc'), onTap: () => _sort(false)),
-      dbItem(context, 'Sort descending', DbIco.sort, key: const ValueKey('prop-sort-desc'), onTap: () => _sort(true)),
+      dbItem(context, 'Filter', DbIco.filter, key: const ValueKey('prop-filter'), intent: const _FilterByPropIntent()),
+      dbItem(context, 'Sort ascending', DbIco.sort, key: const ValueKey('prop-sort-asc'), intent: const _SortPropIntent(false)),
+      dbItem(context, 'Sort descending', DbIco.sort, key: const ValueKey('prop-sort-desc'), intent: const _SortPropIntent(true)),
       if (board && d != null && (type?.groupable ?? false))
-        dbItem(context, 'Group', DbIco.group, key: const ValueKey('prop-group'), onTap: () {
-          _close();
-          store.updateView(v!.copyWith(groupBy: d.key));
-        }),
+        dbItem(context, 'Group', DbIco.group, key: const ValueKey('prop-group'), intent: const _GroupByThisPropIntent()),
       if (table && v != null) ...[
         dbItem(context, v.cfg.frozen > 0 && _frozenHere(v) ? 'Unfreeze columns' : 'Freeze up to column', DbIco.pin,
-            key: const ValueKey('prop-freeze'), onTap: () {
-          _close();
-          store.updateConfig(v, (c) => c.frozen = _frozenHere(v) ? 0 : (d == null ? 0 : v.visibleProps.indexOf(d.key) + 1));
-        }),
+            key: const ValueKey('prop-freeze'), intent: const _FreezePropIntent()),
       ],
-      if (d != null) dbItem(context, 'Hide', DbIco.eyeOff, key: const ValueKey('prop-hide'), onTap: _hide),
+      if (d != null) dbItem(context, 'Hide', DbIco.eyeOff, key: const ValueKey('prop-hide'), intent: const _HidePropIntent()),
       if (table && v != null)
-        dbItem(context, wrapped ? 'Unwrap text' : 'Wrap text', DbIco.wrap, key: const ValueKey('prop-wrap'), onTap: () {
-          _close();
-          store.updateConfig(v, (c) {
-            final w = c.wrapped;
-            wrapped ? w.remove(_key) : w.add(_key);
-            if (c.wrap && wrapped) c.wrap = false;
-            c.wrapped = w;
-          });
-        }),
+        dbItem(context, wrapped ? 'Unwrap text' : 'Wrap text', DbIco.wrap, key: const ValueKey('prop-wrap'), intent: const _WrapPropIntent()),
       if (table) ...[
-        if (d != null) dbItem(context, 'Insert left', DbIco.insertLeft, key: const ValueKey('prop-insert-left'), onTap: () => _insert(false)),
-        dbItem(context, 'Insert right', DbIco.insertRight, key: const ValueKey('prop-insert-right'), onTap: () => _insert(true)),
+        if (d != null) dbItem(context, 'Insert left', DbIco.insertLeft, key: const ValueKey('prop-insert-left'), intent: const _InsertPropIntent(false)),
+        dbItem(context, 'Insert right', DbIco.insertRight, key: const ValueKey('prop-insert-right'), intent: const _InsertPropIntent(true)),
       ],
       ],
       if (d != null) ...[
         const MenuSeparator(),
-        dbItem(context, 'Duplicate property', null, ico: Ico.duplicate, key: const ValueKey('prop-duplicate'), onTap: () {
-          _close();
-          store.duplicateProperty(d, inView: widget.inPage ? null : v);
-        }),
-        dbItem(context, 'Delete property', null, ico: Ico.trash, danger: true, key: const ValueKey('prop-delete'), onTap: () {
-          _close();
-          store.deleteProperty(d.key);
-        }),
+        dbItem(context, 'Duplicate property', null, ico: Ico.duplicate, key: const ValueKey('prop-duplicate'), intent: const _DuplicatePropIntent(true)),
+        dbItem(context, 'Delete property', null, ico: Ico.trash, danger: true, key: const ValueKey('prop-delete'), intent: const _DeletePropIntent()),
       ],
     ]);
   }
@@ -306,41 +358,36 @@ class _PropertyMenuState extends State<PropertyMenu> {
     if (d == null) return _main(context);
     final c = context.colors;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      menuBack(context, 'Edit property', () => setState(() => page = _Page.main)),
+      menuBack(context, 'Edit property', const _SetPropPageIntent(_Page.main)),
       _nameRow(context),
       const Gap(Space.xxs),
-      Builder(
-        builder: (b) => dbItem(context, 'Type', null,
-            ico: Ico.turnInto,
-            key: const ValueKey('prop-type'),
-            trailing: menuValue(context, propTypeLabel(d.kind)),
-            onTap: d.isTime ? null : () => setState(() => page = _Page.type)),
-      ),
+      dbItem(context, 'Type', null,
+          ico: Ico.turnInto,
+          key: const ValueKey('prop-type'),
+          trailing: menuValue(context, propTypeLabel(d.kind)),
+          intent: const _SetPropPageIntent(_Page.type)),
       if (d.kind == PropKind.number)
         dbItem(context, 'Number format', DbIco.number,
             key: const ValueKey('prop-number-format'),
             trailing: menuValue(context, numberFormats.firstWhere((f) => f.$1 == d.cfg.numberFormat, orElse: () => numberFormats.first).$2),
-            onTap: () => setState(() => page = _Page.numberFormat)),
+            intent: const _SetPropPageIntent(_Page.numberFormat)),
       if (d.kind == PropKind.formula) formulaSettings(context, store, d, _save),
       if (d.kind == PropKind.rollup) rollupSettings(context, store, d, _save),
       if (d.kind == PropKind.date || d.isTime)
         dbItem(context, 'Date format', DbIco.date,
             key: const ValueKey('prop-date-format'),
             trailing: menuValue(context, dateFormats.firstWhere((f) => f.$1 == d.cfg.dateFormat, orElse: () => dateFormats.first).$2),
-            onTap: () => setState(() => page = _Page.dateFormat)),
+            intent: const _SetPropPageIntent(_Page.dateFormat)),
       if (d.hasOptions) ...[
         const MenuSeparator(),
         Row(children: [
           const Expanded(child: MenuHeader('Options')),
-          IconBtn(Ico.plus,
-              key: const ValueKey('prop-add-option'),
+          const IconBtn(Ico.plus,
+              key: ValueKey('prop-add-option'),
               size: ControlSize.xs,
               glyph: IconSize.sm,
               semanticLabel: 'Add an option',
-              onTap: () => _save(d.copyWith(options: [
-                    ...d.options,
-                    SelectOption(id: '', name: _newOptionName(d), color: nextOptionColor(d.options)),
-                  ]))),
+              intent: _AddOptionIntent()),
         ]),
         if (d.kind == PropKind.status)
           for (final g in StatusGroup.values) ...[
@@ -375,14 +422,8 @@ class _PropertyMenuState extends State<PropertyMenu> {
           ),
       ],
       const MenuSeparator(),
-      dbItem(context, 'Duplicate property', null, ico: Ico.duplicate, onTap: () {
-        _close();
-        store.duplicateProperty(d, inView: view);
-      }),
-      dbItem(context, 'Delete property', null, ico: Ico.trash, danger: true, key: const ValueKey('edit-delete'), onTap: () {
-        _close();
-        store.deleteProperty(d.key);
-      }),
+      dbItem(context, 'Duplicate property', null, ico: Ico.duplicate, intent: const _DuplicatePropIntent(false)),
+      dbItem(context, 'Delete property', null, ico: Ico.trash, danger: true, key: const ValueKey('edit-delete'), intent: const _DeletePropIntent()),
     ]);
   }
 
@@ -419,4 +460,81 @@ class _PropertyMenuState extends State<PropertyMenu> {
           ),
         ),
       );
+}
+
+class _PickChoiceIntent extends ValueIntent {
+  const _PickChoiceIntent(this.id);
+  final String id;
+  @override
+  List<Object?> get props => [id];
+}
+
+class _SetVisibilityIntent extends ValueIntent {
+  const _SetVisibilityIntent(this.visibility);
+  final PropVisibility visibility;
+  @override
+  List<Object?> get props => [visibility];
+}
+
+class _AddOptionIntent extends Intent {
+  const _AddOptionIntent();
+}
+
+class _PickTypeIntent extends ValueIntent {
+  const _PickTypeIntent(this.kind);
+  final PropKind kind;
+  @override
+  List<Object?> get props => [kind];
+}
+
+class _SetPropPageIntent extends ValueIntent {
+  const _SetPropPageIntent(this.page);
+  final _Page page;
+  @override
+  List<Object?> get props => [page];
+}
+
+class _FilterByPropIntent extends Intent {
+  const _FilterByPropIntent();
+}
+
+class _SortPropIntent extends ValueIntent {
+  const _SortPropIntent(this.desc);
+  final bool desc;
+  @override
+  List<Object?> get props => [desc];
+}
+
+class _GroupByThisPropIntent extends Intent {
+  const _GroupByThisPropIntent();
+}
+
+class _FreezePropIntent extends Intent {
+  const _FreezePropIntent();
+}
+
+class _HidePropIntent extends Intent {
+  const _HidePropIntent();
+}
+
+class _WrapPropIntent extends Intent {
+  const _WrapPropIntent();
+}
+
+class _InsertPropIntent extends ValueIntent {
+  const _InsertPropIntent(this.right);
+  final bool right;
+  @override
+  List<Object?> get props => [right];
+}
+
+class _DuplicatePropIntent extends ValueIntent {
+  const _DuplicatePropIntent(this.honorInPage);
+  final bool honorInPage;
+  @override
+  List<Object?> get props => [honorInPage];
+}
+
+class _DeletePropIntent extends Intent {
+  const _DeletePropIntent();
 }

@@ -65,6 +65,38 @@ class _PanelHeader extends StatelessWidget {
   }
 }
 
+class _UndoMergeProposalIntent extends ValueIntent {
+  const _UndoMergeProposalIntent(this.id);
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class _DismissProposalIntent extends ValueIntent {
+  const _DismissProposalIntent(this.id);
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class _MergeProposalIntent extends ValueIntent {
+  const _MergeProposalIntent(this.id);
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class _UndoTriageRunIntent extends ValueIntent {
+  const _UndoTriageRunIntent(this.taskId);
+  final String taskId;
+
+  @override
+  List<Object?> get props => [taskId];
+}
+
 class ProposalsPanel extends StatefulWidget {
   const ProposalsPanel({super.key, required this.store, this.onOpenPage});
 
@@ -136,17 +168,41 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
         ),
       );
     }
-    return ListView.separated(
-      key: const ValueKey('proposals-list'),
-      padding: EdgeInsets.symmetric(
-        horizontal: context.sizeClass.isCompact ? Layout.gutter : Space.md,
-        vertical: Space.sm,
+    return Actions(
+      actions: {
+        _UndoMergeProposalIntent: IntentAction<_UndoMergeProposalIntent>(
+          (intent, _) => _act(intent.id, 'Undo', widget.store.undoMerge),
+          enabled: (intent) => !_busy.contains(intent.id),
+        ),
+        _DismissProposalIntent: IntentAction<_DismissProposalIntent>(
+          (intent, _) => _act(intent.id, 'Dismiss', widget.store.dismiss),
+          enabled: (intent) => !_busy.contains(intent.id),
+        ),
+        _MergeProposalIntent: IntentAction<_MergeProposalIntent>(
+          (intent, _) => _act(intent.id, 'Merge', widget.store.merge),
+          enabled: (intent) => !_busy.contains(intent.id),
+        ),
+        _UndoTriageRunIntent: IntentAction<_UndoTriageRunIntent>(
+          (intent, _) => _act(
+            intent.taskId,
+            'Undo',
+            (_) => widget.store.undoRun(intent.taskId),
+          ),
+          enabled: (intent) => !_busy.contains(intent.taskId),
+        ),
+      },
+      child: ListView.separated(
+        key: const ValueKey('proposals-list'),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.sizeClass.isCompact ? Layout.gutter : Space.md,
+          vertical: Space.sm,
+        ),
+        itemCount: items.length + applied.length,
+        separatorBuilder: (_, _) => const Gap(Space.sm),
+        itemBuilder: (_, i) => i < items.length
+            ? _entry(context, items[i])
+            : _run(context, applied[i - items.length]),
       ),
-      itemCount: items.length + applied.length,
-      separatorBuilder: (_, _) => const Gap(Space.sm),
-      itemBuilder: (_, i) => i < items.length
-          ? _entry(context, items[i])
-          : _run(context, applied[i - items.length]),
     );
   }
 
@@ -154,7 +210,6 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
     final c = context.colors;
     final ty = context.type;
     final merged = p.status == TriageStatus.accepted;
-    final busy = _busy.contains(p.id);
     final keep = displayTitle(p.keepTitle);
     final dropped = displayTitle(p.droppedTitle);
     final small = ts(ty.uiSmall, c.textTertiary, weight: Weight.regular);
@@ -214,9 +269,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                   key: ValueKey('proposal-undo-${p.id}'),
                   label: 'Undo',
                   size: h,
-                  onTap: busy
-                      ? null
-                      : () => _act(p, 'Undo', widget.store.undoMerge),
+                  intent: _UndoMergeProposalIntent(p.id),
                 ),
               ] else ...[
                 const Spacer(),
@@ -224,16 +277,14 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                   key: ValueKey('proposal-dismiss-${p.id}'),
                   label: 'Dismiss',
                   size: h,
-                  onTap: busy
-                      ? null
-                      : () => _act(p, 'Dismiss', widget.store.dismiss),
+                  intent: _DismissProposalIntent(p.id),
                 ),
                 const Gap(Space.sm),
                 PrimaryButton(
                   key: ValueKey('proposal-merge-${p.id}'),
                   label: 'Merge',
                   size: h,
-                  onTap: busy ? () {} : () => _act(p, 'Merge', widget.store.merge),
+                  intent: _MergeProposalIntent(p.id),
                 ),
               ],
             ],
@@ -246,7 +297,6 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
   Widget _run(BuildContext context, TriageRunDto run) {
     final c = context.colors;
     final ty = context.type;
-    final busy = _busy.contains(run.task);
     final h = context.metrics.control;
     return Container(
       key: ValueKey('applied-${run.task}'),
@@ -299,13 +349,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                 key: ValueKey('applied-undo-${run.task}'),
                 label: 'Undo',
                 size: h,
-                onTap: busy
-                    ? null
-                    : () => _act(
-                        run.task,
-                        'Undo',
-                        (_) => widget.store.undoRun(run.task),
-                      ),
+                intent: _UndoTriageRunIntent(run.task),
               ),
             ],
           ),

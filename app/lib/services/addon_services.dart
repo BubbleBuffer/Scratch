@@ -36,9 +36,14 @@ export '../editor/mention_menu.dart'
 export '../editor/rich_controller.dart' show markedSpan;
 export '../shell/sidebar.dart'
     show Sidebar, SidebarReopenButton, CollapsedFeedbackButton;
+export '../shell/mobile_bar.dart'
+    show MobileShellBar, TodayCalendarSwitch, TodayMode;
+export '../shell/mobile_sidebar.dart' show openMobileSidebar;
+export '../shell/addon_panels.dart' show AddonHeaderActions;
 export '../shell/home.dart' show ShellMobileFrame;
-export '../shell/page_stack.dart' show PageStackScope, PageStackNavigator;
-export '../shell/navigation.dart' show openPage;
+export '../shell/page_stack.dart'
+    show NavEntry, NavKind, PageStackScope, PageStackNavigator;
+export '../shell/navigation.dart' show openPage, HistoryNavButtons;
 
 /// The host's services, resolved only while an add-on handles a UI action.
 /// Registration itself never opens a vault or starts background work.

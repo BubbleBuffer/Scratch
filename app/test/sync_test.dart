@@ -237,14 +237,12 @@ void main() {
       expect(current.app.settings.clientUrl, 'http://$bound');
       expect(find.textContaining('Connected to http://$bound'), findsOneWidget);
 
-      // Home lists the hub's page and shows the indicator.
-      // Return from connection/settings, then close the tree before Home.
+      // Returning from Settings shows Today; the sidebar shows the indicator and synced pages.
       await tapAndSettle(tester, key('back'));
       await tapAndSettle(tester, key('back'));
-      await closeMobileTreeWithBack(tester);
-      expect(key('capture-field'), findsOneWidget);
+      expect(key('today-note-card'), findsOneWidget);
+      await openMobileTree(tester);
       expect(key('sync-indicator'), findsOneWidget);
-      await expandAllPages(tester);
       await settleUntil(tester, () => find.text('Made on the desktop').evaluate().isNotEmpty);
       expect(find.text('Made on the desktop'), findsWidgets);
       // A change on the hub arrives without asking (the loop long-polls).
@@ -252,6 +250,7 @@ void main() {
       await settleUntil(tester, () => find.text('Renamed on the desktop').evaluate().isNotEmpty,
           timeout: const Duration(seconds: 20));
       expect(find.text('Renamed on the desktop'), findsWidgets);
+      await closeMobileTreeWithBack(tester);
 
       // And a page made here reaches the hub.
       final mine = await core(tester, (v) => v.createPage(title: 'Made on the phone'));

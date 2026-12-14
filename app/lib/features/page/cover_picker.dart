@@ -55,6 +55,18 @@ Future<String?> showCoverPicker(BuildContext context, {required String pageId, R
   return showPopover<String>(context, anchor, (ctx) => MenuSurface(width: CoverPickerSize.width, child: body(ctx)));
 }
 
+class _ChooseCoverIntent extends Intent {
+  const _ChooseCoverIntent();
+}
+
+class _UploadCoverIntent extends Intent {
+  const _UploadCoverIntent();
+}
+
+class _RemoveCoverIntent extends Intent {
+  const _RemoveCoverIntent();
+}
+
 class _CoverPicker extends StatefulWidget {
   const _CoverPicker({required this.hasCover, required this.onDone});
   final bool hasCover;
@@ -198,13 +210,13 @@ class _CoverPickerState extends State<_CoverPicker> {
             padding: const EdgeInsets.all(Space.md),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               if (dialogs) ...[
-                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', onTap: _choose))),
+                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _ChooseCoverIntent()))),
                 const Gap(Space.md),
                 pathField,
               ] else ...[
                 pathField,
                 const Gap(Space.md),
-                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', onTap: _upload))),
+                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _UploadCoverIntent()))),
               ],
               const Gap(Space.sm),
               Text(_error ?? 'Images wider than 1500 pixels work best.',
@@ -212,19 +224,26 @@ class _CoverPickerState extends State<_CoverPicker> {
                   style: ts(ty.uiSmall, _error == null ? c.textTertiary : c.inlineCodeText, weight: Weight.regular)),
             ]),
           );
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
-        child: Row(children: [
-          tab(0, 'Gallery'),
-          tab(1, 'Upload'),
-          const Spacer(),
-          if (widget.hasCover)
-            TextBtn('Remove', key: const ValueKey('cover-picker-remove'), onTap: () => widget.onDone(''), color: c.textSecondary),
-        ]),
-      ),
-      content,
-    ]);
+    return Actions(
+      actions: {
+        _ChooseCoverIntent: IntentAction<_ChooseCoverIntent>((_, _) => _choose()),
+        _UploadCoverIntent: IntentAction<_UploadCoverIntent>((_, _) => _upload()),
+        _RemoveCoverIntent: IntentAction<_RemoveCoverIntent>((_, _) => widget.onDone('')),
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+          child: Row(children: [
+            tab(0, 'Gallery'),
+            tab(1, 'Upload'),
+            const Spacer(),
+            if (widget.hasCover)
+              TextBtn('Remove', key: const ValueKey('cover-picker-remove'), intent: const _RemoveCoverIntent(), color: c.textSecondary),
+          ]),
+        ),
+        content,
+      ]),
+    );
   }
 }

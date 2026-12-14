@@ -105,11 +105,11 @@ class DbIconBtn extends StatelessWidget {
 
 /// A menu row with a database icon.
 MenuItem dbItem(BuildContext context, String label, DbIco? icon,
-        {Key? key, VoidCallback? onTap, Widget? trailing, bool selected = false, bool danger = false, Ico? ico}) =>
+        {Key? key, required Intent intent, Widget? trailing, bool selected = false, bool danger = false, Ico? ico}) =>
     MenuItem(
       key: key,
       label: label,
-      onTap: onTap,
+      intent: intent,
       icon: ico,
       leading: icon == null
           ? null
@@ -208,7 +208,15 @@ class Toggle extends StatelessWidget {
   final bool on;
 
   @override
-  Widget build(BuildContext context) => bb.Toggle(value: on, onChanged: null);
+  Widget build(BuildContext context) => bb.Toggle(value: on, intent: _InertToggleIntent.new);
+}
+
+class _InertToggleIntent extends ValueIntent {
+  const _InertToggleIntent(this.value);
+  final bool value;
+
+  @override
+  List<Object?> get props => [value];
 }
 
 /// Shows [content] as a popover under [anchor], or in a bottom sheet on a
@@ -345,12 +353,12 @@ class ChipBtn extends StatelessWidget {
 }
 
 /// A back row at the top of a sub-menu: "‹ Title".
-Widget menuBack(BuildContext context, String title, VoidCallback onBack) {
+Widget menuBack(BuildContext context, String title, Intent intent) {
   final c = context.colors;
   return Padding(
     padding: const EdgeInsets.only(bottom: Space.xxs),
     child: Row(children: [
-      IconBtn(Ico.chevronLeft, onTap: onBack, size: ControlSize.xs, glyph: IconSize.sm, semanticLabel: 'Back'),
+      IconBtn(Ico.chevronLeft, intent: intent, size: ControlSize.xs, glyph: IconSize.sm, semanticLabel: 'Back'),
       const Gap(Space.xxs),
       Expanded(child: Text(title, style: ts(context.type.ui, c.textPrimary, weight: Weight.strong))),
     ]),

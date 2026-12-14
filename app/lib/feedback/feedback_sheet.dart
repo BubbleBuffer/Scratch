@@ -6,14 +6,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../ui/buttons.dart';
-import '../ui/fields.dart';
-import '../ui/hover.dart';
-import '../ui/icons.dart';
-import '../ui/sheet.dart';
-import '../ui/tokens.dart';
-import '../ui/mobile_selection.dart';
-import '../ui/layout.dart';
+import '../ui/ui.dart';
 
 class FeedbackSheet extends StatefulWidget {
   const FeedbackSheet({
@@ -165,24 +158,29 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
       ],
     );
     // Cancel and Send stay at the bottom, outside the scrolling part.
-    final buttons = Row(
-      children: [
-        Expanded(
-          child: SecondaryButton(
-            key: const ValueKey('feedback-cancel'),
-            label: 'Cancel',
-            onTap: () => Navigator.of(context).pop(),
+    final buttons = Actions(
+      actions: {
+        _SendFeedbackIntent: IntentAction<_SendFeedbackIntent>((_, _) => _send()),
+      },
+      child: const Row(
+        children: [
+          Expanded(
+            child: SecondaryButton(
+              key: ValueKey('feedback-cancel'),
+              label: 'Cancel',
+              intent: DismissIntent(),
+            ),
           ),
-        ),
-        const Gap(Space.sm),
-        Expanded(
-          child: PrimaryButton(
-            key: const ValueKey('feedback-send'),
-            label: 'Send',
-            onTap: _send,
+          Gap(Space.sm),
+          Expanded(
+            child: PrimaryButton(
+              key: ValueKey('feedback-send'),
+              label: 'Send',
+              intent: _SendFeedbackIntent(),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     if (mobile) {
       // SheetSurface scrolls its children as one column, so the middle is
@@ -285,4 +283,8 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
       ),
     );
   }
+}
+
+class _SendFeedbackIntent extends Intent {
+  const _SendFeedbackIntent();
 }

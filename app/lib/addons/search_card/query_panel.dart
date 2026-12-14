@@ -221,7 +221,7 @@ class _QueryPanelState extends State<QueryPanel> {
                 child: TextBtn(
                   'Show $more more',
                   key: const ValueKey('query-panel-more'),
-                  onTap: () => setState(() => _expanded = true),
+                  intent: const _ExpandQueryPanelIntent(),
                 ),
               ),
             ),
@@ -245,18 +245,18 @@ class _QueryPanelState extends State<QueryPanel> {
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: c.borderSubtle)),
       ),
-      child: Row(
+      child: const Row(
         children: [
           TextBtn(
             'Open in Search',
-            key: const ValueKey('query-panel-open-search'),
-            onTap: () => _close(widget.onOpenInSearch),
+            key: ValueKey('query-panel-open-search'),
+            intent: _OpenInSearchIntent(),
           ),
-          const Gap(Space.lg),
+          Gap(Space.lg),
           TextBtn(
             'Show as a block',
-            key: const ValueKey('query-panel-as-block'),
-            onTap: () => _close(widget.onShowAsBlock),
+            key: ValueKey('query-panel-as-block'),
+            intent: _ShowAsBlockIntent(),
           ),
         ],
       ),
@@ -271,13 +271,26 @@ class _QueryPanelState extends State<QueryPanel> {
         footer,
       ],
     );
-    final panel = Focus(
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: Semantics(
-        container: true,
-        label: '${watch.wording.chipLabel} search results',
-        child: content,
+    final panel = Actions(
+      actions: {
+        _ExpandQueryPanelIntent: IntentAction<_ExpandQueryPanelIntent>(
+          (_, _) => setState(() => _expanded = true),
+        ),
+        _OpenInSearchIntent: IntentAction<_OpenInSearchIntent>(
+          (_, _) => _close(widget.onOpenInSearch),
+        ),
+        _ShowAsBlockIntent: IntentAction<_ShowAsBlockIntent>(
+          (_, _) => _close(widget.onShowAsBlock),
+        ),
+      },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: Semantics(
+          container: true,
+          label: '${watch.wording.chipLabel} search results',
+          child: content,
+        ),
       ),
     );
     if (widget.mobile) {
@@ -321,27 +334,50 @@ class _UndoMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      key: const ValueKey('query-panel-message'),
-      padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.sm),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.borderSubtle)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Marked done, so it left this list.',
-              style: ts(context.type.ui, c.textPrimary),
+    return Actions(
+      actions: {
+        _UndoQueryDoneIntent: IntentAction<_UndoQueryDoneIntent>(
+          (_, _) => onUndo(),
+        ),
+      },
+      child: Container(
+        key: const ValueKey('query-panel-message'),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.sm),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: c.borderSubtle)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Marked done, so it left this list.',
+                style: ts(context.type.ui, c.textPrimary),
+              ),
             ),
-          ),
-          TextBtn(
-            'Undo',
-            key: const ValueKey('query-panel-undo'),
-            onTap: onUndo,
-          ),
-        ],
+            const TextBtn(
+              'Undo',
+              key: ValueKey('query-panel-undo'),
+              intent: _UndoQueryDoneIntent(),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _ExpandQueryPanelIntent extends Intent {
+  const _ExpandQueryPanelIntent();
+}
+
+class _OpenInSearchIntent extends Intent {
+  const _OpenInSearchIntent();
+}
+
+class _ShowAsBlockIntent extends Intent {
+  const _ShowAsBlockIntent();
+}
+
+class _UndoQueryDoneIntent extends Intent {
+  const _UndoQueryDoneIntent();
 }

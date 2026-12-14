@@ -75,12 +75,22 @@ Widget computedFilterValue(FilterValueArgs a) => MenuField(
 /// A row of the property menu's edit page that opens a sub-panel.
 Widget settingsRow(BuildContext context, String label,
         {required Key key, required String value, required void Function(Rect) onTap, required Widget leading}) =>
-    Builder(
-      builder: (b) => MenuItem(
+    Actions(
+      actions: {
+        _OpenSettingsRowIntent: IntentAction<_OpenSettingsRowIntent>((_, ctx) => onTap(globalRectOf(ctx))),
+      },
+      child: MenuItem(
         key: key,
         label: label,
         leading: leading,
         trailing: menuValue(context, value),
-        onTap: () => onTap(globalRectOf(b)),
+        intent: _OpenSettingsRowIntent(key),
       ),
     );
+
+class _OpenSettingsRowIntent extends ValueIntent {
+  const _OpenSettingsRowIntent(this.rowKey);
+  final Key rowKey;
+  @override
+  List<Object?> get props => [rowKey];
+}

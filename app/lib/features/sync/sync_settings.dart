@@ -830,6 +830,18 @@ Future<void> showAddDevice(BuildContext context, {String? token}) {
   );
 }
 
+class _CreatePairingIntent extends Intent {
+  const _CreatePairingIntent();
+}
+
+class _SelectPairUrlIntent extends ValueIntent {
+  const _SelectPairUrlIntent(this.url);
+  final String url;
+
+  @override
+  List<Object?> get props => [url];
+}
+
 class AddDeviceView extends StatefulWidget {
   const AddDeviceView({super.key, this.initialToken});
 
@@ -921,7 +933,7 @@ class _AddDeviceViewState extends State<AddDeviceView> {
           Text(_error!, style: ts(context.type.ui, c.inlineCodeText, weight: Weight.regular)),
         ],
         const Gap(Space.lg),
-        Row(children: [PrimaryButton(key: const ValueKey('create-pairing'), label: 'Create pairing code', onTap: _create)]),
+        const Row(children: [PrimaryButton(key: ValueKey('create-pairing'), label: 'Create pairing code', intent: _CreatePairingIntent())]),
       ]);
     } else {
       final url = _url ?? 'http://127.0.0.1:47100';
@@ -958,7 +970,7 @@ class _AddDeviceViewState extends State<AddDeviceView> {
               value: url,
               options: [for (final u in _urls) u.$1],
               labelOf: (u) => _urls.firstWhere((x) => x.$1 == u, orElse: () => (u, '')).$2,
-              onChanged: (u) => setState(() => _url = u),
+              intent: (u) => _SelectPairUrlIntent(u),
             ),
         ]),
         const Gap(Space.xs),
@@ -972,11 +984,19 @@ class _AddDeviceViewState extends State<AddDeviceView> {
         const Gap(Space.xs),
         CopyableText(code, textKey: const ValueKey('pair-code')),
         const Gap(Space.xl),
-        Row(children: [
-          PrimaryButton(key: const ValueKey('pair-done'), label: 'Done', onTap: () => Navigator.of(context).maybePop()),
+        const Row(children: [
+          PrimaryButton(key: ValueKey('pair-done'), label: 'Done', intent: DismissIntent()),
         ]),
       ]);
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
+    return Actions(
+      actions: {
+        _CreatePairingIntent: IntentAction<_CreatePairingIntent>((_, _) => _create()),
+        _SelectPairUrlIntent: IntentAction<_SelectPairUrlIntent>(
+          (intent, _) => setState(() => _url = intent.url),
+        ),
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
+    );
   }
 }

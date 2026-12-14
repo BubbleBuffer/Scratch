@@ -381,15 +381,15 @@ void main() {
       await hover(tester, byKey('title-Quarterly report'));
       await tapKey(tester, 'open-Quarterly report');
       final row = await rowNamed(tester, 'Quarterly report');
-      final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView).first));
+      final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView, skipOffstage: false).first));
       expect(stack.pages.map(stack.idOf), [db.projects, row.id]);
       // No peek: nothing narrows the database or sits over the sheet.
       expect(byKey('side-peek'), findsNothing);
       expect(byKey('center-peek'), findsNothing);
       expect(byKey('peek-next'), findsNothing);
       final sheet = tester.getRect(byKey('stack-sheet-${row.id}'));
-      expect(sheet.left, 240 + 12 + 58);
-      expect(sheet.top, 12);
+      expect(sheet.left, 240);
+      expect(sheet.top, 0);
       expect(sheet.right, 1440);
       // The row sheet's breadcrumb leads back to its database.
       expect(find.descendant(of: byKey('stack-sheet-${row.id}'), matching: byKey('crumb-${db.projects}')), findsOneWidget);
@@ -407,7 +407,7 @@ void main() {
       ]) {
         await openView(tester, view);
         await tapKey(tester, key);
-        final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView).first));
+        final stack = nav.PageStackScope.of(tester.element(find.byType(DatabaseView, skipOffstage: false).first));
         expect(stack.topId, row.id, reason: view);
         await closeRowSheet(tester);
       }

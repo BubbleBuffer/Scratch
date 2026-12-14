@@ -59,20 +59,25 @@ Future<void> _pickZoom(BuildContext ctx, Rect rect, ViewArgs a) async {
   final z = await showPanel<TimelineZoom>(
     ctx,
     rect,
-    (c) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final z in TimelineZoom.values)
-          MenuItem(
-            key: ValueKey('zoom-${z.name}'),
-            label: _zoomLabel(z),
-            trailing: a.view.cfg.zoom == z
-                ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
-                : null,
-            onTap: () => Navigator.of(c).pop(z),
-          ),
-      ],
+    (c) => Actions(
+      actions: {
+        PickIntent<TimelineZoom>: IntentAction<PickIntent<TimelineZoom>>((i, ctx) => Navigator.of(ctx).pop(i.value)),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final z in TimelineZoom.values)
+            MenuItem(
+              key: ValueKey('zoom-${z.name}'),
+              label: _zoomLabel(z),
+              trailing: a.view.cfg.zoom == z
+                  ? Icon20(Ico.check, size: IconSize.sm, color: c.colors.iconPrimary)
+                  : null,
+              intent: PickIntent(z),
+            ),
+        ],
+      ),
     ),
     width: 200,
   );
@@ -286,14 +291,14 @@ class _TimelineViewState extends State<TimelineView> {
                   glyph: IconSize.sm,
                   color: c.iconSecondary,
                   semanticLabel: 'Earlier',
-                  onTap: () => _page(-1),
+                  intent: const _PageTimelineIntent(-1),
                 ),
                 TextBtn(
                   'Today',
                   key: const ValueKey('timeline-today'),
                   size: ControlSize.xs,
                   color: c.textSecondary,
-                  onTap: _jumpToday,
+                  intent: const _TimelineTodayIntent(),
                 ),
                 IconBtn(
                   Ico.chevronRight,
@@ -301,7 +306,7 @@ class _TimelineViewState extends State<TimelineView> {
                   glyph: IconSize.sm,
                   color: c.iconSecondary,
                   semanticLabel: 'Later',
-                  onTap: () => _page(1),
+                  intent: const _PageTimelineIntent(1),
                 ),
               ],
             ),
@@ -398,19 +403,25 @@ class _TimelineViewState extends State<TimelineView> {
           child: canvas,
         );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: a.inline ? MainAxisSize.min : MainAxisSize.max,
-          children: [
-            toolbar,
-            if (a.inline)
-              Padding(
-                padding: EdgeInsets.only(left: a.gutter),
-                child: scroller,
-              )
-            else
-              Expanded(child: scroller),
-          ],
+        return Actions(
+          actions: {
+            _PageTimelineIntent: IntentAction<_PageTimelineIntent>((i, _) => _page(i.dir)),
+            _TimelineTodayIntent: IntentAction<_TimelineTodayIntent>((_, _) => _jumpToday()),
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: a.inline ? MainAxisSize.min : MainAxisSize.max,
+            children: [
+              toolbar,
+              if (a.inline)
+                Padding(
+                  padding: EdgeInsets.only(left: a.gutter),
+                  child: scroller,
+                )
+              else
+                Expanded(child: scroller),
+            ],
+          ),
         );
       },
     );
@@ -600,6 +611,17 @@ class _HeaderPainter extends CustomPainter {
       o.dw != dw ||
       o.viewport != viewport ||
       o.colors != colors;
+}
+
+class _PageTimelineIntent extends ValueIntent {
+  const _PageTimelineIntent(this.dir);
+  final int dir;
+  @override
+  List<Object?> get props => [dir];
+}
+
+class _TimelineTodayIntent extends Intent {
+  const _TimelineTodayIntent();
 }
 
 /// Weekend shading and the today line behind the bars.

@@ -29,6 +29,38 @@ Widget themed(
 const _green = Color(0xFF6E9B5A);
 const _plum = Color(0xFF8C6BB1);
 
+class _SetCardOpenIntent extends ValueIntent {
+  const _SetCardOpenIntent(this.open);
+  final bool open;
+
+  @override
+  List<Object?> get props => [open];
+}
+
+class _FooterTapIntent extends Intent {
+  const _FooterTapIntent();
+}
+
+class _ChipTapIntent extends Intent {
+  const _ChipTapIntent();
+}
+
+class _RowTapIntent extends ValueIntent {
+  const _RowTapIntent(this.id);
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class _PickSheetItemIntent extends ValueIntent {
+  const _PickSheetItemIntent(this.id);
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
 void main() {
   testWidgets('a folded card shows its peek; tapping the face opens the body', (
     tester,
@@ -94,29 +126,36 @@ void main() {
     await tester.pumpWidget(
       themed(
         StatefulBuilder(
-          builder: (context, setLocal) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FooterAction(
-                key: const ValueKey('parent-open'),
-                label: 'Open',
-                onTap: () => setLocal(() => open = true),
+          builder: (context, setLocal) => Actions(
+            actions: {
+              _SetCardOpenIntent: IntentAction<_SetCardOpenIntent>(
+                (intent, _) => setLocal(() => open = intent.open),
               ),
-              FooterAction(
-                key: const ValueKey('parent-close'),
-                label: 'Close',
-                onTap: () => setLocal(() => open = false),
-              ),
-              FoldableStackCard(
-                edge: _green,
-                title: 'Parent owned',
-                faceKey: const ValueKey('face'),
-                body: const Text('Parent body'),
-                open: open,
-                onOpenChanged: reported.add,
-              ),
-            ],
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const FooterAction(
+                  key: ValueKey('parent-open'),
+                  label: 'Open',
+                  intent: _SetCardOpenIntent(true),
+                ),
+                const FooterAction(
+                  key: ValueKey('parent-close'),
+                  label: 'Close',
+                  intent: _SetCardOpenIntent(false),
+                ),
+                FoldableStackCard(
+                  edge: _green,
+                  title: 'Parent owned',
+                  faceKey: const ValueKey('face'),
+                  body: const Text('Parent body'),
+                  open: open,
+                  onOpenChanged: reported.add,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -149,11 +188,16 @@ void main() {
     var taps = 0;
     await tester.pumpWidget(
       themed(
-        FooterAction(
-          key: const ValueKey('act'),
-          label: 'Show messages',
-          main: true,
-          onTap: () => taps++,
+        Actions(
+          actions: {
+            _FooterTapIntent: IntentAction<_FooterTapIntent>((_, _) => taps++),
+          },
+          child: const FooterAction(
+            key: ValueKey('act'),
+            label: 'Show messages',
+            main: true,
+            intent: _FooterTapIntent(),
+          ),
         ),
       ),
     );
@@ -169,10 +213,15 @@ void main() {
     var taps = 0;
     await tester.pumpWidget(
       themed(
-        ReferenceChip(
-          label: 'Cursor › Native drop',
-          colour: _green,
-          onTap: () => taps++,
+        Actions(
+          actions: {
+            _ChipTapIntent: IntentAction<_ChipTapIntent>((_, _) => taps++),
+          },
+          child: const ReferenceChip(
+            label: 'Cursor › Native drop',
+            colour: _green,
+            intent: _ChipTapIntent(),
+          ),
         ),
       ),
     );
@@ -220,26 +269,33 @@ void main() {
     final taps = <String>[];
     await tester.pumpWidget(
       themed(
-        MarkedList(
-          divided: true,
-          rows: [
-            MarkedRow(
-              key: const ValueKey('row-a'),
-              label: 'Alpha',
-              colour: _green,
-              onTap: () => taps.add('a'),
+        Actions(
+          actions: {
+            _RowTapIntent: IntentAction<_RowTapIntent>(
+              (intent, _) => taps.add(intent.id),
             ),
-            MarkedRow(
-              key: const ValueKey('row-b'),
-              label: 'Beta',
-              colour: _plum,
-              dot: true,
-              small: true,
-              oneLine: true,
-              trailing: const Text('here'),
-              detail: const Text('Beta detail'),
-            ),
-          ],
+          },
+          child: const MarkedList(
+            divided: true,
+            rows: [
+              MarkedRow(
+                key: ValueKey('row-a'),
+                label: 'Alpha',
+                colour: _green,
+                intent: _RowTapIntent('a'),
+              ),
+              MarkedRow(
+                key: ValueKey('row-b'),
+                label: 'Beta',
+                colour: _plum,
+                dot: true,
+                small: true,
+                oneLine: true,
+                trailing: Text('here'),
+                detail: Text('Beta detail'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -261,30 +317,35 @@ void main() {
     try {
       await tester.pumpWidget(
         themed(
-          PickerSheet(
-            header: const Text('Pick one'),
-            above: PickerGroup(
-              label: 'Show as',
-              children: [const Text('Card')],
+          Actions(
+            actions: {
+              _PickSheetItemIntent: IntentAction<_PickSheetItemIntent>((_, _) {}),
+            },
+            child: PickerSheet(
+              header: const Text('Pick one'),
+              above: PickerGroup(
+                label: 'Show as',
+                children: [const Text('Card')],
+              ),
+              search: PickerSearch(
+                controller: query,
+                focusNode: focus,
+                onChanged: typed.add,
+                placeholder: 'Search',
+                fieldKey: const ValueKey('picker-search'),
+              ),
+              list: const Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SheetItem(
+                    key: ValueKey('item-1'),
+                    label: 'First',
+                    intent: _PickSheetItemIntent('1'),
+                  ),
+                ],
+              ),
+              footer: const Text('Foot'),
             ),
-            search: PickerSearch(
-              controller: query,
-              focusNode: focus,
-              onChanged: typed.add,
-              placeholder: 'Search',
-              fieldKey: const ValueKey('picker-search'),
-            ),
-            list: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SheetItem(
-                  key: const ValueKey('item-1'),
-                  label: 'First',
-                  onTap: () {},
-                ),
-              ],
-            ),
-            footer: const Text('Foot'),
           ),
         ),
       );
@@ -331,12 +392,19 @@ void main() {
             key: const ValueKey('open-picker'),
             onTap: () => showPickerSheet<String>(
               context,
-              (ctx) => PickerSheet(
-                header: const Text('Phone picker'),
-                list: SheetItem(
-                  key: const ValueKey('phone-pick'),
-                  label: 'Pick me',
-                  onTap: () => Navigator.of(ctx).pop('picked'),
+              (ctx) => Actions(
+                actions: {
+                  _PickSheetItemIntent: IntentAction<_PickSheetItemIntent>(
+                    (intent, context) => Navigator.of(context).pop(intent.id),
+                  ),
+                },
+                child: const PickerSheet(
+                  header: Text('Phone picker'),
+                  list: SheetItem(
+                    key: ValueKey('phone-pick'),
+                    label: 'Pick me',
+                    intent: _PickSheetItemIntent('picked'),
+                  ),
                 ),
               ),
             ).then((v) => picked = v),

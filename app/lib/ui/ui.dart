@@ -1,6 +1,8 @@
 // The UI kit: import this one file. Every screen builds from these parts
 // (no screen styles its own menu, sheet, button or field).
 
+export 'package:bb_ui/actions.dart';
+export 'package:bb_ui/settings_controls.dart' show Segmented, SegmentOption;
 export 'buttons.dart';
 export 'decision_line.dart';
 export 'fields.dart';
@@ -18,6 +20,7 @@ export 'picker_sheet.dart';
 export 'platform_keys.dart';
 export 'reference_chip.dart';
 export 'routes.dart';
+export 'scratch_icon.dart';
 export 'selection.dart';
 export 'sheet.dart';
 export 'stack_card.dart';

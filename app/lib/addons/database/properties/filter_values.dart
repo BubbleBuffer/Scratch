@@ -45,25 +45,39 @@ class _OptionFilter extends StatelessWidget {
   Widget build(BuildContext context) {
     final picked = a.value.optionIds.toSet();
     final c = context.colors;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final o in a.def.options)
-        MenuItem(
-          key: ValueKey('filter-option-${o.name}'),
-          label: '',
-          leading: Pill(o.name, color: o.color, status: a.def.kind == PropKind.status,
-              group: a.def.kind == PropKind.status
-                  ? statusGroupOf(a.def, o.id)
-                  : null),
-          selected: picked.contains(o.id),
-          trailing: picked.contains(o.id) ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
-          onTap: () => a.onChanged(switch (a.def.kind) {
-            PropKind.multiSelect => Values.multi([o.id]),
-            PropKind.status => Values.status(o.id),
-            _ => Values.select(o.id),
+    return Actions(
+      actions: {
+        _PickFilterOptionIntent: IntentAction<_PickFilterOptionIntent>(
+          (i, _) => a.onChanged(switch (a.def.kind) {
+            PropKind.multiSelect => Values.multi([i.optionId]),
+            PropKind.status => Values.status(i.optionId),
+            _ => Values.select(i.optionId),
           }),
         ),
-    ]);
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final o in a.def.options)
+          MenuItem(
+            key: ValueKey('filter-option-${o.name}'),
+            label: '',
+            leading: Pill(o.name, color: o.color, status: a.def.kind == PropKind.status,
+                group: a.def.kind == PropKind.status
+                    ? statusGroupOf(a.def, o.id)
+                    : null),
+            selected: picked.contains(o.id),
+            trailing: picked.contains(o.id) ? Icon20(Ico.check, size: IconSize.sm, color: c.iconPrimary) : null,
+            intent: _PickFilterOptionIntent(o.id),
+          ),
+      ]),
+    );
   }
+}
+
+class _PickFilterOptionIntent extends ValueIntent {
+  const _PickFilterOptionIntent(this.optionId);
+  final String optionId;
+  @override
+  List<Object?> get props => [optionId];
 }
 
 Widget dateFilterValue(FilterValueArgs a) => DatePicker(

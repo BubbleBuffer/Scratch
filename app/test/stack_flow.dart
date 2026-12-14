@@ -47,15 +47,10 @@ void expectOnTop(WidgetTester tester, List<String> ids) {
   final stack = stackOf(tester);
   expect(stack.pages.map(stack.idOf).toList(), ids);
   final top = tester.getRect(find.byKey(ValueKey('stack-sheet-${ids.last}')));
+  expect(top.left, 240);
   expect(top.width, greaterThanOrEqualTo(minTopWidth));
-  expect(top.top, 12);
+  expect(top.top, 0);
   expect(top.right, 1440);
-  // Every sheet below is at least as wide as the top one: nothing squeezes.
-  for (final id in ids.take(ids.length - 1)) {
-    final r = tester.getRect(find.byKey(ValueKey('stack-sheet-$id')));
-    expect(r.width, greaterThanOrEqualTo(top.width), reason: id);
-    expect(r.left, lessThan(top.left), reason: id);
-  }
 }
 
 Future<void> runStackFlow(

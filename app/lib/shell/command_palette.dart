@@ -34,10 +34,20 @@ List<PaletteCommand> paletteCommands(
   ];
 }
 
+/// Runs the registered command [id] when picked from the command palette.
+class RunRegistryCommandIntent extends ValueIntent {
+  const RunRegistryCommandIntent(this.id);
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
 PaletteCommand _paletteCommand(Command c, {required bool enabled}) {
   return PaletteCommand(
     id: c.id,
     title: c.label,
+    intent: RunRegistryCommandIntent(c.id),
     icon: c.icon,
     shortcutLabel: c.shortcuts.isEmpty ? null : shortcutText(c.shortcuts.first),
     enabled: enabled,

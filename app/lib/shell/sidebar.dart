@@ -21,7 +21,6 @@ import '../core/models.dart';
 import '../registry/addon_registry.dart';
 import '../registry/command_registry.dart';
 import 'addons.dart';
-import '../addons/agent/api.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/sync/conflicts.dart' show ConflictRailGroup;
 import '../features/ai/ask_ai.dart' show AiMark;
@@ -35,8 +34,6 @@ import '../state/app_state.dart';
 import '../state/tree_store.dart';
 import '../state/pages_store.dart';
 import '../ui/icon_x.dart';
-import '../ui/calico_art.dart';
-import '../ui/space_wiggle.dart';
 import '../ui/app_name.dart';
 import '../ui/ui.dart';
 import 'move_to.dart';
@@ -117,6 +114,26 @@ class CollapsedFeedbackButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NewSidebarPageIntent extends Intent {
+  const _NewSidebarPageIntent();
+}
+
+class _OpenPageMenuIntent extends ValueIntent {
+  const _OpenPageMenuIntent(this.rowKey);
+  final String rowKey;
+
+  @override
+  List<Object?> get props => [rowKey];
+}
+
+class _AddChildPageIntent extends ValueIntent {
+  const _AddChildPageIntent(this.rowKey);
+  final String rowKey;
+
+  @override
+  List<Object?> get props => [rowKey];
 }
 
 enum _Drop { before, after, inside }
@@ -225,36 +242,36 @@ class _SidebarState extends State<Sidebar> {
       (ctx) => MenuList(
         width: Widths.menu,
         children: [
-          MenuItem(
-            key: const ValueKey('tree-menu-add'),
+          const MenuItem(
+            key: ValueKey('tree-menu-add'),
             icon: Ico.plus,
             label: 'Add a page inside',
-            onTap: () => Navigator.of(ctx).pop('add'),
+            intent: PickIntent<String>('add'),
           ),
-          MenuItem(
-            key: const ValueKey('tree-menu-rename'),
+          const MenuItem(
+            key: ValueKey('tree-menu-rename'),
             icon: Ico.text,
             label: 'Rename',
-            onTap: () => Navigator.of(ctx).pop('rename'),
+            intent: PickIntent<String>('rename'),
           ),
-          MenuItem(
-            key: const ValueKey('tree-menu-duplicate'),
+          const MenuItem(
+            key: ValueKey('tree-menu-duplicate'),
             icon: Ico.duplicate,
             label: 'Duplicate',
-            onTap: () => Navigator.of(ctx).pop('duplicate'),
+            intent: PickIntent<String>('duplicate'),
           ),
           MenuItem(
             key: const ValueKey('tree-menu-move'),
             leading: IconX(Ix.move, color: c.iconPrimary),
             label: 'Move to',
-            onTap: () => Navigator.of(ctx).pop('move'),
+            intent: const PickIntent<String>('move'),
           ),
           if (p.parent == null)
             MenuItem(
               key: const ValueKey('tree-menu-triage'),
               leading: AiMark(),
               label: 'Triage',
-              onTap: () => Navigator.of(ctx).pop('triage'),
+              intent: const PickIntent<String>('triage'),
             ),
           MenuItem(
             key: const ValueKey('tree-menu-favorite'),
@@ -263,15 +280,15 @@ class _SidebarState extends State<Sidebar> {
                 : null,
             icon: fav ? null : Ico.star,
             label: fav ? 'Remove from Favorites' : 'Add to Favorites',
-            onTap: () => Navigator.of(ctx).pop('favorite'),
+            intent: const PickIntent<String>('favorite'),
           ),
           const MenuSeparator(),
-          MenuItem(
-            key: const ValueKey('tree-menu-trash'),
+          const MenuItem(
+            key: ValueKey('tree-menu-trash'),
             icon: Ico.trash,
             label: 'Move to trash',
             danger: true,
-            onTap: () => Navigator.of(ctx).pop('trash'),
+            intent: PickIntent<String>('trash'),
           ),
         ],
       ),
@@ -473,11 +490,13 @@ class _SidebarState extends State<Sidebar> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final tree = context.watch<TreeStore>();
+    final pages = context.watch<PagesStore>();
     if (tree.sidebarCollapsed) return const SizedBox.shrink();
     final onHome =
         widget.currentPageId == null &&
         !widget.agentOpen &&
         widget.currentDestinationId == null;
+    final onToday = onHome || widget.currentDestinationId == 'calendar';
     final destinations =
         (activeAddonContext ?? appAddonContext).shellNavigation.all
             .where((entry) => entry.sidebar)
@@ -487,9 +506,13 @@ class _SidebarState extends State<Sidebar> {
                 ? a.order.compareTo(b.order)
                 : a.id.compareTo(b.id),
           );
-    final agent = AgentStore.of(context.app);
     final rows = _treeRows(tree);
     final favs = tree.favorites;
+    final favIds = {for (final f in favs) f.id};
+    final recent = [
+      for (final id in tree.visited)
+        if (!favIds.contains(id) && pages.meta(id) != null) pages.meta(id)!,
+    ].take(4).toList();
     final width = tree.sidebarWidth;
     if (PageStackScope.of(context).topId != widget.currentPageId) {
       return SizedBox(width: width);
@@ -594,9 +617,22 @@ class _SidebarState extends State<Sidebar> {
       padding: EdgeInsets.zero,
       children: [
         if (favs.isNotEmpty) ...[
-          _SectionLabel('Favorites', key: const ValueKey('sidebar-favorites')),
+          const _SectionLabel('Pinned', key: ValueKey('sidebar-favorites')),
           for (final r in _withoutPlaceholders(tree.favoriteRows())) favRow(r),
-          const Gap(Space.md),
+          const Gap(Space.sm),
+        ],
+        if (recent.isNotEmpty) ...[
+          const _SectionLabel('Recent', key: ValueKey('sidebar-recent')),
+          for (final m in recent)
+            _RecentRow(
+              key: ValueKey('recent-${m.id}'),
+              meta: m,
+              selected: m.id == widget.currentPageId,
+              onTap: m.id == widget.currentPageId
+                  ? null
+                  : () => openPage(context, m.id, m.title),
+            ),
+          const Gap(Space.sm),
         ],
         const _SectionLabel('Pages'),
         Column(
@@ -619,8 +655,8 @@ class _SidebarState extends State<Sidebar> {
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
-                  color: c.rail,
-                  border: Border(right: BorderSide(color: c.railLine)),
+                  color: c.bgSecondary,
+                  border: Border(right: BorderSide(color: c.border)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -633,16 +669,17 @@ class _SidebarState extends State<Sidebar> {
                         child: Row(
                           children: [
                             const Gap(Space.sm),
-                            const CalicoMark(size: ArtSizes.calicoMarkSmall),
-                            const Gap(Space.md),
+                            const ScratchAppIcon(size: IconSize.lg),
+                            const Gap(Space.sm),
                             Expanded(
                               child: Text(
                                 appName,
                                 maxLines: 1,
                                 style: tsDisplay(
                                   context.type.h3,
-                                  c.railInk,
-                                 weight: Weight.display),
+                                  c.textPrimary,
+                                  weight: Weight.display,
+                                ),
                               ),
                             ),
                             if (_hover)
@@ -652,26 +689,41 @@ class _SidebarState extends State<Sidebar> {
                                 onTap: () => tree.setSidebarCollapsed(true),
                                 size: ControlSize.sm,
                                 glyph: IconSize.md,
-                                color: c.railMuted,
+                                color: c.iconSecondary,
                                 semanticLabel: 'Close sidebar',
                                 command: 'sidebar.toggle',
                               ),
+                            Actions(
+                              actions: {
+                                _NewSidebarPageIntent:
+                                    IntentAction<_NewSidebarPageIntent>(
+                                      (_, context) => createPage(context),
+                                    ),
+                              },
+                              child: IconBtn(
+                                Ico.plus,
+                                key: const ValueKey('new-page'),
+                                size: ControlSize.sm,
+                                glyph: IconSize.md,
+                                color: c.iconSecondary,
+                                semanticLabel: 'New page',
+                                tooltip: 'New page',
+                                command: 'page.new',
+                                intent: const _NewSidebarPageIntent(),
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
-                    const Gap(Space.xxs),
-                    _NavRow(
-                      key: const ValueKey('sidebar-search'),
-                      icon: Ico.search,
-                      label: 'Search',
-                      onTap: _search,
-                    ),
+                    const Gap(Space.xs),
+                    _SearchTrigger(onTap: _search),
+                    const Gap(Space.xs),
                     _NavRow(
                       key: const ValueKey('sidebar-home'),
                       icon: Ico.home,
-                      label: 'Home',
-                      selected: onHome,
+                      label: 'Today',
+                      selected: onToday,
                       onTap: () => goHome(context),
                     ),
                     for (final entry in destinations)
@@ -682,35 +734,11 @@ class _SidebarState extends State<Sidebar> {
                         selected: widget.currentDestinationId == entry.id,
                         onTap: () => entry.open(context),
                       ),
-                    ListenableBuilder(
-                      listenable: agent,
-                      builder: (context, _) => agent.enabled
-                          ? _NavRow(
-                              key: const ValueKey('sidebar-agent'),
-                              icon: Ico.comment,
-                              label: 'Agent',
-                              selected: widget.agentOpen,
-                              onTap: () => openAgent(context),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    const Gap(Space.lg),
+                    const Gap(Space.md),
                     Expanded(child: list),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, Space.sm),
-                      child: KeyedSubtree(
-                        key: const ValueKey('sidebar-new-page-row'),
-                        child: PrimaryButton(
-                          key: const ValueKey('new-page'),
-                          label: 'New page',
-                          size: ControlSize.xl,
-                          icon: Ico.plus,
-                          onTap: () => createPage(context),
-                        ),
-                      ),
-                    ),
                     const ConflictRailGroup(),
                     const UpdateRailRow(),
+                    Container(height: Stroke.hair, color: c.border),
                     const Gap(Space.xxs),
                     Row(
                       children: [
@@ -729,7 +757,7 @@ class _SidebarState extends State<Sidebar> {
                             key: const ValueKey('sidebar-feedback'),
                             size: ControlSize.sm,
                             glyph: IconSize.md,
-                            color: c.railMuted,
+                            color: c.iconSecondary,
                             onTap: () => sendFeedback(context),
                             semanticLabel: feedbackButtonLabel,
                             tooltip: 'Send feedback',
@@ -783,7 +811,138 @@ class _SectionLabel extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: Layout.sidebarRowHeight),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text(text, style: ts(context.type.uiSmall, c.railMuted, weight: Weight.strong)),
+          child: Text(text, style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.strong)),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchTrigger extends StatelessWidget {
+  const _SearchTrigger({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ty = context.type;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+      child: Hover(
+        key: const ValueKey('sidebar-search'),
+        onTap: onTap,
+        background: c.bgPrimary,
+        hoverBackground: c.bgHover,
+        borderRadius: Radii.ctl,
+        child: Container(
+          height: Layout.sidebarRowHeight,
+          padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+          decoration: BoxDecoration(
+            borderRadius: Radii.ctl,
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            children: [
+              Icon20(Ico.search, size: IconSize.sm, color: c.iconTertiary),
+              const Gap(Space.xs),
+              Expanded(
+                child: Text(
+                  'Search or jump…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(ty.uiSmall, c.textTertiary),
+                ),
+              ),
+              Opacity(
+                opacity: Alpha.muted,
+                child: Text(
+                  shortcutHint('Ctrl K'),
+                  style: ts(ty.caption, c.textTertiary, mono: true),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecentRow extends StatefulWidget {
+  const _RecentRow({
+    super.key,
+    required this.meta,
+    required this.selected,
+    required this.onTap,
+  });
+  final PageMeta meta;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  State<_RecentRow> createState() => _RecentRowState();
+}
+
+class _RecentRowState extends State<_RecentRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ty = context.type;
+    final pages = context.watch<PagesStore>();
+    final m = widget.meta;
+    final ancestors = pages.ancestors(m.id);
+    final spaceName = ancestors.isEmpty ? m.color : ancestors.first.color;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.hair),
+      child: Hover(
+        onTap: widget.onTap,
+        selected: widget.selected,
+        selectedColor: railSelected(c),
+        hoverColor: railHover(c),
+        onHoverChanged: (v) => setState(() => _hover = v),
+        borderRadius: Radii.ctl,
+        padding: EdgeInsets.only(
+          left: Space.xxs + IconSize.lg.px + Space.hair,
+          right: Space.xs,
+        ),
+        child: SizedBox(
+          height: Layout.sidebarRowHeight - 2,
+          child: Row(
+            children: [
+              if (spaceName != null && spaceName != 'none') ...[
+                SpaceColorDot(spaceName),
+                const Gap(Space.xs),
+              ],
+              SizedBox(
+                width: IconSize.lg.px,
+                height: IconSize.lg.px,
+                child: Center(
+                  child: PageIcon(
+                    icon: m.icon,
+                    size: IconSize.md.px,
+                    color: widget.selected ? c.accentText : c.iconSecondary,
+                  ),
+                ),
+              ),
+              const Gap(Space.xs),
+              Expanded(
+                child: PageLabel(
+                  id: m.id,
+                  title: m.title,
+                  tertiary: c.textTertiary,
+                  style: ts(
+                    ty.ui,
+                    widget.selected
+                        ? c.accentText
+                        : (_hover ? c.textPrimary : c.textSecondary),
+                    weight: widget.selected ? Weight.strong : Weight.regular,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -966,7 +1125,9 @@ class _NavRowState extends State<_NavRow> {
                   child: Icon20(
                     widget.icon,
                     size: IconSize.md,
-                    color: widget.selected || _hover ? c.railInk : c.railMuted,
+                    color: widget.selected
+                        ? c.accentText
+                        : (_hover ? c.textPrimary : c.iconSecondary),
                   ),
                 ),
               ),
@@ -978,24 +1139,14 @@ class _NavRowState extends State<_NavRow> {
                   overflow: TextOverflow.ellipsis,
                   style: ts(
                     ty.ui,
-                    widget.selected || _hover ? c.railInk : c.railMuted,
+                    widget.selected
+                        ? c.accentText
+                        : (_hover ? c.textPrimary : c.textSecondary),
                     weight: widget.selected ? Weight.strong : Weight.regular,
                   ),
                 ),
               ),
               if (widget.trailing != null) widget.trailing!,
-              if (widget.label == 'Search')
-                Opacity(
-                  opacity: Alpha.muted,
-                  child: Text(
-                    shortcutHint('Ctrl K'),
-                    style: ts(
-                      context.type.caption,
-                      c.railMuted,
-                      mono: true,
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1069,13 +1220,6 @@ class _TreeRowViewState extends State<_TreeRowView> {
       color,
       c.dark ? Brightness.dark : Brightness.light,
     );
-    final tilePatch = p.parent == null
-        ? spacePatch(
-            color,
-            c.dark ? Brightness.dark : Brightness.light,
-            rail: true,
-          )
-        : null;
     final pre = widget.prefix;
     final showActions = (_hover || widget.menuOpen) && !widget.renaming;
 
@@ -1089,7 +1233,7 @@ class _TreeRowViewState extends State<_TreeRowView> {
               key: const ValueKey('tree-rename-field'),
               controller: widget.renameCtl,
               focusNode: widget.renameFocus,
-              style: ts(ty.ui, c.railInk),
+              style: ts(ty.ui, c.textPrimary),
               placeholder: 'Untitled',
               onSubmitted: (_) => widget.onRenameSubmit(),
             ),
@@ -1097,140 +1241,153 @@ class _TreeRowViewState extends State<_TreeRowView> {
         : PageLabel(
             id: id,
             title: widget.title,
-            tertiary: c.railMuted,
+            tertiary: c.textTertiary,
             style: ts(
               ty.ui,
-              widget.selected || _hover || widget.menuOpen
-                  ? c.railInk
-                  : c.railMuted,
+              widget.selected
+                  ? c.accentText
+                  : (_hover || widget.menuOpen
+                        ? c.textPrimary
+                        : c.textSecondary),
               weight: widget.selected ? Weight.strong : Weight.regular,
             ),
           );
 
-    final icon = tilePatch != null
-        ? SpaceWiggle(
-            child: SpaceIconTile(
-              key: ValueKey('rail-space-tile-$id'),
+    final icon = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (p.parent == null && color != null && color != 'none') ...[
+          SpaceColorDot(color),
+          const Gap(Space.xs),
+        ],
+        SizedBox(
+          width: IconSize.lg.px,
+          height: IconSize.lg.px,
+          child: Center(
+            child: PageIcon(
               icon: p.icon,
-              patch: tilePatch,
-              glyphSize: IconSize.sm.px,
+              size: IconSize.md.px,
+              color: widget.selected ? c.accentText : c.iconSecondary,
             ),
-          )
-        : SizedBox(
-            width: IconSize.lg.px,
-            height: IconSize.lg.px,
-            child: Center(
-              child: PageIcon(icon: p.icon, size: IconSize.md.px, color: c.railMuted),
-            ),
-          );
+          ),
+        ),
+      ],
+    );
 
-    return Opacity(
-      opacity: widget.dragging ? Alpha.wash : 1,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.hair),
-        child: Stack(
-          children: [
-            Hover(
-              onTap: widget.onTap,
-              onSecondaryTap: _menu,
-              onHoverChanged: (h) => setState(() => _hover = h),
-              selected: widget.selected || widget.menuOpen,
-              selectedColor: widget.selected ? railSelected(c) : c.rail2,
-              hoverColor: railHover(c),
-              borderRadius: Radii.ctl,
-              padding: EdgeInsets.only(left: Space.xxs + SidebarTree.indent * widget.depth, right: Space.xxs),
-              child: SizedBox(
-                height: Layout.sidebarRowHeight - 2,
-                child: Row(
-                  children: [
-                    if (widget.showToggle && p.childCount > 0) ...[
-                      Semantics(
-                        button: true,
-                        expanded: widget.expanded,
-                        label: widget.expanded ? 'Collapse' : 'Expand',
-                        excludeSemantics: true,
-                        child: AppTooltip(
+    return Actions(
+      actions: {
+        _OpenPageMenuIntent: IntentAction<_OpenPageMenuIntent>((_, _) => _menu()),
+        _AddChildPageIntent: IntentAction<_AddChildPageIntent>(
+          (_, _) => widget.onAdd(),
+        ),
+      },
+      child: Opacity(
+        opacity: widget.dragging ? Alpha.wash : 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.hair),
+          child: Stack(
+            children: [
+              Hover(
+                onTap: widget.onTap,
+                onSecondaryTap: _menu,
+                onHoverChanged: (h) => setState(() => _hover = h),
+                selected: widget.selected || widget.menuOpen,
+                selectedColor: widget.selected ? railSelected(c) : c.bgHover,
+                hoverColor: railHover(c),
+                borderRadius: Radii.ctl,
+                padding: EdgeInsets.only(left: Space.xxs + SidebarTree.indent * widget.depth, right: Space.xxs),
+                child: SizedBox(
+                  height: Layout.sidebarRowHeight - 2,
+                  child: Row(
+                    children: [
+                      if (widget.showToggle && p.childCount > 0) ...[
+                        Semantics(
+                          button: true,
+                          expanded: widget.expanded,
                           label: widget.expanded ? 'Collapse' : 'Expand',
-                          child: Hover(
-                            key: ValueKey('$pre-toggle-$id'),
-                            onTap: widget.onToggle,
-                            radius: Radii.sm,
-                            child: SizedBox(
-                              width: IconSize.lg.px,
-                              height: IconSize.lg.px,
-                              child: Center(
-                                child: Icon20(
-                                  widget.expanded
-                                      ? Ico.chevronDown
-                                      : Ico.chevronRight,
-                                  size: IconSize.xs,
-                                  color: c.railMuted,
+                          excludeSemantics: true,
+                          child: AppTooltip(
+                            label: widget.expanded ? 'Collapse' : 'Expand',
+                            child: Hover(
+                              key: ValueKey('$pre-toggle-$id'),
+                              onTap: widget.onToggle,
+                              radius: Radii.sm,
+                              child: SizedBox(
+                                width: IconSize.lg.px,
+                                height: IconSize.lg.px,
+                                child: Center(
+                                  child: Icon20(
+                                    widget.expanded
+                                        ? Ico.chevronDown
+                                        : Ico.chevronRight,
+                                    size: IconSize.xs,
+                                    color: c.iconSecondary,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
+                        const Gap(Space.hair),
+                      ] else if (widget.showToggle)
+                        // A leaf keeps the chevron's room so icons line up.
+                        Gap(IconSize.lg.px + Space.hair)
+                      else
+                        const Gap(Space.xxs),
+                      icon,
+                      const Gap(Space.xs),
+                      Expanded(
+                        child: Row(children: [Flexible(child: label)]),
                       ),
-                      const Gap(Space.hair),
-                    ] else if (widget.showToggle)
-                      // A leaf keeps the chevron's room so icons line up.
-                      Gap(IconSize.lg.px + Space.hair)
-                    else
-                      const Gap(Space.xxs),
-                    icon,
-                    const Gap(Space.xs),
-                    Expanded(
-                      child: Row(children: [Flexible(child: label)]),
-                    ),
-                    if (showActions) ...[
-                      IconBtn(
-                        Ico.more,
-                        key: ValueKey('$pre-more-$id'),
-                        onTap: _menu,
-                        size: ControlSize.xs,
-                        glyph: IconSize.xs,
-                        radius: Radii.sm,
-                        color: c.railMuted,
-                        semanticLabel: 'Page actions',
-                      ),
-                      IconBtn(
-                        Ico.plus,
-                        key: ValueKey('$pre-add-$id'),
-                        onTap: widget.onAdd,
-                        size: ControlSize.xs,
-                        glyph: IconSize.xs,
-                        radius: Radii.sm,
-                        color: c.railMuted,
-                        semanticLabel: 'Add a page inside',
-                      ),
+                      if (showActions) ...[
+                        IconBtn(
+                          Ico.more,
+                          key: ValueKey('$pre-more-$id'),
+                          intent: _OpenPageMenuIntent('$pre-$id'),
+                          size: ControlSize.xs,
+                          glyph: IconSize.xs,
+                          radius: Radii.sm,
+                          color: c.iconSecondary,
+                          semanticLabel: 'Page actions',
+                        ),
+                        IconBtn(
+                          Ico.plus,
+                          key: ValueKey('$pre-add-$id'),
+                          intent: _AddChildPageIntent('$pre-$id'),
+                          size: ControlSize.xs,
+                          glyph: IconSize.xs,
+                          radius: Radii.sm,
+                          color: c.iconSecondary,
+                          semanticLabel: 'Add a page inside',
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
-            ),
-            if (widget.selected)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: Stroke.seam,
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    key: ValueKey('rail-current-bar-$id'),
-                    color: patch?.fill ?? c.accent,
                   ),
                 ),
               ),
-          ],
+              if (widget.selected)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: Stroke.seam,
+                  child: IgnorePointer(
+                    child: ColoredBox(
+                      key: ValueKey('rail-current-bar-$id'),
+                      color: patch?.fill ?? c.accent,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The current row on the rail: a lighter fill than hover, with the bar.
-Color railSelected(AppColors c) =>
-    Color.alphaBlend(c.railInk.withValues(alpha: Alpha.tint), c.rail2);
+/// The current row on the sidebar: subtle accent tint.
+Color railSelected(AppColors c) => c.accent.withValues(alpha: Alpha.tint);
 
-/// A hovered row on the rail: a fainter fill than the current row.
-Color railHover(AppColors c) => c.rail2.withValues(alpha: Alpha.muted);
+/// A hovered row on the sidebar: gentle surface hover.
+Color railHover(AppColors c) => c.bgHover;

@@ -138,7 +138,7 @@ void main() {
       }
       await tapAndSettle(tester, key('tree-menu-add'));
       expect(key('page-title'), findsOneWidget);
-      await tapAndSettle(tester, key('back'));
+      await tapAndSettle(tester, key('nav-back'));
       expect((await core(tester, (v) => v.listChildren(budget))).length, 1);
 
       final before = (await titlesUnder(tester, null)).length;
@@ -150,7 +150,7 @@ void main() {
       );
       expect((await titlesUnder(tester, null)).length, before + 1);
       expect(
-        key('capture-field'),
+        key('today-note-card'),
         findsOneWidget,
         reason: 'duplicate stays on home',
       );
@@ -293,9 +293,9 @@ void main() {
         final budget = s.pages['Budget']!;
         final weekly = s.pages['Weekly review']!;
         await tapAndSettle(tester, row(budget));
-        await tapAndSettle(tester, key('back'));
+        await tapAndSettle(tester, key('nav-back'));
         await tapAndSettle(tester, row(weekly));
-        await tapAndSettle(tester, key('back'));
+        await tapAndSettle(tester, key('nav-back'));
         expect(s.app.tree.visited.take(2), [weekly, budget]);
         expect(key('today-date-strip'), findsOneWidget);
         await tapAndSettle(tester, row(budget));
@@ -308,12 +308,12 @@ void main() {
       final s = await pumpApp(tester, mobile: false);
       await expandAllPages(tester);
       final soups = s.pages['Soups']!;
-      await tester.enterText(fieldIn(key('search-field')), 'soups');
+      await tester.enterText(fieldIn(key('search-overlay-field')), 'soups');
       await settle(tester);
       expect(key('hit-$soups'), findsOneWidget);
       expect(tester.widget<Text>(key('hit-path-$soups')).data, 'Recipes');
       // A top-level page has no path line.
-      await tester.enterText(fieldIn(key('search-field')), 'budget');
+      await tester.enterText(fieldIn(key('search-overlay-field')), 'budget');
       await settle(tester);
       final budget = s.pages['Budget']!;
       expect(key('hit-$budget'), findsOneWidget);
@@ -327,27 +327,22 @@ void main() {
       );
     });
 
-    appTest('mobile dock: tree, search with paths, trash, new page', (
+    appTest('mobile bar-free sidebar: tree, search with paths, trash, new page', (
       tester,
     ) async {
       final s = await pumpApp(tester, mobile: true);
-      expect(key('mobile-dock'), findsOneWidget);
+      expect(key('mobile-dock'), findsNothing);
       for (final k in [
-        'nav-pages',
-        'nav-today',
-        'nav-calendar',
-        'nav-search',
-        'mobile-create',
+        'mobile-sidebar-open',
+        'today-calendar-switch',
+        'mobile-search-btn',
       ]) {
         expect(key(k), findsOneWidget, reason: k);
       }
-      // Home is the only root screen, so the dock has no Home button.
-      expect(key('nav-home'), findsNothing);
-      expect(key('nav-trash'), findsNothing);
-      expect(key('home-settings'), findsNothing);
+      expect(key('mobile-create'), findsNothing);
       expect(key('today-selected-heading'), findsOneWidget);
 
-      await tapAndSettle(tester, key('nav-search'));
+      await tapAndSettle(tester, key('mobile-search-btn'));
       final breads = s.pages['Breads']!;
       await tester.enterText(fieldIn(key('search-field')), 'breads');
       await settle(tester);
@@ -357,37 +352,32 @@ void main() {
       await tapAndSettle(tester, key('back'));
       // The last step back lands on Home.
       expect(key('page-title'), findsNothing);
-      expect(key('mobile-dock'), findsOneWidget);
+      expect(key('mobile-top-bar'), findsOneWidget);
       expect(key('today-selected-heading'), findsOneWidget);
 
       await core(tester, (v) => v.deletePage(s.pages['Budget']!));
       await openMobileTree(tester);
-      await tester.ensureVisible(key('pages-trash'));
       await tapAndSettle(tester, key('pages-trash'));
       expect(key('trash-panel'), findsOneWidget);
       expect(key('trash-row-${s.pages['Budget']}'), findsOneWidget);
       await tapAndSettle(tester, key('screen-back'));
       expect(key('trash-panel'), findsNothing);
-      // Trash returns to the tree panel, which is still open.
-      expect(key('pages-list'), findsOneWidget);
-      await closeMobileTreeWithBack(tester);
-      expect(key('pages-list'), findsNothing);
 
       await openMobileTree(tester);
       await tapAndSettle(tester, key('new-page'));
       expect(key('page-title'), findsOneWidget);
     });
 
-    appTest('mobile tree closes with Android back', (tester) async {
+    appTest('mobile sidebar closes with Android back', (tester) async {
       await pumpApp(tester, mobile: true, fresh: true);
       await openMobileTree(tester);
       expect(key('pages-list'), findsOneWidget);
       await closeMobileTreeWithBack(tester);
       expect(key('pages-list'), findsNothing);
-      expect(key('mobile-dock'), findsOneWidget);
+      expect(key('mobile-top-bar'), findsOneWidget);
     });
 
-    appTest('mobile tree closes with a scrim tap', (tester) async {
+    appTest('mobile sidebar closes with its close button', (tester) async {
       await pumpApp(tester, mobile: true, fresh: true);
       await openMobileTree(tester);
       expect(key('pages-list'), findsOneWidget);
@@ -396,7 +386,7 @@ void main() {
       expect(key('today-selected-heading'), findsOneWidget);
     });
 
-    appTest('a page opened from the tree returns to Home, not the tree', (
+    appTest('a page opened from the sidebar returns to Home, not the sidebar', (
       tester,
     ) async {
       await pumpApp(tester, mobile: true, fresh: true);
@@ -415,8 +405,8 @@ void main() {
       await tapAndSettle(tester, key('back'));
       expect(key('page-title'), findsNothing);
       expect(key('pages-list'), findsNothing);
-      expect(key('capture-field'), findsOneWidget);
-      expect(key('mobile-dock'), findsOneWidget);
+      expect(key('today-note-card'), findsOneWidget);
+      expect(key('mobile-top-bar'), findsOneWidget);
     });
   });
 

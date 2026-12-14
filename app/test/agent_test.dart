@@ -88,9 +88,12 @@ Future<AgentStore> openAgentStore(
   return store;
 }
 
-/// Opens the Agent section from the sidebar.
+/// Opens the Agent section from the top-right toggle and expands to full screen.
 Future<void> openAgentScreen(WidgetTester tester) async {
-  await tapAndSettle(tester, key('sidebar-agent'));
+  if (key('agent-panel').evaluate().isEmpty) {
+    await tapAndSettle(tester, key('agent-panel-toggle'));
+  }
+  await tapAndSettle(tester, key('agent-panel-full'));
   expect(key('agent-screen'), findsOneWidget);
 }
 
@@ -518,12 +521,12 @@ void _agentTests() {
     expect(find.text('Stopped.'), findsOneWidget);
   });
 
-  appTest('turning the agent off in Settings > Agent hides its sidebar row', (
+  appTest('turning the agent off in Settings > Agent hides its toggle', (
     tester,
   ) async {
     await pumpApp(tester, mobile: false);
     final store = await openAgentStore(tester);
-    expect(key('sidebar-agent'), findsOneWidget);
+    expect(key('agent-panel-toggle'), findsOneWidget);
     await tapAndSettle(tester, key('sidebar-settings'));
     await tapAndSettle(tester, key('settings-nav-agent'));
     expect(key('agent-enabled-toggle'), findsOneWidget);
@@ -534,7 +537,7 @@ void _agentTests() {
     expect(key('agent-computer-model'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
-    expect(key('sidebar-agent'), findsNothing);
+    expect(key('agent-panel-toggle'), findsNothing);
   });
 
   appTest('computer settings reopen the local agent and hide on Hub', (

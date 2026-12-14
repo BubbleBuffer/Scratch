@@ -213,6 +213,10 @@ Future<void> openSearchHit(
   }
 }
 
+class _CancelSearchIntent extends Intent {
+  const _CancelSearchIntent();
+}
+
 /// Mobile search: a full-screen page with the field and type chips at the
 /// top and the grouped results below.
 class SearchScreen extends StatefulWidget {
@@ -284,62 +288,69 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: const EdgeInsets.all(Layout.gutter),
       child: Text(s, style: ts(ty.ui, c.textTertiary, weight: Weight.regular)),
     );
-    return ColoredBox(
-      color: c.bgPrimary,
-      child: Padding(
-        padding: EdgeInsets.only(top: mq.padding.top),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Layout.gutter - Space.xxs, Space.sm, Space.xs, Space.sm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SearchField(
-                      fieldKey: const ValueKey('search-field'),
-                      controller: _ctl,
-                      focusNode: _focus,
-                      onChanged: _query.run,
-                      placeholder: 'Search pages and chats',
+    return Actions(
+      actions: {
+        _CancelSearchIntent: IntentAction<_CancelSearchIntent>(
+          (_, context) => Navigator.of(context).maybePop(),
+        ),
+      },
+      child: ColoredBox(
+        color: c.bgPrimary,
+        child: Padding(
+          padding: EdgeInsets.only(top: mq.padding.top),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Layout.gutter - Space.xxs, Space.sm, Space.xs, Space.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SearchField(
+                        fieldKey: const ValueKey('search-field'),
+                        controller: _ctl,
+                        focusNode: _focus,
+                        onChanged: _query.run,
+                        placeholder: 'Search pages and chats',
+                      ),
                     ),
-                  ),
-                  TextBtn(
-                    'Cancel',
-                    key: const ValueKey('search-cancel'),
-                    size: ControlSize.xl,
-                    color: c.textSecondary,
-                    onTap: () => Navigator.of(context).maybePop(),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Layout.gutter,
-                0,
-                Layout.gutter,
-                Space.sm,
-              ),
-              child: SearchTypeChips(
-                active: _query.activeTypes,
-                onPick: (types) => unawaited(_setTypes(types)),
-              ),
-            ),
-            Expanded(
-              child: hits == null
-                  ? note('Search page titles, text and chats.')
-                  : hits.isEmpty
-                  ? note('No results')
-                  : SearchResultsList(
-                      sections: groupSearchHits(hits),
-                      showActive: false,
-                      terms: _query.terms,
-                      padding: EdgeInsets.only(bottom: mq.padding.bottom + Space.sm),
-                      onPick: _pick,
+                    TextBtn(
+                      'Cancel',
+                      key: const ValueKey('search-cancel'),
+                      size: ControlSize.xl,
+                      color: c.textSecondary,
+                      intent: const _CancelSearchIntent(),
                     ),
-            ),
-          ],
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Layout.gutter,
+                  0,
+                  Layout.gutter,
+                  Space.sm,
+                ),
+                child: SearchTypeChips(
+                  active: _query.activeTypes,
+                  onPick: (types) => unawaited(_setTypes(types)),
+                ),
+              ),
+              Expanded(
+                child: hits == null
+                    ? note('Search page titles, text and chats.')
+                    : hits.isEmpty
+                    ? note('No results')
+                    : SearchResultsList(
+                        sections: groupSearchHits(hits),
+                        showActive: false,
+                        terms: _query.terms,
+                        padding: EdgeInsets.only(bottom: mq.padding.bottom + Space.sm),
+                        onPick: _pick,
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

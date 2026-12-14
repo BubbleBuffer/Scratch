@@ -25,6 +25,7 @@ Future<void> openCalendar(BuildContext context, {DateTime? day}) async {
   if (day != null) context.app.agenda.selectDay(day);
   final stack = PageStackScope.of(context);
   if (stack.currentRoute?.settings.name == calendarRouteName) return;
+  stack.recordNav(const NavEntry.calendar());
   final navigator = stack.navigator ?? Navigator.of(context);
   navigator.popUntil((r) => r.isFirst);
   await navigator.push(
@@ -366,50 +367,57 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
     _select(day);
     await showPickerSheet<void>(
       context,
-      (ctx) => AnimatedBuilder(
-        animation: _store!,
-        builder: (ctx, _) => Padding(
-          padding: const EdgeInsets.all(Space.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      calendarShortDate(day),
-                      style: tsDisplay(ctx.type.h3, ctx.colors.textPrimary),
+      (ctx) => Actions(
+        actions: {
+          _CreateDayTaskIntent: IntentAction<_CreateDayTaskIntent>(
+            (intent, actionCtx) {
+              Navigator.of(actionCtx).pop();
+              unawaited(_create(intent.day));
+            },
+          ),
+        },
+        child: AnimatedBuilder(
+          animation: _store!,
+          builder: (ctx, _) => Padding(
+            padding: const EdgeInsets.all(Space.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        calendarShortDate(day),
+                        style: tsDisplay(ctx.type.h3, ctx.colors.textPrimary),
+                      ),
+                    ),
+                    IconBtn(
+                      Ico.close,
+                      semanticLabel: 'Close day',
+                      intent: const DismissIntent(),
+                    ),
+                  ],
+                ),
+                const Gap(Space.md),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: CalendarScreen.shortcutList),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        for (final item in _store!.onDay(day)) _card(item),
+                        if (_store!.onDay(day).isEmpty) _empty(ctx),
+                      ],
                     ),
                   ),
-                  IconBtn(
-                    Ico.close,
-                    semanticLabel: 'Close day',
-                    onTap: () => Navigator.of(ctx).pop(),
-                  ),
-                ],
-              ),
-              const Gap(Space.md),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: CalendarScreen.shortcutList),
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      for (final item in _store!.onDay(day)) _card(item),
-                      if (_store!.onDay(day).isEmpty) _empty(ctx),
-                    ],
-                  ),
                 ),
-              ),
-              const Gap(Space.lg),
-              SecondaryButton(
-                label: 'New task',
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  unawaited(_create(day));
-                },
-              ),
-            ],
+                const Gap(Space.lg),
+                SecondaryButton(
+                  label: 'New task',
+                  intent: _CreateDayTaskIntent(day),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -440,7 +448,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
       focusNode: _focus,
       onKeyEvent: _key,
       child: Container(
-        margin: mobile ? EdgeInsets.zero : const EdgeInsets.all(Space.lg),
+        margin: mobile ? EdgeInsets.zero : const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: c.bgPrimary,
@@ -449,24 +457,15 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: PageChrome.band,
-              color: spaceColor(
-                'sun',
-                c.dark ? Brightness.dark : Brightness.light,
-              ),
-            ),
             Padding(
-              padding: EdgeInsets.fromLTRB(mobile ? Space.md : Space.xl, Space.md, Space.md, Space.sm),
+              padding: EdgeInsets.fromLTRB(
+                mobile ? Space.md : Space.xl,
+                Space.md,
+                Space.md,
+                Space.sm,
+              ),
               child: Row(
                 children: [
-                  IconBtn(
-                    Ico.chevronLeft,
-                    size: context.touch ? ControlSize.xl : ControlSize.sm,
-                    semanticLabel: 'Back to Pages',
-                    onTap: () => Navigator.of(context).maybePop(),
-                  ),
-                  const Gap(Space.sm),
                   Expanded(
                     child: Hover(
                       onTap: _jump,
@@ -504,24 +503,24 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                       Ico.chevronLeft,
                       size: ControlSize.xl,
                       semanticLabel: 'Previous period',
-                      onTap: () => _move(-1),
+                      intent: const _StepPeriodIntent(-1),
                     ),
                     TextBtn(
                       'Today',
                       size: ControlSize.xl,
-                      onTap: () => _select(clockNow(), scroll: true),
+                      intent: const _SelectTodayIntent(),
                     ),
                     IconBtn(
                       Ico.chevronRight,
                       size: ControlSize.xl,
                       semanticLabel: 'Next period',
-                      onTap: () => _move(1),
+                      intent: const _StepPeriodIntent(1),
                     ),
                     IconBtn(
                       Ico.settings,
                       size: ControlSize.xl,
                       semanticLabel: 'Calendars',
-                      onTap: () => showCalendarCategories(context),
+                      intent: const _OpenCalendarsSheetIntent(),
                     ),
                   ],
                 ),
@@ -539,10 +538,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                     ),
                     TextBtn(
                       'Retry',
-                      onTap: () {
-                        setState(() => _error = null);
-                        unawaited(_store!.reload());
-                      },
+                      intent: const _RetryCalendarIntent(),
                     ),
                   ],
                 ),
@@ -581,19 +577,83 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
         ),
       ),
     );
-    return ColoredBox(
-      color: c.desk,
-      child: SafeArea(
-        bottom: !mobile,
-        child: mobile
-            ? ShellMobileFrame(destinationId: 'calendar', child: body)
-            : Row(
-                children: [
-                  if (PageStackScope.maybeOf(context) != null)
-                    const Sidebar(currentDestinationId: 'calendar'),
-                  Expanded(child: body),
-                ],
-              ),
+    return Actions(
+      actions: {
+        _StepPeriodIntent: IntentAction<_StepPeriodIntent>(
+          (intent, _) => _move(intent.delta),
+        ),
+        _SelectTodayIntent: IntentAction<_SelectTodayIntent>(
+          (_, _) => _select(clockNow(), scroll: true),
+        ),
+        _OpenCalendarsSheetIntent: IntentAction<_OpenCalendarsSheetIntent>(
+          (_, ctx) => unawaited(showCalendarCategories(ctx)),
+        ),
+        _ToggleCategoriesIntent: IntentAction<_ToggleCategoriesIntent>(
+          (_, _) => setState(() => _categories = !_categories),
+        ),
+        _JumpToDateIntent: IntentAction<_JumpToDateIntent>(
+          (_, _) => unawaited(_jump()),
+        ),
+        _RetryCalendarIntent: IntentAction<_RetryCalendarIntent>(
+          (_, _) {
+            setState(() => _error = null);
+            unawaited(_store!.reload());
+          },
+        ),
+        _NewTaskIntent: IntentAction<_NewTaskIntent>(
+          (intent, _) => unawaited(_create(intent.day)),
+        ),
+      },
+      child: ColoredBox(
+        color: c.desk,
+        child: SafeArea(
+          bottom: !mobile,
+          child: mobile
+              ? Column(
+                  children: [
+                    const MobileShellBar(
+                      onTodayOrCalendar: true,
+                      center: Align(
+                        alignment: Alignment.center,
+                        child: TodayCalendarSwitch(mode: TodayMode.calendar),
+                      ),
+                    ),
+                    Expanded(child: body),
+                  ],
+                )
+              : Row(
+                  children: [
+                    if (PageStackScope.maybeOf(context) != null)
+                      const Sidebar(currentDestinationId: 'calendar'),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          const SizedBox(
+                            height: Layout.topbarHeight,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: Space.md),
+                              child: Row(
+                                children: [
+                                  SidebarReopenButton(),
+                                  CollapsedFeedbackButton(),
+                                  HistoryNavButtons(),
+                                  Gap(Space.sm),
+                                  TodayCalendarSwitch(mode: TodayMode.calendar),
+                                  Spacer(),
+                                  SyncIndicator(),
+                                  Gap(Space.xs),
+                                  AddonHeaderActions(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Expanded(child: body),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -633,30 +693,30 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
       IconBtn(
         Ico.chevronLeft,
         semanticLabel: 'Previous period',
-        onTap: () => _move(-1),
+        intent: const _StepPeriodIntent(-1),
       ),
-      TextBtn('Today', onTap: () => _select(clockNow(), scroll: true)),
+      TextBtn('Today', intent: const _SelectTodayIntent()),
       IconBtn(
         Ico.chevronRight,
         semanticLabel: 'Next period',
-        onTap: () => _move(1),
+        intent: const _StepPeriodIntent(1),
       ),
       const Gap(Space.md),
       _viewButtons(),
       const Gap(Space.md),
-      TextBtn('Jump to date', onTap: _jump),
+      TextBtn('Jump to date', intent: const _JumpToDateIntent()),
       IconBtn(
         Ico.settings,
         semanticLabel: 'Calendars',
         selected: _categories,
-        onTap: () => setState(() => _categories = !_categories),
+        intent: const _ToggleCategoriesIntent(),
       ),
       const Gap(Space.sm),
       PrimaryButton(
         label: 'New task',
         icon: Ico.plus,
         size: ControlSize.lg,
-        onTap: () => _create(_selected),
+        intent: _NewTaskIntent(_selected),
       ),
     ],
   );
@@ -864,7 +924,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
               Ico.plus,
               size: ControlSize.xl,
               semanticLabel: 'New task on ${calendarShortDate(_selected)}',
-              onTap: () => _create(_selected),
+              intent: _NewTaskIntent(_selected),
             ),
           ],
         ),
@@ -989,7 +1049,11 @@ class _CalendarChip extends StatelessWidget {
                 StacksCheckbox(
                   checked: item.done,
                   size: CalendarMonth.chipCheck,
-                  onChanged: (_) => onToggle(),
+                  intent: (done) => _ToggleCalendarChipTaskIntent(
+                    item.page,
+                    item.block,
+                    done,
+                  ),
                 )
               else
                 Icon20(
@@ -1029,7 +1093,15 @@ class _CalendarChip extends StatelessWidget {
         ),
       ),
     );
-    return _calendarDrag(context, item, child);
+    return Actions(
+      actions: {
+        _ToggleCalendarChipTaskIntent:
+            IntentAction<_ToggleCalendarChipTaskIntent>(
+          (_, _) => onToggle(),
+        ),
+      },
+      child: _calendarDrag(context, item, child),
+    );
   }
 }
 
@@ -1169,41 +1241,51 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
         _ready = true;
       });
     }
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: Space.lg),
-      child: Column(
-        children: [
-          SizedBox(
-            height: CalendarMonth.weekdays,
-            child: Row(
-              children: [
-                for (final name in weekdays)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        name.substring(0, 3),
-                        style: ts(
-                          context.type.uiSmall,
-                          context.colors.textTertiary,
+    return Actions(
+      actions: {
+        _MonthCreateTaskIntent: IntentAction<_MonthCreateTaskIntent>(
+          (intent, _) => widget.onCreate(intent.day),
+        ),
+        _MonthSelectDayIntent: IntentAction<_MonthSelectDayIntent>(
+          (intent, ctx) => widget.onSelected(ctx, intent.day),
+        ),
+      },
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: Space.lg),
+        child: Column(
+          children: [
+            SizedBox(
+              height: CalendarMonth.weekdays,
+              child: Row(
+                children: [
+                  for (final name in weekdays)
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          name.substring(0, 3),
+                          style: ts(
+                            context.type.uiSmall,
+                            context.colors.textTertiary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: CustomScrollView(
-              key: const ValueKey('calendar-month-scroll'),
-              controller: _scroll,
-              slivers: [
-                for (var n = 0; n < _count; n++)
-                  ..._monthSlivers(context, calendarMonth(_first, n)),
-                const SliverToBoxAdapter(child: SizedBox(height: CalendarMonth.end)),
-              ],
+            Expanded(
+              child: CustomScrollView(
+                key: const ValueKey('calendar-month-scroll'),
+                controller: _scroll,
+                slivers: [
+                  for (var n = 0; n < _count; n++)
+                    ..._monthSlivers(context, calendarMonth(_first, n)),
+                  const SliverToBoxAdapter(child: SizedBox(height: CalendarMonth.end)),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1286,7 +1368,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
                             glyph: IconSize.xs,
                             semanticLabel:
                                 'New task on ${calendarShortDate(day)}',
-                            onTap: () => widget.onCreate(day),
+                            intent: _MonthCreateTaskIntent(day),
                           ),
                           const Spacer(),
                         ],
@@ -1354,7 +1436,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
                         child: TextBtn(
                           '+${items.length - 3} more',
                           size: ControlSize.xs,
-                          onTap: () => widget.onSelected(context, day),
+                          intent: _MonthSelectDayIntent(day),
                         ),
                       ),
                   ],
@@ -1786,54 +1868,64 @@ class _CalendarJumpPickerState extends State<CalendarJumpPicker> {
   Widget build(BuildContext context) {
     final first = calendarMonday(_month);
     final weeks = calendarMonthWeeks(_month);
-    return Padding(
-      padding: const EdgeInsets.all(Space.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Jump to date',
-                  style: tsDisplay(context.type.h3, context.colors.textPrimary),
-                ),
-              ),
-              IconBtn(
-                Ico.close,
-                semanticLabel: 'Close jump',
-                onTap: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          const Gap(Space.md),
-          Row(
-            children: [
-              IconBtn(
-                Ico.chevronLeft,
-                semanticLabel: 'Previous month',
-                onTap: () => setState(() => _month = calendarMonth(_month, -1)),
-              ),
-              Expanded(
-                child: Center(
+    return Actions(
+      actions: {
+        _JumpStepMonthIntent: IntentAction<_JumpStepMonthIntent>(
+          (intent, _) =>
+              setState(() => _month = calendarMonth(_month, intent.delta)),
+        ),
+        _SubmitJumpDateIntent: IntentAction<_SubmitJumpDateIntent>(
+          (_, _) => _submit(),
+        ),
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
                   child: Text(
-                    calendarMonthTitle(_month),
-                    style: ts(
-                      context.type.ui,
-                      context.colors.textPrimary,
-                      weight: Weight.strong,
+                    'Jump to date',
+                    style: tsDisplay(context.type.h3, context.colors.textPrimary),
+                  ),
+                ),
+                IconBtn(
+                  Ico.close,
+                  semanticLabel: 'Close jump',
+                  intent: const DismissIntent(),
+                ),
+              ],
+            ),
+            const Gap(Space.md),
+            Row(
+              children: [
+                IconBtn(
+                  Ico.chevronLeft,
+                  semanticLabel: 'Previous month',
+                  intent: const _JumpStepMonthIntent(-1),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      calendarMonthTitle(_month),
+                      style: ts(
+                        context.type.ui,
+                        context.colors.textPrimary,
+                        weight: Weight.strong,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              IconBtn(
-                Ico.chevronRight,
-                semanticLabel: 'Next month',
-                onTap: () => setState(() => _month = calendarMonth(_month, 1)),
-              ),
-            ],
-          ),
+                IconBtn(
+                  Ico.chevronRight,
+                  semanticLabel: 'Next month',
+                  intent: const _JumpStepMonthIntent(1),
+                ),
+              ],
+            ),
           const Gap(Space.md),
           Row(
             children: [
@@ -1906,9 +1998,88 @@ class _CalendarJumpPickerState extends State<CalendarJumpPicker> {
               style: ts(context.type.uiSmall, context.colors.inlineCodeText),
             ),
           const Gap(Space.md),
-          SecondaryButton(label: 'Go to date', onTap: _submit),
+          SecondaryButton(
+            label: 'Go to date',
+            intent: const _SubmitJumpDateIntent(),
+          ),
         ],
       ),
+    ),
     );
   }
+}
+
+class _CreateDayTaskIntent extends ValueIntent {
+  const _CreateDayTaskIntent(this.day);
+  final DateTime day;
+  @override
+  List<Object?> get props => [day];
+}
+
+class _StepPeriodIntent extends ValueIntent {
+  const _StepPeriodIntent(this.delta);
+  final int delta;
+  @override
+  List<Object?> get props => [delta];
+}
+
+class _SelectTodayIntent extends Intent {
+  const _SelectTodayIntent();
+}
+
+class _OpenCalendarsSheetIntent extends Intent {
+  const _OpenCalendarsSheetIntent();
+}
+
+class _ToggleCategoriesIntent extends Intent {
+  const _ToggleCategoriesIntent();
+}
+
+class _JumpToDateIntent extends Intent {
+  const _JumpToDateIntent();
+}
+
+class _RetryCalendarIntent extends Intent {
+  const _RetryCalendarIntent();
+}
+
+class _NewTaskIntent extends ValueIntent {
+  const _NewTaskIntent(this.day);
+  final DateTime day;
+  @override
+  List<Object?> get props => [day];
+}
+
+class _ToggleCalendarChipTaskIntent extends ValueIntent {
+  const _ToggleCalendarChipTaskIntent(this.page, this.block, this.done);
+  final String page;
+  final String? block;
+  final bool done;
+  @override
+  List<Object?> get props => [page, block, done];
+}
+
+class _MonthCreateTaskIntent extends ValueIntent {
+  const _MonthCreateTaskIntent(this.day);
+  final DateTime day;
+  @override
+  List<Object?> get props => [day];
+}
+
+class _MonthSelectDayIntent extends ValueIntent {
+  const _MonthSelectDayIntent(this.day);
+  final DateTime day;
+  @override
+  List<Object?> get props => [day];
+}
+
+class _JumpStepMonthIntent extends ValueIntent {
+  const _JumpStepMonthIntent(this.delta);
+  final int delta;
+  @override
+  List<Object?> get props => [delta];
+}
+
+class _SubmitJumpDateIntent extends Intent {
+  const _SubmitJumpDateIntent();
 }

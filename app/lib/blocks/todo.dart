@@ -27,13 +27,20 @@ Widget _decorate(BlockContext b, Widget text) {
         : null,
     b.colors.dark ? Brightness.dark : Brightness.light,
   );
-  final box = StacksCheckbox(
-    key: ValueKey('check-${n.id}'),
-    checked: n.checked,
-    fill: patch?.fill,
-    ink: patch?.ink,
-    size: ListMarker.todoBox,
-    onChanged: (_) => b.host.toggleChecked(n),
+  final box = Actions(
+    actions: {
+      _ToggleTodoIntent: IntentAction<_ToggleTodoIntent>(
+        (_, _) => b.host.toggleChecked(n),
+      ),
+    },
+    child: StacksCheckbox(
+      key: ValueKey('check-${n.id}'),
+      checked: n.checked,
+      fill: patch?.fill,
+      ink: patch?.ink,
+      size: ListMarker.todoBox,
+      intent: (checked) => _ToggleTodoIntent(n.id, checked),
+    ),
   );
   // The box sits in the 24 px marker column, centred on the first line, with
   // [ListMarker.todoGap] between it and the text.
@@ -69,3 +76,12 @@ const todoBlock = BlockType(
   textStyle: _style,
   decorate: _decorate,
 );
+
+class _ToggleTodoIntent extends ValueIntent {
+  const _ToggleTodoIntent(this.nodeId, this.checked);
+  final String nodeId;
+  final bool checked;
+
+  @override
+  List<Object?> get props => [nodeId, checked];
+}

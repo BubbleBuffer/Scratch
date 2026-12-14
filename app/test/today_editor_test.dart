@@ -121,6 +121,13 @@ void main() {
       if (!mobile) {
         final sidebarDot = find.byKey(ValueKey('rail-space-tile-$page'));
         expect(sidebarDot, findsNothing);
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('tree-$page')),
+            matching: find.byType(SpaceColorDot),
+          ),
+          findsNothing,
+        );
       }
       nav.openPage(tester.element(find.byType(HomeScreen)), page, 'Garden plan');
       await settle(tester);

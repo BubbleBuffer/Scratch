@@ -59,7 +59,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await settle(tester);
     expect(sameDay(tv.app.agenda.selectedDay, DateTime(2026, 11, 5)), isTrue);
-    await tester.tap(find.bySemanticsLabel('Back to Pages'));
+    await tester.tap(find.byKey(const ValueKey('switch-day')));
     await settle(tester);
     expect(find.byType(VaultCalendarScreen), findsNothing);
     expect(sameDay(tv.app.agenda.selectedDay, DateTime(2026, 11, 5)), isTrue);

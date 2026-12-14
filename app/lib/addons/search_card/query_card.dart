@@ -163,22 +163,20 @@ class _QueryCardState extends State<QueryCard> {
     ]);
   }
 
-  void _openOverflow(BuildContext context) {
-    showPopover<void>(
+  Future<void> _openOverflow(BuildContext context) async {
+    final inline = await showPopover<bool>(
       context,
       globalRectOf(context),
-      (menuContext) => MenuList(
+      (menuContext) => const MenuList(
         children: [
           MenuItem(
             label: 'Show inline',
-            onTap: () {
-              Navigator.of(menuContext).pop();
-              _showInline();
-            },
+            intent: PickIntent<bool>(true),
           ),
         ],
       ),
     );
+    if (inline == true && mounted) _showInline();
   }
 
   // ---- drawing ----
@@ -194,51 +192,58 @@ class _QueryCardState extends State<QueryCard> {
     final shown = _expanded ? visible : visible.take(queryPreviewRows).toList();
     final more = visible.length - shown.length;
     final wording = _watch.wording;
-    return Container(
-      key: ValueKey('query-card-${widget.block.node.id}'),
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        border: Border.all(color: c.border),
-        borderRadius: Radii.panel,
-        boxShadow: c.seam,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _header(context, count, hits.isNotEmpty),
-          if (_editing) _editHint(context),
-          if (!_collapsed) ...[
-            if (_watch.query.trim().isEmpty)
-              const QueryEmptyLine(text: 'Type a query to see results.')
-            else if (_watch.error != null)
-              const QueryEmptyLine(text: "Couldn't run this query.")
-            else if (_watch.ready && visible.isEmpty)
-              QueryEmptyLine(text: wording.emptyLine)
-            else
-              for (var i = 0; i < shown.length; i++)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: i == 0
-                        ? null
-                        : Border(top: BorderSide(color: c.borderSubtle)),
+    return Actions(
+      actions: {
+        _ExpandQueryCardIntent: IntentAction<_ExpandQueryCardIntent>(
+          (_, _) => setState(() => _expanded = true),
+        ),
+      },
+      child: Container(
+        key: ValueKey('query-card-${widget.block.node.id}'),
+        decoration: BoxDecoration(
+          color: c.bgPrimary,
+          border: Border.all(color: c.border),
+          borderRadius: Radii.panel,
+          boxShadow: c.seam,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(context, count, hits.isNotEmpty),
+            if (_editing) _editHint(context),
+            if (!_collapsed) ...[
+              if (_watch.query.trim().isEmpty)
+                const QueryEmptyLine(text: 'Type a query to see results.')
+              else if (_watch.error != null)
+                const QueryEmptyLine(text: "Couldn't run this query.")
+              else if (_watch.ready && visible.isEmpty)
+                QueryEmptyLine(text: wording.emptyLine)
+              else
+                for (var i = 0; i < shown.length; i++)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: i == 0
+                          ? null
+                          : Border(top: BorderSide(color: c.borderSubtle)),
+                    ),
+                    child: _row(context, shown[i]),
                   ),
-                  child: _row(context, shown[i]),
-                ),
-            if (more > 0)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
-                  child: TextBtn(
-                    'Show $more more',
-                    key: ValueKey('query-more-${widget.block.node.id}'),
-                    onTap: () => setState(() => _expanded = true),
+              if (more > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
+                    child: TextBtn(
+                      'Show $more more',
+                      key: ValueKey('query-more-${widget.block.node.id}'),
+                      intent: const _ExpandQueryCardIntent(),
+                    ),
                   ),
                 ),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -369,4 +374,8 @@ class _QueryCardState extends State<QueryCard> {
       ),
     );
   }
+}
+
+class _ExpandQueryCardIntent extends Intent {
+  const _ExpandQueryCardIntent();
 }

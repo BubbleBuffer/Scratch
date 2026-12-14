@@ -132,11 +132,18 @@ Future<void> showSyncDetails(BuildContext context, Rect anchor, SyncPhase phase,
   final action = context.sizeClass.isCompact
       ? await showSheet<String>(
           context,
-          (ctx) => SheetSurface(children: [
-            details(ctx),
-            if (sync.connected) SheetItem(label: 'Sync now', onTap: () => Navigator.of(ctx).pop('now')),
-            SheetItem(label: 'Sync settings', icon: Ico.settings, onTap: () => Navigator.of(ctx).pop('settings')),
-          ]),
+          (ctx) => Actions(
+            actions: {
+              PickIntent<String>: IntentAction<PickIntent<String>>(
+                (intent, c) => Navigator.of(c).pop(intent.value),
+              ),
+            },
+            child: SheetSurface(children: [
+              details(ctx),
+              if (sync.connected) const SheetItem(label: 'Sync now', intent: PickIntent<String>('now')),
+              const SheetItem(label: 'Sync settings', icon: Ico.settings, intent: PickIntent<String>('settings')),
+            ]),
+          ),
         )
       : await showPopover<String>(
           context,
@@ -145,12 +152,12 @@ Future<void> showSyncDetails(BuildContext context, Rect anchor, SyncPhase phase,
             details(ctx),
             const MenuSeparator(),
             if (sync.connected)
-              MenuItem(key: const ValueKey('sync-now'), label: 'Sync now', onTap: () => Navigator.of(ctx).pop('now')),
-            MenuItem(
-                key: const ValueKey('sync-settings'),
+              const MenuItem(key: ValueKey('sync-now'), label: 'Sync now', intent: PickIntent<String>('now')),
+            const MenuItem(
+                key: ValueKey('sync-settings'),
                 label: 'Sync settings',
                 icon: Ico.settings,
-                onTap: () => Navigator.of(ctx).pop('settings')),
+                intent: PickIntent<String>('settings')),
           ]),
         );
   if (!context.mounted) return;

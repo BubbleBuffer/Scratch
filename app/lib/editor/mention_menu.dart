@@ -138,22 +138,29 @@ class MentionMenu extends StatelessWidget {
               ? Icon20(Ico.comment, size: m ? IconSize.xl : IconSize.lg, color: c.iconSecondary)
               : PageIcon(icon: it.icon, size: (m ? IconSize.xl : IconSize.lg).px),
           selected: i == active,
-          onTap: () => onPick(it),
+          intent: _PickMentionIntent(it),
           onHover: () => onHover(i),
         ),
       );
     }
     if (items.isEmpty) rows.add(const MenuHeader('No results'));
-    return MenuSurface(
-      width: context.sizeClass.isCompact ? null : EditorMenu.width,
-      padding: const EdgeInsets.all(Space.xs),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight - Space.md),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: rows,
+    return Actions(
+      actions: {
+        _PickMentionIntent: IntentAction<_PickMentionIntent>(
+          (intent, _) => onPick(intent.item),
+        ),
+      },
+      child: MenuSurface(
+        width: context.sizeClass.isCompact ? null : EditorMenu.width,
+        padding: const EdgeInsets.all(Space.xs),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight - Space.md),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            ),
           ),
         ),
       ),
@@ -172,4 +179,12 @@ Future<List<MentionItem>> mentionPages(
     for (final h in hits)
       if (h.id != exclude) MentionItem.page(h.id, h.title, h.icon),
   ];
+}
+
+class _PickMentionIntent extends ValueIntent {
+  const _PickMentionIntent(this.item);
+  final MentionItem item;
+
+  @override
+  List<Object?> get props => [item.key];
 }

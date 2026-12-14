@@ -75,8 +75,19 @@ class _AgentScreenState extends State<AgentScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: Space.md),
                     child: Row(
                       children: [
-                        if (!context.sizeClass.isCompact) const SidebarReopenButton(),
-                        if (!context.sizeClass.isCompact) const CollapsedFeedbackButton(),
+                        if (context.sizeClass.isCompact)
+                          const IconBtn(
+                            Ico.chevronLeft,
+                            key: ValueKey('back'),
+                            size: ControlSize.xl,
+                            glyph: IconSize.xl,
+                            semanticLabel: 'Back',
+                            intent: DismissIntent(),
+                          )
+                        else ...[
+                          const SidebarReopenButton(),
+                          const CollapsedFeedbackButton(),
+                        ],
                         Icon20(Ico.comment, size: IconSize.sm, color: c.iconSecondary),
                         const Gap(Space.xs),
                         Text(
@@ -92,15 +103,23 @@ class _AgentScreenState extends State<AgentScreen> {
                         if (context.sizeClass.isCompact && hubAgentPlatform)
                           ListenableBuilder(
                             listenable: store,
-                            builder: (context, _) => IconBtn(
-                              Ico.compose,
-                              key: const ValueKey('agent-new-chat-mobile'),
-                              size: ControlSize.xl,
-                              glyph: IconSize.xl,
-                              semanticLabel: 'New chat',
-                              onTap: store.enabled && !store.requiresHubSignIn
-                                  ? () => store.newChat()
-                                  : null,
+                            builder: (context, _) => Actions(
+                              actions: {
+                                _NewMobileChatIntent:
+                                    IntentAction<_NewMobileChatIntent>(
+                                  (_, _) => store.newChat(),
+                                  enabled: (_) =>
+                                      store.enabled && !store.requiresHubSignIn,
+                                ),
+                              },
+                              child: IconBtn(
+                                Ico.compose,
+                                key: const ValueKey('agent-new-chat-mobile'),
+                                size: ControlSize.xl,
+                                glyph: IconSize.xl,
+                                semanticLabel: 'New chat',
+                                intent: const _NewMobileChatIntent(),
+                              ),
                             ),
                           ),
                         const SyncIndicator(),
@@ -186,14 +205,14 @@ class _SessionListState extends State<_SessionList> {
             key: const ValueKey('agent-rename'),
             label: 'Rename',
             icon: Ico.compose,
-            onTap: () => Navigator.of(ctx).pop('rename'),
+            intent: const PickIntent<String>('rename'),
           ),
           MenuItem(
             key: const ValueKey('agent-delete'),
             label: 'Delete',
             icon: Ico.trash,
             danger: true,
-            onTap: () => Navigator.of(ctx).pop('delete'),
+            intent: const PickIntent<String>('delete'),
           ),
         ],
       ),
@@ -233,23 +252,30 @@ class _SessionListState extends State<_SessionList> {
     final store = widget.store;
     final c = context.colors;
     final list = store.visibleSessions;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SearchField(
-          fieldKey: const ValueKey('agent-filter'),
-          controller: _filter,
-          focusNode: _filterFocus,
-          placeholder: 'Filter chats',
-          onChanged: store.setFilter,
+    return Actions(
+      actions: {
+        _NewChatIntent: IntentAction<_NewChatIntent>(
+          (_, _) => store.newChat(),
+          enabled: (_) => store.enabled,
         ),
-        const Gap(Space.sm),
-        SecondaryButton(
-          key: const ValueKey('agent-new-chat'),
-          label: 'New chat',
-          size: ControlSize.lg,
-          onTap: store.enabled ? () => store.newChat() : null,
-        ),
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SearchField(
+            fieldKey: const ValueKey('agent-filter'),
+            controller: _filter,
+            focusNode: _filterFocus,
+            placeholder: 'Filter chats',
+            onChanged: store.setFilter,
+          ),
+          const Gap(Space.sm),
+          SecondaryButton(
+            key: const ValueKey('agent-new-chat'),
+            label: 'New chat',
+            size: ControlSize.lg,
+            intent: const _NewChatIntent(),
+          ),
         const Gap(Space.md),
         Expanded(
           child: list.isEmpty
@@ -287,6 +313,7 @@ class _SessionListState extends State<_SessionList> {
                 ),
         ),
       ],
+    ),
     );
   }
 }
@@ -319,7 +346,13 @@ class _SessionRowState extends State<_SessionRow> {
         ? 'Untitled chat'
         : AgentStore.of(context.app)
               .displaySessionTitle(widget.session.id, widget.session.title);
-    return Padding(
+    return Actions(
+      actions: {
+        _SessionMenuIntent: IntentAction<_SessionMenuIntent>(
+          (_, ctx) => widget.onMenu(ctx),
+        ),
+      },
+      child: Padding(
       padding: const EdgeInsets.only(bottom: Space.hair),
       child: Hover(
         onTap: widget.onTap,
@@ -345,22 +378,36 @@ class _SessionRowState extends State<_SessionRow> {
                 ),
               ),
               if (_hover || widget.menuOpen)
-                Builder(
-                  builder: (row) => IconBtn(
-                    Ico.more,
-                    key: ValueKey('agent-session-menu-${widget.session.id}'),
-                    size: ControlSize.xs,
-                    glyph: IconSize.sm,
-                    semanticLabel: 'Chat actions',
-                    onTap: () => widget.onMenu(row),
-                  ),
+                IconBtn(
+                  Ico.more,
+                  key: ValueKey('agent-session-menu-${widget.session.id}'),
+                  size: ControlSize.xs,
+                  glyph: IconSize.sm,
+                  semanticLabel: 'Chat actions',
+                  intent: _SessionMenuIntent(widget.session.id),
                 ),
             ],
           ),
         ),
       ),
+    ),
     );
   }
+}
+
+class _NewMobileChatIntent extends Intent {
+  const _NewMobileChatIntent();
+}
+
+class _NewChatIntent extends Intent {
+  const _NewChatIntent();
+}
+
+class _SessionMenuIntent extends ValueIntent {
+  const _SessionMenuIntent(this.sessionId);
+  final String sessionId;
+  @override
+  List<Object?> get props => [sessionId];
 }
 
 class _RenameRow extends StatelessWidget {

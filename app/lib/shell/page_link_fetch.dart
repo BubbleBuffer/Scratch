@@ -67,6 +67,14 @@ Future<LinkFetch> fetchLinkedPage(
 
 enum _Step { loading, offline, signedOut, signingIn, certificate, failed }
 
+class _RetryLinkFetchIntent extends Intent {
+  const _RetryLinkFetchIntent();
+}
+
+class _SignInForLinkIntent extends Intent {
+  const _SignInForLinkIntent();
+}
+
 /// The step's content; [onDone] closes it with the outcome.
 class LinkFetchPanel extends StatefulWidget {
   const LinkFetchPanel({
@@ -215,68 +223,79 @@ class _LinkFetchPanelState extends State<LinkFetchPanel> {
       _Step.failed => ('Page not loaded', _message ?? ''),
     };
     final note = _step == _Step.signedOut ? _message : null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            key: const ValueKey('link-fetch-title'),
-            style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display),
-          ),
-          const Gap(Space.md),
-          if (_step == _Step.certificate)
-            SyncCertificateProblem(
-              messageKey: const ValueKey('link-fetch-message'),
-              onTrust: () async {
-                if (await trustSyncCertificate(context)) await _start();
-              },
-            )
-          else
+    return Actions(
+      actions: {
+        DismissIntent: IntentAction<DismissIntent>((_, _) => _cancel()),
+        _RetryLinkFetchIntent: IntentAction<_RetryLinkFetchIntent>(
+          (_, _) => _start(),
+        ),
+        _SignInForLinkIntent: IntentAction<_SignInForLinkIntent>(
+          (_, _) => _signIn(),
+        ),
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              detail,
-              key: const ValueKey('link-fetch-message'),
-              style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
+              title,
+              key: const ValueKey('link-fetch-title'),
+              style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display),
             ),
-          if (note != null) ...[
-            const Gap(Space.xs),
-            Text(
-              note,
-              key: const ValueKey('link-fetch-note'),
-              style: ts(context.type.uiSmall, c.inlineCodeText, weight: Weight.regular),
+            const Gap(Space.md),
+            if (_step == _Step.certificate)
+              SyncCertificateProblem(
+                messageKey: const ValueKey('link-fetch-message'),
+                onTrust: () async {
+                  if (await trustSyncCertificate(context)) await _start();
+                },
+              )
+            else
+              Text(
+                detail,
+                key: const ValueKey('link-fetch-message'),
+                style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
+              ),
+            if (note != null) ...[
+              const Gap(Space.xs),
+              Text(
+                note,
+                key: const ValueKey('link-fetch-note'),
+                style: ts(context.type.uiSmall, c.inlineCodeText, weight: Weight.regular),
+              ),
+            ],
+            const Gap(Space.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextBtn(
+                  'Cancel',
+                  key: const ValueKey('link-fetch-cancel'),
+                  intent: const DismissIntent(),
+                  color: c.textSecondary,
+                ),
+                if (_step == _Step.offline || _step == _Step.failed) ...[
+                  const Gap(Space.sm),
+                  const PrimaryButton(
+                    key: ValueKey('link-fetch-retry'),
+                    label: 'Retry',
+                    intent: _RetryLinkFetchIntent(),
+                  ),
+                ],
+                if (_step == _Step.signedOut) ...[
+                  const Gap(Space.sm),
+                  const PrimaryButton(
+                    key: ValueKey('link-fetch-sign-in'),
+                    label: 'Sign in',
+                    intent: _SignInForLinkIntent(),
+                  ),
+                ],
+              ],
             ),
           ],
-          const Gap(Space.lg),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextBtn(
-                'Cancel',
-                key: const ValueKey('link-fetch-cancel'),
-                onTap: _cancel,
-                color: c.textSecondary,
-              ),
-              if (_step == _Step.offline || _step == _Step.failed) ...[
-                const Gap(Space.sm),
-                PrimaryButton(
-                  key: const ValueKey('link-fetch-retry'),
-                  label: 'Retry',
-                  onTap: _start,
-                ),
-              ],
-              if (_step == _Step.signedOut) ...[
-                const Gap(Space.sm),
-                PrimaryButton(
-                  key: const ValueKey('link-fetch-sign-in'),
-                  label: 'Sign in',
-                  onTap: _signIn,
-                ),
-              ],
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

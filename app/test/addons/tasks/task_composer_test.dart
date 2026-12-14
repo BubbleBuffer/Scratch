@@ -48,6 +48,14 @@ class FailingDayLinkVault extends Vault {
   }
 }
 
+class _RunShellPrimaryActionIntent extends Intent {
+  const _RunShellPrimaryActionIntent();
+}
+
+class _RunTaskCommandIntent extends Intent {
+  const _RunTaskCommandIntent();
+}
+
 void main() {
   setUpAll(initCore);
 
@@ -188,12 +196,18 @@ void main() {
       await pumpTaskHost(
         tester,
         fixture,
-        Builder(
-          builder: (context) => TextBtn(
+        Actions(
+          actions: {
+            _RunShellPrimaryActionIntent:
+                IntentAction<_RunShellPrimaryActionIntent>(
+                  (_, context) => appAddonContext.shellPrimaryActions
+                      .of('task.new')!
+                      .run(context),
+                ),
+          },
+          child: const TextBtn(
             'Registered task',
-            onTap: () => appAddonContext.shellPrimaryActions
-                .of('task.new')!
-                .run(context),
+            intent: _RunShellPrimaryActionIntent(),
           ),
         ),
       );
@@ -205,14 +219,19 @@ void main() {
       await pumpTaskHost(
         tester,
         fixture,
-        Builder(
-          builder: (context) => TextBtn(
+        Actions(
+          actions: {
+            _RunTaskCommandIntent: IntentAction<_RunTaskCommandIntent>(
+              (_, context) => appAddonContext.noteTypes
+                  .of(taskType)!
+                  .commands
+                  .firstWhere((command) => command.id == 'task.new')
+                  .run(context),
+            ),
+          },
+          child: const TextBtn(
             'Registered command',
-            onTap: () => appAddonContext.noteTypes
-                .of(taskType)!
-                .commands
-                .firstWhere((command) => command.id == 'task.new')
-                .run(context),
+            intent: _RunTaskCommandIntent(),
           ),
         ),
       );

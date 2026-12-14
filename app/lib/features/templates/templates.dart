@@ -445,62 +445,87 @@ Future<void> showTemplateMenu(
             ),
           ],
         ),
-        onTap: () {
-          close();
-          create(t.id);
-        },
+        intent: _CreateFromTemplateIntent(t.id),
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MenuHeader('Templates for ${displayTitle(title, firstLine: parentLine)}'),
-        for (final t in templates) item(t),
-        dbItem(
-          ctx,
-          'Empty page',
-          null,
-          ico: Ico.page,
-          key: const ValueKey('template-empty'),
-          onTap: () {
+    return Actions(
+      actions: {
+        _CreateFromTemplateIntent: IntentAction<_CreateFromTemplateIntent>(
+          (intent, _) {
             close();
-            create(null);
+            create(intent.templateId);
           },
         ),
-        if (defaultId != null)
+        _ClearDefaultTemplateIntent: IntentAction<_ClearDefaultTemplateIntent>(
+          (_, _) {
+            close();
+            setDefault(null);
+          },
+        ),
+        _NewTemplateIntent: IntentAction<_NewTemplateIntent>((_, _) async {
+          close();
+          final id = await vault.run(
+            (v) => v.createTemplate(parent: parent, title: ''),
+            writes: true,
+          );
+          // The first template becomes the default, as before templates
+          // could be many.
+          if (defaultId == null && templates.isEmpty) await setDefault(id);
+          open(id);
+        }),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MenuHeader(
+            'Templates for ${displayTitle(title, firstLine: parentLine)}',
+          ),
+          for (final t in templates) item(t),
           dbItem(
             ctx,
-            'Clear default template',
+            'Empty page',
             null,
-            ico: Ico.close,
-            key: const ValueKey('template-clear'),
-            onTap: () {
-              close();
-              setDefault(null);
-            },
+            ico: Ico.page,
+            key: const ValueKey('template-empty'),
+            intent: const _CreateFromTemplateIntent(null),
           ),
-        const MenuSeparator(),
-        dbItem(
-          ctx,
-          'New template',
-          null,
-          ico: Ico.plus,
-          key: const ValueKey('template-new'),
-          onTap: () async {
-            close();
-            final id = await vault.run(
-              (v) => v.createTemplate(parent: parent, title: ''),
-              writes: true,
-            );
-            // The first template becomes the default, as before templates
-            // could be many.
-            if (defaultId == null && templates.isEmpty) await setDefault(id);
-            open(id);
-          },
-        ),
-      ],
+          if (defaultId != null)
+            dbItem(
+              ctx,
+              'Clear default template',
+              null,
+              ico: Ico.close,
+              key: const ValueKey('template-clear'),
+              intent: const _ClearDefaultTemplateIntent(),
+            ),
+          const MenuSeparator(),
+          dbItem(
+            ctx,
+            'New template',
+            null,
+            ico: Ico.plus,
+            key: const ValueKey('template-new'),
+            intent: const _NewTemplateIntent(),
+          ),
+        ],
+      ),
     );
   });
+}
+
+class _CreateFromTemplateIntent extends ValueIntent {
+  const _CreateFromTemplateIntent(this.templateId);
+  final String? templateId;
+  @override
+  List<Object?> get props => [templateId];
+}
+
+class _ClearDefaultTemplateIntent extends Intent {
+  const _ClearDefaultTemplateIntent();
+}
+
+class _NewTemplateIntent extends Intent {
+  const _NewTemplateIntent();
 }

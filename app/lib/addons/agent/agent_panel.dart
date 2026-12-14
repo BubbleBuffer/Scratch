@@ -216,20 +216,34 @@ class AgentPanelToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.maybeOf(context);
-    if (app == null || context.sizeClass.isCompact || !AgentStore.of(app).enabled) {
-      return const SizedBox.shrink();
-    }
+    if (app == null) return const SizedBox.shrink();
+    final store = AgentStore.of(app);
+    final mobile = context.sizeClass.isCompact;
     return ListenableBuilder(
-      listenable: app.ui,
-      builder: (context, _) => IconBtn(
-        Ico.comment,
-        key: const ValueKey('agent-panel-toggle'),
-        semanticLabel: 'Toggle agent panel (${shortcutHint('Ctrl+J')})',
-        tooltip: 'Toggle agent panel',
-        command: 'agent.open',
-        selected: app.ui.agentPanelOpen,
-        onTap: () => unawaited(toggleAgentPanel(context)),
-      ),
+      listenable: Listenable.merge([app.ui, store]),
+      builder: (context, _) {
+        if (!store.enabled) return const SizedBox.shrink();
+        return Actions(
+          actions: {
+            _ToggleAgentPanelIntent: IntentAction<_ToggleAgentPanelIntent>(
+              (_, ctx) => unawaited(toggleAgentPanel(ctx)),
+            ),
+          },
+          child: IconBtn(
+            Ico.sparkles,
+            key: const ValueKey('agent-panel-toggle'),
+            size: mobile ? ControlSize.xl : ControlSize.sm,
+            glyph: IconSize.lg,
+            semanticLabel: mobile
+                ? 'Open agent'
+                : 'Toggle agent panel (${shortcutHint('Ctrl+J')})',
+            tooltip: mobile ? 'Open agent' : 'Toggle agent panel',
+            command: 'agent.open',
+            selected: !mobile && app.ui.agentPanelOpen,
+            intent: const _ToggleAgentPanelIntent(),
+          ),
+        );
+      },
     );
   }
 }
@@ -257,14 +271,14 @@ class AgentPanel extends StatelessWidget {
                       ? 'Untitled chat'
                       : store.displaySessionTitle(s.id, s.title),
                   selected: store.openId == s.id,
-                  onTap: () => Navigator.of(menu).pop(s.id),
+                  intent: PickIntent<String>(s.id),
                 ),
               if (store.sessions.isNotEmpty) const MenuSeparator(),
               MenuItem(
                 key: const ValueKey('agent-panel-new-chat'),
                 label: 'New chat',
                 icon: Ico.plus,
-                onTap: () => Navigator.of(menu).pop(''),
+                intent: const PickIntent<String>(''),
               ),
             ],
           ),
@@ -283,7 +297,20 @@ class AgentPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ui = context.app.ui;
-    return DecoratedBox(
+    return Actions(
+      actions: {
+        _OpenFullAgentIntent: IntentAction<_OpenFullAgentIntent>(
+          (_, ctx) => unawaited(openAgent(ctx)),
+        ),
+        _CloseAgentPanelIntent: IntentAction<_CloseAgentPanelIntent>(
+          (_, _) {
+            ui
+              ..agentPanelOpen = false
+              ..changed();
+          },
+        ),
+      },
+      child: DecoratedBox(
       key: const ValueKey('agent-panel'),
       decoration: BoxDecoration(
         color: c.bgPrimary,
@@ -338,17 +365,13 @@ class AgentPanel extends StatelessWidget {
                           Ico.duplicate,
                           key: const ValueKey('agent-panel-full'),
                           semanticLabel: 'Open full agent',
-                          onTap: () => unawaited(openAgent(context)),
+                          intent: const _OpenFullAgentIntent(),
                         ),
                         IconBtn(
                           Ico.close,
                           key: const ValueKey('agent-panel-close'),
                           semanticLabel: 'Close agent panel',
-                          onTap: () {
-                            ui
-                              ..agentPanelOpen = false
-                              ..changed();
-                          },
+                          intent: const _CloseAgentPanelIntent(),
                         ),
                       ],
                     ),
@@ -382,6 +405,7 @@ class AgentPanel extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -441,28 +465,51 @@ class _MobileAgentNoticeState extends State<_MobileAgentNotice> {
     left: Space.lg,
     right: Space.lg,
     bottom: MediaQuery.viewInsetsOf(context).bottom + Space.xl,
-    child: MenuSurface(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Agent: ${displayTitle(widget.title)}',
-                key: const ValueKey('agent-page-notice'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: ts(context.type.ui, context.colors.textPrimary),
+    child: Actions(
+      actions: {
+        _OpenMobileAgentPageIntent: IntentAction<_OpenMobileAgentPageIntent>(
+          (_, _) => widget.open(),
+        ),
+      },
+      child: MenuSurface(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.sm, Space.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Agent: ${displayTitle(widget.title)}',
+                  key: const ValueKey('agent-page-notice'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(context.type.ui, context.colors.textPrimary),
+                ),
               ),
-            ),
-            TextBtn(
-              'Open',
-              key: const ValueKey('agent-page-notice-open'),
-              onTap: widget.open,
-            ),
-          ],
+              TextBtn(
+                'Open',
+                key: const ValueKey('agent-page-notice-open'),
+                intent: const _OpenMobileAgentPageIntent(),
+              ),
+            ],
+          ),
         ),
       ),
     ),
   );
+}
+
+class _ToggleAgentPanelIntent extends Intent {
+  const _ToggleAgentPanelIntent();
+}
+
+class _OpenFullAgentIntent extends Intent {
+  const _OpenFullAgentIntent();
+}
+
+class _CloseAgentPanelIntent extends Intent {
+  const _CloseAgentPanelIntent();
+}
+
+class _OpenMobileAgentPageIntent extends Intent {
+  const _OpenMobileAgentPageIntent();
 }
