@@ -7,10 +7,12 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
-    "./context": "./lib/context.js"
+    "./context": "./lib/context.js",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib",
+    "locale",
     "skills",
     "cordis.patch.yml",
     "README.md"

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scratch Memory & Wiki",
+    "description": "Injects Scratch memory rules, global memory index, expired-memory alerts, and project-wiki orientation into DeepSeek Harness sessions."
+  }
+}

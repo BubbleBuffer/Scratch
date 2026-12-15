@@ -10,7 +10,7 @@ Connects DeepSeek Harness (`dsh`) sessions to the Scratch notes vault and per-re
 ## Prerequisites
 
 - The `notes` CLI on `PATH`, configured via `notes/config.toml` or `NOTES_HUB_URL` / `NOTES_TOKEN`.
-- The `notes` MCP server configured in your DeepSeek Harness profile (e.g. `dsh-mcp-client` directly with a token or via `@local/notes-oauth`).
+- The `notes` MCP server configured in your DeepSeek Harness profile (recommended: `dsh-mcp-client` directly over HTTPS with `expandTemplates: true` and `${credential:NOTES_TOKEN}` in `~/.dsh/.credentials.yaml`).
 
 ## Install
 
@@ -20,26 +20,44 @@ Connects DeepSeek Harness (`dsh`) sessions to the Scratch notes vault and per-re
    $local = "$env:USERPROFILE\.dsh\local-plugins\scratch-workflow"
    $dst = "$env:USERPROFILE\.dsh\profiles\desktop\node_modules\@local\scratch-workflow"
    New-Item -ItemType Directory -Force -Path $local, $dst | Out-Null
-   Copy-Item -Recurse -Force package.json, cordis.patch.yml, README.md, lib, skills $local
-   Copy-Item -Recurse -Force package.json, cordis.patch.yml, README.md, lib, skills $dst
+   Copy-Item -Recurse -Force package.json, cordis.patch.yml, README.md, lib, locale, skills $local
+   Copy-Item -Recurse -Force package.json, cordis.patch.yml, README.md, lib, locale, skills $dst
    ```
 
-2. Register `@local/scratch-workflow` in `~/.dsh/profiles/desktop/package.json` under `dependencies` (DeepSeek Harness's runtime resolver only resolves profile packages declared in `package.json`):
+2. Register and enable `@local/scratch-workflow` in `~/.dsh/profiles/desktop/package.json` under both `dependencies` and `dsh.profile.bundles` (DeepSeek Harness's runtime resolver only resolves profile packages declared in `package.json`):
 
    ```json
    "dependencies": {
      "@local/scratch-workflow": "link:~/.dsh/local-plugins/scratch-workflow"
+   },
+   "dsh": {
+     "profile": {
+       "bundles": [
+         "@deepseek-ai/dsh-base",
+         "@deepseek-ai/dsh-web-app",
+         "@deepseek-ai/dsh-desktop-host",
+         "@local/scratch-workflow"
+       ]
+     }
    }
    ```
 
-   *(Note: replace `~` with the absolute path to your home directory in JSON.)*
+   *(Replace `~` with the absolute path to your home directory in JSON.)*
 
-3. Add the plugin entry to `~/.dsh/profiles/desktop/cordis.patch.yml`:
+3. Connect Scratch MCP in `~/.dsh/profiles/desktop/cordis.patch.yml` (store `NOTES_TOKEN` under `refs:` in `~/.dsh/.credentials.yaml` with `version: 1`):
 
    ```yaml
    - insert:
-       - id: scratch-workflow
-         name: '@local/scratch-workflow'
+       - id: notes-mcp
+         name: '@deepseek-ai/dsh-mcp-client'
+         config:
+           serverName: notes
+           transport: streamable-http
+           url: https://hub.example.com/mcp
+           expandTemplates: true
+           headers:
+             Authorization: 'Bearer ${credential:NOTES_TOKEN}'
+           failOnStartupError: false
    ```
 
 4. Copy `skills/*` to `~/.dsh/skills/`:
