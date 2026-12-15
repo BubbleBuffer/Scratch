@@ -1,0 +1,11 @@
+{
+  "scratch-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/session-start.mjs",
+        "timeout": 15
+      }
+    ]
+  }
+}
