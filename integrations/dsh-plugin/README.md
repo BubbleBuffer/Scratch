@@ -14,15 +14,27 @@ Connects DeepSeek Harness (`dsh`) sessions to the Scratch notes vault and per-re
 
 ## Install
 
-1. Copy this directory (excluding `test/`) to `~/.dsh/profiles/desktop/node_modules/@local/scratch-workflow/`:
+1. Copy this directory (excluding `test/`) to a stable local plugin folder (for example `~/.dsh/local-plugins/scratch-workflow/`) and into `~/.dsh/profiles/desktop/node_modules/@local/scratch-workflow/`:
 
    ```powershell
+   $local = "$env:USERPROFILE\.dsh\local-plugins\scratch-workflow"
    $dst = "$env:USERPROFILE\.dsh\profiles\desktop\node_modules\@local\scratch-workflow"
-   New-Item -ItemType Directory -Force -Path $dst | Out-Null
+   New-Item -ItemType Directory -Force -Path $local, $dst | Out-Null
+   Copy-Item -Recurse -Force package.json, cordis.patch.yml, README.md, lib, skills $local
    Copy-Item -Recurse -Force package.json, cordis.patch.yml, README.md, lib, skills $dst
    ```
 
-2. Add the plugin entry to `~/.dsh/profiles/desktop/cordis.patch.yml`:
+2. Register `@local/scratch-workflow` in `~/.dsh/profiles/desktop/package.json` under `dependencies` (DeepSeek Harness's runtime resolver only resolves profile packages declared in `package.json`):
+
+   ```json
+   "dependencies": {
+     "@local/scratch-workflow": "link:~/.dsh/local-plugins/scratch-workflow"
+   }
+   ```
+
+   *(Note: replace `~` with the absolute path to your home directory in JSON.)*
+
+3. Add the plugin entry to `~/.dsh/profiles/desktop/cordis.patch.yml`:
 
    ```yaml
    - insert:
@@ -30,13 +42,13 @@ Connects DeepSeek Harness (`dsh`) sessions to the Scratch notes vault and per-re
          name: '@local/scratch-workflow'
    ```
 
-3. Copy `skills/*` to `~/.dsh/skills/`:
+4. Copy `skills/*` to `~/.dsh/skills/`:
 
    ```powershell
    Copy-Item -Recurse -Force skills\* "$env:USERPROFILE\.dsh\skills\"
    ```
 
-4. Restart DeepSeek Harness Desktop to load the updated profile.
+5. Restart DeepSeek Harness Desktop to load the updated profile.
 
 ## Test
 
