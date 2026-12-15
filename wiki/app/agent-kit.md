@@ -39,17 +39,17 @@ No widget writes a number for spacing, sizes, type, strokes, opacity, colour or 
 
 ## The pin
 
-`app/pubspec.yaml` declares `bb_ui` as a git dependency pinned to bb-ui commit `012d9f2` (bb-ui 0.9.1 on main, the commit the `v0.9.1` tag names). Its URL, ref and package path must match agent-kit's explicit bb_ui dependency:
+`app/pubspec.yaml` declares `bb_ui` (and `bb_ui_testing` in `dev_dependencies`) as a git dependency pinned to tag `v0.15.2` (matching `agent-kit`'s `bb_ui` dependency):
 
 ```yaml
   bb_ui:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: 012d9f283b8378fb7197c6238e7068dfd3205c30
+      ref: v0.15.2
       path: packages/bb_ui
 ```
 
-`bb_tokens` comes with it: `bb_ui` depends on it by a relative path inside bb-ui, which pub resolves at the tag's commit. Scratch reaches the tokens through `package:bb_ui/tokens.dart` (that is what `ui/tokens.dart` re-exports), so it does not declare `bb_tokens` itself. Declaring it directly with a tag ref conflicts with the transitive copy's commit ref: pub treats them as different sources. The generated `pubspec.lock` records each resolved commit as `resolved-ref`.
+`bb_tokens` comes with it: `bb_ui` depends on it by a relative path inside bb-ui, which pub resolves at the pinned ref. Scratch reaches the tokens through `package:bb_ui/tokens.dart` (that is what `ui/tokens.dart` re-exports), so it does not declare `bb_tokens` itself. Declaring it directly with a different ref conflicts with the transitive copy's source: pub treats them as different sources. The generated `pubspec.lock` records each resolved commit as `resolved-ref`.
 
 ## Bumping it
 
@@ -61,7 +61,7 @@ To try an unreleased kit change, point `ref:` at a branch or commit for a draft 
 
 ## The chat pane's packages
 
-The agent chat's outline and the Agent chat pane (`app/lib/addons/agent/kit_*.dart`, see [Agent](../addons/agent.md)) use `agent_kit` and `agent_kit_core`, which `app/pubspec.yaml` declares directly. Both move together to the full commit SHA of agent-kit 0.21.1 (commit `bee0480`, the `v0.21.1` release). `agent_kit` depends on `agent_kit_core` by path, so pub resolves it as git at that commit and a tag ref on the direct core dependency fails version solving. Its bb_ui dependency is an explicit git dependency on the separate bb-ui repository; Scratch uses the same declaration for its own direct bb_ui import.
+The agent chat's outline and the Agent chat pane (`app/lib/addons/agent/kit_*.dart`, see [Agent](../addons/agent.md)) use `agent_kit` and `agent_kit_core`, which `app/pubspec.yaml` declares directly. Both move together to the full commit SHA of agent-kit 0.23.0 (commit `f8681d7`, full SHA `f8681d74f1c412497073702c942d8119c40a5848`). `agent_kit` depends on `agent_kit_core` by path, so pub resolves it as git at that commit and a tag ref on the direct core dependency fails version solving. Its bb_ui dependency is an explicit git dependency on the separate bb-ui repository; Scratch uses the same declaration for its own direct bb_ui import.
 
 ## The chat outline
 

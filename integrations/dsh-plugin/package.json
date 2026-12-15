@@ -1,0 +1,23 @@
+{
+  "name": "@local/scratch-workflow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scratch vault memory and project-wiki coherence plugin for DeepSeek Harness.",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./context": "./lib/context.js"
+  },
+  "files": [
+    "lib",
+    "skills",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

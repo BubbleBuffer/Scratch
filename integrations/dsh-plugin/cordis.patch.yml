@@ -1,0 +1,3 @@
+- insert:
+    - id: scratch-workflow
+      name: '@local/scratch-workflow'
