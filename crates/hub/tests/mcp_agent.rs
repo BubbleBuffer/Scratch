@@ -153,6 +153,16 @@ impl Env {
         execution_mode: ExecutionMode,
         import_limit: usize,
     ) -> Self {
+        Self::capped(gateway, agent, execution_mode, import_limit, 256).await
+    }
+
+    async fn capped(
+        gateway: bool,
+        agent: bool,
+        execution_mode: ExecutionMode,
+        import_limit: usize,
+        max_sessions: usize,
+    ) -> Self {
         let data = TempDir(std::env::temp_dir().join(format!("notes_hub_mcp_agent_{}", new_id())));
         let issuer = MockIssuer::start().await;
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -165,6 +175,7 @@ impl Env {
             trust_proxy: false,
             import_source_limit_bytes: import_limit,
             mcp_agent_enabled: gateway,
+            mcp_agent_max_sessions: max_sessions,
             mcp_oauth: McpOAuthConfig {
                 issuer: issuer.shared.url.clone(),
                 client_id: CLIENT_ID.into(),
@@ -2395,4 +2406,63 @@ async fn a_renamed_computer_routes_by_its_new_name_and_names_stay_unique_among_h
         .call_at(&url, &token, Some(&session), "read", json!({"path":"a","host":"laptop"}))
         .await;
     assert_eq!(success_text(&reply), "[on laptop]\nlaptop ran read");
+}
+
+
+#[tokio::test]
+async fn full_gateway_evicts_the_oldest_idle_session_and_never_a_busy_one() {
+    let env = Env::capped(true, true, ExecutionMode::Js, 64 << 20, 3).await;
+    let token = env.ann();
+    let busy = env.initialize(&token).await;
+    let oldest = env.initialize(&token).await;
+    let newer = env.initialize(&token).await;
+    // Start a call on `busy` that never completes, then touch the other two,
+    // so `busy` is the least recently used session.
+    let marker = "Eviction gateway script started";
+    let (client, url, bearer, id) = (
+        env.client.clone(),
+        env.hub_url.clone(),
+        token.clone(),
+        busy.clone(),
+    );
+    let active = tokio::spawn(async move {
+        client.post(url).bearer_auth(bearer).header(SESSION, id)
+            .timeout(Duration::from_secs(15))
+            .json(&call("js", json!({"code": format!(
+                "await tools.create_page({{title:{},markdown:'x'}}); await new Promise(() => {{}});",
+                serde_json::to_string(marker).unwrap(),
+            )}))).send().await
+    });
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while vault_mcp::tools::resolve_page(env.server.hub().vault(), marker).is_err() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the busy call never started");
+    assert_eq!(returned(&env.js(&token, &oldest, "return 1;").await), 1);
+    assert_eq!(returned(&env.js(&token, &newer, "return 1;").await), 1);
+
+    // Full: the new session takes the oldest idle one's place.
+    let fourth = env.initialize(&token).await;
+    let gone = env
+        .send(Some(&token), Some(&oldest), call("js", json!({"code":"return 1;"})))
+        .await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    assert_eq!(returned(&env.js(&token, &newer, "return 1;").await), 1);
+    assert_eq!(returned(&env.js(&token, &fourth, "return 1;").await), 1);
+    let probe = env.js(&token, &busy, "return 1;").await;
+    assert!(tool_error(&probe).to_lowercase().contains("busy"), "{probe}");
+
+    let deleted = env
+        .client
+        .delete(&env.url)
+        .bearer_auth(&token)
+        .header(SESSION, &busy)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    active.abort();
+    env.stop().await;
 }

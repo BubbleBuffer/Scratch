@@ -42,6 +42,9 @@ pub struct Config {
     pub mcp_oauth: McpOAuthConfig,
     /// Opt-in BubblePaw MCP gateway. Requires the existing MCP OAuth config.
     pub mcp_agent_enabled: bool,
+    /// Cap on `/mcp/agent` HTTP sessions; at the cap a new `initialize`
+    /// closes the least recently used idle session.
+    pub mcp_agent_max_sessions: usize,
     /// Deprecated and ignored since 2026-10-23: `/mcp/agent` without
     /// `?host=` is any-computer mode, with no default host. [`Config::load`]
     /// prints a deprecation line when it is set to anything but `hub`.
@@ -185,6 +188,7 @@ impl Default for Config {
             oidc: OidcConfig::default(),
             mcp_oauth: McpOAuthConfig::default(),
             mcp_agent_enabled: false,
+            mcp_agent_max_sessions: 256,
             mcp_agent_default_host: "hub".into(),
             agent: AgentSection::default(),
             schedules: SchedulesSection::default(),
@@ -397,6 +401,9 @@ impl Config {
         }
         if self.mcp_oauth.issuer.is_empty() != self.mcp_oauth.client_id.is_empty() {
             return Err("mcp_oauth.issuer and mcp_oauth.client_id are required together".into());
+        }
+        if self.mcp_agent_max_sessions == 0 {
+            return Err("mcp_agent_max_sessions must be positive".into());
         }
         if self.mcp_agent_enabled && !self.mcp_oauth.enabled() {
             return Err(
