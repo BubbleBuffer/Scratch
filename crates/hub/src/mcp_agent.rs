@@ -30,8 +30,10 @@ use crate::AppState;
 
 const SESSION_HEADER: &str = "mcp-session-id";
 const MAX_BODY: usize = 8 << 20;
-const MAX_SESSIONS: usize = 256;
-const SESSION_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+/// A session untouched for this long is reclaimed by the next `initialize`.
+const SESSION_TTL: Duration = Duration::from_secs(60 * 60);
+/// The title of every session this gateway creates in the agent store.
+const SESSION_TITLE: &str = "MCP agent gateway";
 /// Listing a desktop host's tools or closing its session.
 const HOST_QUICK_TIMEOUT: Duration = Duration::from_secs(30);
 /// MCP-server tools on a computer are named `mcp__<server>__<tool>`.
@@ -58,16 +60,69 @@ pub(crate) struct Gateway {
     processes: Mutex<ProcessIndex>,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     slots: Arc<tokio::sync::Semaphore>,
+    /// Set by the first `initialize` after start, which removes the agent
+    /// sessions an earlier run left behind.
+    swept: AtomicBool,
 }
 
 impl Gateway {
-    pub fn new(enabled: bool) -> Self {
+    pub fn new(enabled: bool, max_sessions: usize) -> Self {
         Self {
             enabled,
             processes: Mutex::new(ProcessIndex::default()),
             sessions: Mutex::new(HashMap::new()),
-            slots: Arc::new(tokio::sync::Semaphore::new(MAX_SESSIONS)),
+            slots: Arc::new(tokio::sync::Semaphore::new(max_sessions)),
+            swept: AtomicBool::new(false),
         }
+    }
+
+    /// Frees one slot by closing the least recently used session with no call
+    /// in flight, exactly as DELETE would. False when every session is busy.
+    async fn evict_idle(&self, agent: &Shared, hosts: &Hosts) -> bool {
+        let mut idle: Vec<_> = {
+            let sessions = self.sessions.lock().unwrap();
+            sessions
+                .iter()
+                .filter(|(_, s)| !s.closed.load(Ordering::SeqCst))
+                .map(|(id, s)| (*s.touched.lock().unwrap(), id.clone(), s.clone()))
+                .collect()
+        };
+        idle.sort_by_key(|(touched, _, _)| *touched);
+        for (_, id, session) in idle {
+            // A call in flight holds the gate; keep it until the close is done.
+            let Ok(_gate) = session.gate.try_lock() else {
+                continue;
+            };
+            session.closed.store(true, Ordering::SeqCst);
+            close_remote(hosts, &session).await;
+            if cleanup(agent.clone(), session.clone()).await {
+                self.sessions.lock().unwrap().remove(&id);
+                return true;
+            }
+            // Left closed: the next initialize retries its cleanup.
+        }
+        false
+    }
+
+    /// Deletes the gateway sessions an earlier run left in the agent store.
+    /// They are only scratch state: a restart drops the id mapping, so no
+    /// client can reach them again. Runs before this run creates its first one.
+    async fn sweep_orphans(&self, agent: &Shared) {
+        if self.swept.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let agent = agent.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            let Ok(sessions) = agent.sessions() else {
+                return;
+            };
+            for session in sessions.iter().filter(|s| s.title == SESSION_TITLE) {
+                if agent.delete_session(&session.id).is_err() {
+                    tracing::warn!("MCP agent orphan session cleanup failed");
+                }
+            }
+        })
+        .await;
     }
 
     fn session(&self, id: &str, owner: &str) -> Option<Arc<Session>> {
@@ -543,19 +598,28 @@ pub(crate) async fn handle(State(state): State<Arc<AppState>>, req: Request) -> 
                     .into_response()
             }
         };
+        state.mcp_agent.sweep_orphans(&agent).await;
         state.mcp_agent.reap(&agent, &state.hosts).await;
-        let slot = match state.mcp_agent.slots.clone().try_acquire_owned() {
+        let slots = state.mcp_agent.slots.clone();
+        let slot = match slots.clone().try_acquire_owned() {
             Ok(slot) => slot,
             Err(_) => {
-                return (
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "MCP session capacity reached",
-                )
-                    .into_response()
+                // Full: make room by closing the least recently used idle session.
+                let freed = state.mcp_agent.evict_idle(&agent, &state.hosts).await;
+                match freed.then(|| slots.try_acquire_owned()) {
+                    Some(Ok(slot)) => slot,
+                    _ => {
+                        return (
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            "MCP session capacity reached; every session has a call in flight",
+                        )
+                            .into_response()
+                    }
+                }
             }
         };
         let opened =
-            tokio::task::spawn_blocking(move || agent.create_session("MCP agent gateway")).await;
+            tokio::task::spawn_blocking(move || agent.create_session(SESSION_TITLE)).await;
         let agent_session = match opened {
             Ok(Ok(session)) => session.id,
             _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
