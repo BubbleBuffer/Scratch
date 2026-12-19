@@ -59,10 +59,10 @@ Scratch alone is the build context. Cargo fetches `bubblepaw-sdk` and `bubblepaw
 
 Pins: Rust **1.97.1** (`rust:1.97.1-bookworm`), Node **22.18.0** (`node:22.18.0-bookworm-slim`), Bun **1.4.2**, Claude Code **2.1.293**. The Codex CLI was removed from the image on 2026-10-25, with the hub's move to the four [hub models](hub.md#agent-models-and-credentials). Runtime base: `debian:bookworm-slim`. Docker reports **2,387,570,531 bytes** (2.39 GB / 2.22 GiB); `target/notes-hub.tar.gz` is **672,359,162 bytes** (672 MB / 641 MiB). Node, Bun and both CLI version commands passed as `hub`.
 
-The following transfer commands are for the lead to run; the build script does not deploy. For example, first create `/home/networking/notes-hub` on the VPS using the lead's normal access, then send the archive and text kit using **Windows OpenSSH**:
+The following transfer commands are for the lead to run; the build script does not deploy. For example, first create `/opt/notes-hub` on the VPS using the lead's normal access, then send the archive and text kit using **Windows OpenSSH**:
 
 ```powershell
-$hubDestination = '<server>:/home/networking/notes-hub/'
+$hubDestination = '<server>:/opt/notes-hub/'
 & C:\Windows\System32\OpenSSH\scp.exe .\target\notes-hub.tar.gz $hubDestination
 & C:\Windows\System32\OpenSSH\scp.exe .\deploy\hub\compose.yaml .\deploy\hub\.env.example .\deploy\hub\Caddyfile.snippet $hubDestination
 ```
@@ -72,7 +72,7 @@ $hubDestination = '<server>:/home/networking/notes-hub/'
 The lead runs these commands on the VPS, after transferring the files:
 
 ```sh
-cd /home/networking/notes-hub
+cd /opt/notes-hub
 gzip -dc notes-hub.tar.gz | docker load
 cp .env.example .env
 chmod 600 .env
@@ -150,7 +150,7 @@ Use the same DNS setup as the existing sites for `notes.example.com`. WebSockets
 Start the hub, render the Caddy template, and recreate Caddy with the added service network:
 
 ```sh
-cd /home/networking/notes-hub
+cd /opt/notes-hub
 docker compose up -d
 cd /home/networking/caddy
 docker compose run --rm config-generator
@@ -161,7 +161,7 @@ The template path, service names and generator command above come from the lead'
 
 ## Provider sign-in and checks
 
-From `/home/networking/notes-hub`, sign in as the default non-root container user:
+From `/opt/notes-hub`, sign in as the default non-root container user:
 
 ```sh
 docker compose exec -it hub claude
