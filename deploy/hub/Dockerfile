@@ -24,7 +24,7 @@ FROM --platform=linux/amd64 node:26.12.0-bookworm-slim AS node
 FROM --platform=linux/amd64 oven/bun:1.4.4 AS bun
 FROM --platform=linux/amd64 debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates git tini curl libstdc++6 \
+    && apt-get install -y --no-install-recommends ca-certificates git tini curl libstdc++6 libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
