@@ -1,4 +1,4 @@
-import 'package:agent_kit/agent_kit.dart' as kit;
+import 'package:bb_ui/chat.dart' as kit;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/api.dart';

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'tooltip.dart' as bb;
+import 'kit.dart' as bb;
 
 /// Whether the command key is Cmd (macOS, iOS) rather than Ctrl.
 bool get usesCmdKey =>

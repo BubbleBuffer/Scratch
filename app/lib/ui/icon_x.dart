@@ -5,11 +5,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import 'hover.dart';
-import 'icons.dart';
-import 'lucide.dart';
-import 'tokens.dart';
-import 'tooltip.dart';
+import 'kit.dart';
 
 /// An [Ico] at any [size], where [Icon20] takes a step of the icon scale: a
 /// glyph that fills a box sized by its parent.

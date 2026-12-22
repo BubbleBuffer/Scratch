@@ -5,7 +5,6 @@
 // registry: the palette only lists a command, shows its shortcut, and asks the
 // registry to run it. Ctrl+Shift+P opens it (`palette.open`).
 
-import 'package:bb_ui/palette.dart';
 import 'package:flutter/widgets.dart';
 
 import '../registry/command_registry.dart';

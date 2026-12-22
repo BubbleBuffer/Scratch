@@ -19,8 +19,7 @@ import 'package:flutter/material.dart'
         ThemeData;
 import 'package:flutter/widgets.dart';
 
-import 'selection.dart';
-import 'tokens.dart';
+import 'kit.dart';
 
 /// The app's handles, with the toolbar left to EditableText.contextMenuBuilder.
 /// Without the mixin Flutter ignores the context menu builder and calls the

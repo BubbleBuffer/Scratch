@@ -13,7 +13,6 @@ import '../../core/models.dart';
 import '../../state/app_state.dart';
 import '../../state/sync_store.dart';
 import '../../ui/ui.dart';
-import '../settings/controls.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_store.dart';
 import 'cert_trust.dart';

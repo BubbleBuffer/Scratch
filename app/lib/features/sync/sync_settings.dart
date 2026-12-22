@@ -19,7 +19,6 @@ import '../../src/rust/api/sync.dart' show redeemPairingCode;
 import '../../state/sync_store.dart';
 import '../../ui/app_name.dart';
 import '../../ui/ui.dart';
-import '../settings/controls.dart';
 import '../settings/settings_kit.dart';
 import '../settings/settings_screen.dart' show pushSettingsPage, showPanel;
 import '../settings/settings_store.dart';

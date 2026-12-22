@@ -7,15 +7,14 @@
 
 import 'dart:io';
 
-import 'package:agent_kit_core/agent_kit_core.dart' show KitChoice;
+import 'package:bb_ui/chat_model.dart' show KitChoice;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/agent_chat_prefs.dart';
 import 'package:notes_app/addons/agent/api.dart';
 import 'package:notes_app/features/ai/ai_settings.dart';
-import 'package:notes_app/features/settings/controls.dart';
+import 'package:notes_app/ui/kit.dart';
 import 'package:notes_app/features/settings/settings_store.dart';
-import 'package:notes_app/ui/ui.dart' show valueHandler;
 
 import 'agent_test.dart' show openAgentScreen, openAgentStore;
 import 'cert_helpers.dart' show homeContext;
@@ -27,7 +26,7 @@ Finder key(String k) => find.byKey(ValueKey(k));
 ValueChanged<KitChoice>? _runnerHandler(WidgetTester t) {
   final f = key('agent-runner');
   final w = t.widget<SelectButton<KitChoice>>(f);
-  return valueHandler<KitChoice>(t.element(f), w.intent, w.value);
+  return valueHandler<KitChoice>(t.element(f), w.intent, w.value!);
 }
 
 const _at = '2026-10-20T10:00:00Z';
@@ -385,7 +384,7 @@ void main() {
     expect(key('agent-runner'), findsOneWidget);
     final picker = t.widget<SelectButton<KitChoice>>(key('agent-runner'));
     expect(picker.options.map((c) => c.id), [for (final h in AgentHost.values) h.name]);
-    expect(picker.value.id, AgentHost.local.name);
+    expect(picker.value!.id, AgentHost.local.name);
     expect(_runnerHandler(t), isNotNull, reason: 'a draft can switch');
 
     final s = await real(t, () => store.createSession(title: 'Runner'));
@@ -403,7 +402,7 @@ void main() {
     expect(store.state!.messages, isNotEmpty);
     final locked = t.widget<SelectButton<KitChoice>>(key('agent-runner'));
     expect(_runnerHandler(t), isNull, reason: 'a chat with messages is fixed');
-    expect(locked.value.id, AgentHost.local.name, reason: 'it shows its runner');
+    expect(locked.value!.id, AgentHost.local.name, reason: 'it shows its runner');
   });
 
   appTest('the runner picker is disabled while a reply runs', (t) async {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     show AnchoredList, OutlineChapterCard, OutlineChapterHeading;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';

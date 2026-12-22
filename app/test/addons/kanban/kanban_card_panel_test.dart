@@ -11,7 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/kanban/api.dart';
 import 'package:notes_app/ui/board/board_renderer.dart' show BoardRenderer;
-import 'package:notes_app/ui/sheet.dart' show SheetSurface;
+import 'package:notes_app/ui/kit.dart' show SheetSurface;
 
 import 'kanban_fixture.dart';
 

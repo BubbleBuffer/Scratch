@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../registry/block_registry.dart';
 import '../ui/tokens.dart';
-import '../ui/layout.dart';
+import '../ui/kit.dart';
 
 Widget markerRow(BlockContext b, Widget marker, Widget text) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,

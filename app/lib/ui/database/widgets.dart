@@ -2,10 +2,10 @@
 // icon buttons with database icons, menu rows, the boxed menu field, a
 // toggle, and [showPanel] (a popover, or a bottom sheet on a compact screen).
 
+import 'package:bb_ui/bb_ui.dart' as bb show Toggle;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../features/settings/controls.dart' as bb show Toggle;
 import '../ui.dart';
 import 'db_icons.dart';
 import 'db_tokens.dart';

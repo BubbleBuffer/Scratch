@@ -3,7 +3,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'block_colors.dart';
-import 'icons.dart';
+import 'kit.dart';
 import 'icon_x.dart';
 import 'tokens.dart';
 

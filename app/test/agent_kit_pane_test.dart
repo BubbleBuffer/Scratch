@@ -8,8 +8,7 @@
 // - the pane's own transcript draws Scratch's "Show code" under an activity
 //   group (the hooks `scratchTranscriptActions` gives it).
 
-import 'package:agent_kit/agent_kit.dart';
-import 'package:agent_kit_core/agent_kit_core.dart' show KitChoice;
+import 'package:bb_ui/chat.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +17,7 @@ import 'package:notes_app/addons/agent/kit_backend.dart';
 import 'package:notes_app/addons/agent/kit_commands.dart';
 import 'package:notes_app/addons/agent/kit_hooks.dart';
 import 'package:notes_app/state/editor_focus.dart';
-import 'package:notes_app/features/settings/controls.dart' show SelectButton;
+import 'package:notes_app/ui/kit.dart' show SelectButton;
 import 'package:notes_app/ui/ui.dart' show valueHandler;
 
 import 'agent_chat_partb_test.dart' show showWidget;
@@ -118,17 +117,17 @@ void _paneTests() {
     );
     SelectButton<KitChoice> picker() =>
         tester.widget<SelectButton<KitChoice>>(key('agent-model'));
-    expect(picker().value.id, 'codex/one');
+    expect(picker().value!.id, 'codex/one');
 
     // On the draft the store keeps the pick.
     valueHandler<KitChoice>(
       tester.element(key('agent-model')),
       picker().intent,
-      picker().value,
+      picker().value!,
     )!(picker().options.last);
     await settle(tester);
     expect(store.modelOf(null), 'codex/two');
-    expect(picker().value.id, 'codex/two');
+    expect(picker().value!.id, 'codex/two');
 
     // On a chat the pick goes through the pane and the backend.
     final chat = (await real(
@@ -139,10 +138,10 @@ void _paneTests() {
     valueHandler<KitChoice>(
       tester.element(key('agent-model')),
       picker().intent,
-      picker().value,
+      picker().value!,
     )!(picker().options.first);
     await settleUntil(tester, () => store.modelOf(chat.id) == 'codex/one');
-    expect(picker().value.id, 'codex/one');
+    expect(picker().value!.id, 'codex/one');
     expect(store.error, isNull);
   });
 

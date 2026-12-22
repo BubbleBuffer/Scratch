@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/search_card/query_card.dart';
 import 'package:notes_app/core/models.dart';
-import 'package:notes_app/ui/buttons.dart';
+import 'package:notes_app/ui/kit.dart';
 
 import 'search_card_fixture.dart';
 

@@ -8,7 +8,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../ui/mobile_navigation_gesture.dart';
 import '../ui/ui.dart';
 import 'page_stack.dart';
 

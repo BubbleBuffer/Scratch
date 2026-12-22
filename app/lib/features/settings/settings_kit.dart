@@ -15,7 +15,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../ui/lucide.dart';
 import '../../ui/ui.dart';
 
 // ---------------------------------------------------------------------------

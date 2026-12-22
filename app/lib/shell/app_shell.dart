@@ -4,7 +4,7 @@
 // from the window width, the same tokens for the kit's widgets, and the
 // registered commands' keyboard shortcuts.
 
-import 'package:agent_kit/agent_kit.dart' show BbThemeScope;
+import 'package:bb_ui/chat.dart' show BbThemeScope;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 

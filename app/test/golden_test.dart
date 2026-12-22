@@ -14,8 +14,7 @@ import 'package:notes_app/addons/search_card/query_panel.dart';
 import 'package:notes_app/addons/search_card/query_watch.dart';
 import 'package:notes_app/core/models.dart';
 import 'package:notes_app/state/app_state.dart';
-import 'package:notes_app/ui/buttons.dart';
-import 'package:notes_app/ui/sheet.dart';
+import 'package:notes_app/ui/kit.dart';
 
 import 'addons/search_card/search_card_fixture.dart';
 

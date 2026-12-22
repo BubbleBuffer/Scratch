@@ -3,8 +3,8 @@
 // the verb summary, with "Show code" under an open activity group. Each hook
 // replaces the kit's default for one kind of item; the rest stays the kit's.
 
-import 'package:agent_kit/agent_kit.dart';
-import 'package:agent_kit_core/agent_kit_core.dart' as kit;
+import 'package:bb_ui/chat.dart';
+import 'package:bb_ui/chat_model.dart' as kit;
 import 'package:flutter/widgets.dart';
 
 import 'agent_markdown.dart';

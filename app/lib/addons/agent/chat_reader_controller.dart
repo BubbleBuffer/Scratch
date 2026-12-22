@@ -4,7 +4,7 @@
 // The outline's own position, folds and jumps are the kit's OutlineController,
 // which this composes.
 
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     show HistoryController, ItemRow, OutlineController, OutlineLayout;
 import 'package:flutter/widgets.dart';
 

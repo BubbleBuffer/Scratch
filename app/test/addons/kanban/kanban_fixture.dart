@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/registry/command_registry.dart';
 import 'package:notes_app/services/addon_services.dart' show openPage;
 import 'package:notes_app/ui/board/board_renderer.dart';
-import 'package:notes_app/ui/menu.dart';
+import 'package:notes_app/ui/kit.dart';
 
 import '../../addon_harness.dart';
 

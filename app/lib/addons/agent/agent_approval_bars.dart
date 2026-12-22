@@ -3,8 +3,8 @@
 // old chat and the kit pane's dock (the pane itself draws none: Scratch's
 // backend leaves approvals out of its snapshot) show the same bars.
 
-import 'package:agent_kit/agent_kit.dart' show ApprovalBar;
-import 'package:agent_kit_core/agent_kit_core.dart' show ApprovalChoice;
+import 'package:bb_ui/chat.dart' show ApprovalBar;
+import 'package:bb_ui/chat_model.dart' show ApprovalChoice;
 import 'package:flutter/widgets.dart';
 
 import '../../ui/ui.dart';

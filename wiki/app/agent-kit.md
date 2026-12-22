@@ -1,29 +1,24 @@
 ---
 type: topic
 layer: state
-summary: "Scratch consumes UI tokens and primitives from bb-ui and the optional chat pane from agent-kit; repository pins, compatibility and release updates."
+summary: "Scratch takes its UI tokens, components and the optional agent chat from bb-ui; the pin and how to update it."
 parent: "[[app/index]]"
 status: current
 ---
 
-# agent-kit dependency
+# bb-ui dependency
 
-Scratch's design tokens and notes-free UI primitives come from [BubbleBuffer/bb-ui](https://github.com/BubbleBuffer/bb-ui), shared with BubblePaw Desktop. They were originally extracted into agent-kit on 2026-10-26. The separate [BubbleBuffer/agent-kit](https://github.com/BubbleBuffer/agent-kit) repository owns the agent-chat packages. Scratch's look is the UI packages' default.
+Scratch's design tokens, UI components and the optional agent chat come from one package, `bb_ui` in [BubbleBuffer/bb-ui](https://github.com/BubbleBuffer/bb-ui), shared with BubblePaw Desktop. Until 0.26 the chat was a separate repository, agent-kit; its widgets, models and BubblePaw backend are now libraries of `bb_ui`.
 
 ## What comes from the kit
 
-- `bb_tokens`: `tokens.dart` (`AppColors`, the scales `Space`, `ControlSize`, `IconSize`, `Stroke`, `Alpha`, `Widths`, `Heights`, `Sizes`, `Weight`, `TypeScale` roles, `Layout`, `Radii`, `Motion`; `Density` and `Metrics`, `SizeClass` and `SizeClassScope`, `AppTheme`, the font family names).
-- `bb_ui`: buttons, fields, hover, menus, `AppTooltip`, `Ico` and the Lucide glyphs, lines, `Gap` and `AdaptiveLayout`, marked list, modal, sheet, routes, picker sheet, reference chip, selection handles, `FoldableStackCard`, and the settings controls.
+- `package:bb_ui/tokens.dart`: colours, spacing, sizes, type, motion, `Density`, `SizeClass` and `AppTheme`. `ui/tokens.dart` re-exports it with the app clock (`clockNow` from `core/clock.dart`) and Scratch's own token libraries (below).
+- `package:bb_ui/bb_ui.dart`: every component. `ui/kit.dart` re-exports it, and `ui/ui.dart` re-exports that with Scratch's own parts, so screens import one file.
+- `package:bb_ui/chat.dart`: the agent chat and its models. Only the agent code imports it, because its many names would clash with the app's.
 
-The old files stay in place as one-line re-exports, so imports and call sites are unchanged:
+`ui/kit.dart` hides the names Scratch defines itself (`SearchResultRow`, `TreeRow`, `showToast` and others). A file that wants the kit's `Toggle` imports it from `bb_ui.dart` with `show Toggle`; `ui/database/widgets.dart` has its own.
 
-- `app/lib/ui/`: `buttons`, `fields`, `hover`, `icons`, `layout`, `lines`, `lucide`, `marked_list`, `menu`, `modal`, `picker_sheet`, `reference_chip`, `routes`, `selection`, `sheet`, `stack_card`, `tokens`, `tooltip`.
-- `app/lib/features/settings/controls.dart` (from `package:bb_ui/settings_controls.dart`).
-
-Two pieces stay in Scratch:
-
-- `ui/tokens.dart` also re-exports the app clock (`clockNow` from `core/clock.dart`) and Scratch's own token libraries (below).
-- The tooltip's command shortcuts: the kit's `AppTooltip.commandShortcuts` is a lookup the app sets. `commandRegistry` (`registry/command_registry.dart`) points it at itself when it is created, so tooltips show the same shortcuts as before. `test/ui/app_tooltip_test.dart` covers this through the registry.
+The tooltip's command shortcuts stay in Scratch: the kit's `AppTooltip.commandShortcuts` is a lookup the app sets. `commandRegistry` (`registry/command_registry.dart`) points it at itself when it is created. `test/ui/app_tooltip_test.dart` covers this through the registry.
 
 The fonts stay bundled in Scratch (`app/pubspec.yaml`); the kit names the same families. Everything else in `ui/` is Scratch's own (note previews, embeds, page icons, boards, databases, emoji picker, toasts and the rest).
 
@@ -39,22 +34,12 @@ No widget writes a number for spacing, sizes, type, strokes, opacity, colour or 
 
 ## The pin
 
-`app/pubspec.yaml` declares `bb_ui` (and `bb_ui_testing` in `dev_dependencies`) as a git dependency pinned to tag `v0.15.2` (matching `agent-kit`'s `bb_ui` dependency):
-
-```yaml
-  bb_ui:
-    git:
-      url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.15.2
-      path: packages/bb_ui
-```
-
-`bb_tokens` comes with it: `bb_ui` depends on it by a relative path inside bb-ui, which pub resolves at the pinned ref. Scratch reaches the tokens through `package:bb_ui/tokens.dart` (that is what `ui/tokens.dart` re-exports), so it does not declare `bb_tokens` itself. Declaring it directly with a different ref conflicts with the transitive copy's source: pub treats them as different sources. The generated `pubspec.lock` records each resolved commit as `resolved-ref`.
+`app/pubspec.yaml` pins `bb_ui` and `bb_ui_testing` to one bb-ui tag, and `app/analysis_options.yaml` pins the `bb_lints` plugin to the same one. `bb_tokens` comes with `bb_ui` through a path inside that repository, so Scratch does not declare it: a direct declaration would be a second source for pub. `pubspec.lock` records the resolved commit.
 
 ## Bumping it
 
-1. Release bb-ui first when its packages change: merge with CI green and push an annotated tag. Update agent-kit's bb_ui dependency to that exact URL, ref and path, then release agent-kit with an annotated tag (see its `docs/package-layout.md`).
-2. In Scratch, match bb_ui's declaration to agent-kit's, and pin both `agent_kit` and `agent_kit_core` to the full commit SHA of the new agent-kit tag. Run `flutter pub get` in `app/` on the build host, then commit `pubspec.yaml` and the generated `pubspec.lock` together. Run analyze, add-on boundaries and the kit backend tests there; require CI green.
+1. Read bb-ui's migration guides for the versions in between and run its migrate tool (`dart run bb_lints:migrate app`).
+2. Change the tag in both files, run `flutter pub get` in `app/`, and commit `pubspec.yaml` with `pubspec.lock`. Run analyze, the add-on boundaries and the agent tests; require CI green.
 3. If the kit changed anything visible, the pull request shows before/after screenshots and updates the goldens on purpose.
 
 To try an unreleased kit change, point `ref:` at a branch or commit for a draft pull request, or use `dependency_overrides` with local `path:` entries; never merge either.

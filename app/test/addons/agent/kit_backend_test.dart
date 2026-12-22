@@ -1,8 +1,8 @@
 // The kit backend over synthetic Scratch session data (no private content).
 import 'dart:async';
 
-import 'package:agent_kit/agent_kit.dart';
-import 'package:agent_kit_core/agent_kit_core.dart' as kit;
+import 'package:bb_ui/chat.dart';
+import 'package:bb_ui/chat_model.dart' as kit;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/agent_event_feed.dart';

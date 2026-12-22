@@ -1,6 +1,6 @@
 // [KitAgentCommands] over `AgentStore`: the kit backend's command side.
 
-import 'package:agent_kit_core/agent_kit_core.dart' as kit show KitChoice;
+import 'package:bb_ui/chat_model.dart' as kit show KitChoice;
 
 import '../../src/rust/api/agent.dart';
 import 'agent_store.dart';

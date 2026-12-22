@@ -5,6 +5,7 @@
 // and hand their action to the editor. A popover, or a sheet on a compact
 // screen.
 
+import 'package:bb_ui/bb_ui.dart' show Toggle;
 import 'package:flutter/widgets.dart';
 
 import '../../state/app_state.dart';
@@ -12,7 +13,6 @@ import '../../state/pages_store.dart';
 import '../../ui/icon_x.dart';
 import '../../ui/ui.dart';
 import '../ai/ask_ai.dart' show AiMark;
-import '../settings/controls.dart' show Toggle;
 import '../share/share_popup.dart' show shareClientOf;
 
 /// The Share item's label: "Share · 1 link", "Share · 2 links". Plain "Share"

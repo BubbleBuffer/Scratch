@@ -11,7 +11,7 @@ import '../../services/addon_services.dart';
 //   page by id or title) open the page.
 // - User messages are not parsed: they stay plain text.
 
-import 'package:agent_kit/agent_kit.dart' as kit show MarkdownRenderer;
+import 'package:bb_ui/chat.dart' as kit show MarkdownRenderer;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';

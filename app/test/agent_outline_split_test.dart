@@ -2,7 +2,7 @@
 // and cells, a tool call's work sits with its call, and no whole turn sticks
 // to one side of a boundary. Pure Dart, no widgets.
 
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     show Outline, OutlineChapter, OutlineLayout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/api.dart';

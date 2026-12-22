@@ -3,7 +3,7 @@
 // This maps one to the other: dates parsed, and each chapter's message count
 // taken from the session's messages (the outline itself carries none).
 
-import 'package:agent_kit/agent_kit.dart' as kit;
+import 'package:bb_ui/chat.dart' as kit;
 
 import '../../src/rust/api/agent.dart';
 

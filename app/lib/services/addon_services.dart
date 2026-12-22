@@ -12,17 +12,17 @@ import '../shell/page_stack.dart';
 
 // Transitional host UI contracts. Features move behind their own add-on APIs
 // later; an add-on never imports these host implementations directly.
+export 'package:bb_ui/bb_ui.dart' show Toggle;
 export '../features/ai/ai_settings.dart';
 export '../features/ai/ai_store.dart'
     show AgentRuns, AiRunnerBridge, AiStatus, AiTask, AiTaskSource;
 export '../features/settings/settings_store.dart' show AppSettings;
-export '../features/settings/controls.dart'
+export '../ui/kit.dart'
     show
         SettingsHeading,
         SettingsRow,
         SettingsField,
         SelectButton,
-        Toggle,
         OutlineButton,
         CopyableText;
 export '../features/settings/settings_kit.dart';

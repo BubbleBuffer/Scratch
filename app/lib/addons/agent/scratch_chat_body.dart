@@ -7,7 +7,7 @@
 
 import '../../services/addon_services.dart';
 
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     show
         ItemRow,
         OutlineAction,

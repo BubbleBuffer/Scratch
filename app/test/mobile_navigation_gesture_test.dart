@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notes_app/ui/mobile_navigation_gesture.dart';
-import 'package:notes_app/ui/selection.dart';
-import 'package:notes_app/ui/tokens.dart';
+import 'package:notes_app/ui/kit.dart';
 
 void main() {
   Widget surface(Widget child) => MediaQuery(

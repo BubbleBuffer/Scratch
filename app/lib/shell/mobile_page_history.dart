@@ -9,7 +9,7 @@ import '../editor/page_screen.dart';
 import '../state/app_state.dart';
 import '../state/page_store.dart';
 import '../state/tree_store.dart';
-import '../ui/mobile_navigation_gesture.dart';
+import '../ui/kit.dart';
 import '../ui/ui.dart';
 
 class MobilePageEntry {
