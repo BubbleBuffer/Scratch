@@ -57,11 +57,8 @@ status: current
 
 ## App icon
 
-- **Brief.** The notebook is the cat: an upright spiral notebook whose top edge rises into ears, with the face on the cover, calico ears (charcoal left, apricot right), a page block, and a bookmark ribbon. It uses the BubbleBuffer family contour and colours (NeedleBub, LilBub).
-- **Source.** [notes-icon.svg](../../design/icon/notes-icon.svg) is built in Pawth from the kit [bubblebuffer.kit.svg](../../design/icon/kits/bubblebuffer.kit.svg) (the `book/*` and `face/cover` parts). Run [rebuild.sh](../../design/icon/rebuild.sh) from `design/icon` to rebuild it through `pawthctl`. Edit the kit parts, not the generated SVG.
-- **Other options.** B (hardcover), C (open book), D (strap journal) and E (tail bookmark) are in `design/icon/options/`, compared on [options.html](../../design/directions/icon/options.html).
-- **Shipped.** The Pawth icon pack (`design/icon/notes-icon-icons/`) supplies the Android mipmaps, the round and adaptive icons (with a monochrome layer) and the Windows `app_icon.ico`. The glyph is scaled to 80% of the canvas height by the group transform in `rebuild.sh` and in `notes-icon.svg`; change both together. To re-export the pack and copy it over these files, run `python design/icon/export_icons.py --install`.
-- **Style check.** No errors. It gives safe-zone warnings only; the circle mask grazes the ear tips.
+- **Brief.** The notebook is the cat: an upright spiral notebook with the family's faceted head shape, calico ears (charcoal left, apricot right), a face and three claw marks on the cover, a page block and a bookmark ribbon, on a yellow tile.
+- **Source.** The master and the export tool for all the family's app icons are in BubbleBufferDesign, `iconography/app-icons/`. [design/icon](../../design/icon/README.md) lists the exports kept here and where the app uses them.
 
 ## Settings (2026-10-30)
 
@@ -73,6 +70,7 @@ The Settings screen follows the approved reference in [design/settings-redesign]
 - 2026-10-07: Calico tabs and fun are approved: space colour on edges and tiles, with the calico mark and small playful touches.
 - 2026-10-08: the app icon is option A, the spiral notebook with calico ears.
 - 2026-10-10: mobile navigation is one dock row, with side panels on Home instead of a four-tab bar.
+- 2026-12-23: the app icon is the faceted notebook cat on a yellow tile; it replaces the one of 2026-10-08.
 - 2026-10-21: the icon set is Lucide behind the app's own icon names, and `AppTooltip` is the one tooltip; new UI uses both.
 
 Plans, open questions and the full decision record are in the internal wiki (notes vault, notes-app > Product > Design).
