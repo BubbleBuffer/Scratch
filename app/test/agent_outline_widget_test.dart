@@ -3,7 +3,7 @@
 // sections. Goldens for the folded card and the contents, in both themes.
 // Baselines live under goldens/outline and are made with --update-goldens.
 
-import 'package:agent_kit/agent_kit.dart' show AnchoredList, OutlineFlash;
+import 'package:bb_ui/chat.dart' show AnchoredList, OutlineFlash;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/api.dart';

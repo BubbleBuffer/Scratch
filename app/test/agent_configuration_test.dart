@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:agent_kit_core/agent_kit_core.dart' show KitChoice;
+import 'package:bb_ui/chat_model.dart' show KitChoice;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/api.dart';
 import 'package:notes_app/features/ai/ai_settings.dart';
-import 'package:notes_app/features/settings/controls.dart';
+import 'package:notes_app/ui/kit.dart';
 import 'package:notes_app/shell/home.dart';
 
 import 'agent_test.dart'
@@ -59,7 +59,7 @@ void main() {
       await openAgentScreen(t);
       final picker = t.widget<SelectButton<KitChoice>>(key('agent-model'));
       expect(picker.options.map((c) => c.id), ['codex/shown', 'codex/hidden', 'codex/current']);
-      expect(picker.value.id, 'codex/current');
+      expect(picker.value!.id, 'codex/current');
       expect(store.modelLabel('claude-code/opus'), 'Opus (latest)');
       expect(store.modelLabel('claude-code/claude-fable-5-1'), 'Fable 5.1');
       expect(store.modelLabel('codex/shown'), 'Shown');

@@ -2,7 +2,7 @@
 // the kit's cards, and the entries the transcript is made of. The widgets are
 // in agent_history_test.dart.
 
-import 'package:agent_kit/agent_kit.dart' show HistoryController;
+import 'package:bb_ui/chat.dart' show HistoryController;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/agent_history.dart';

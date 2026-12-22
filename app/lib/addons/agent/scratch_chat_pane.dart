@@ -9,7 +9,7 @@
 // live in `ScratchChatBody`, and the composer is Scratch's without a pane
 // slot. Sign-in has no composer.
 
-import 'package:agent_kit/agent_kit.dart';
+import 'package:bb_ui/chat.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../ui/ui.dart';

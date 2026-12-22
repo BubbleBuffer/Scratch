@@ -6,13 +6,12 @@ import 'package:flutter/widgets.dart';
 import '../../services/legacy_host.dart' show openPage;
 import '../../ui/database/widgets.dart' show Pill;
 import '../../ui/format.dart' show displayTitle;
-import '../../ui/tokens.dart';
 import 'backend.dart';
 import 'controller.dart';
 import 'format.dart';
 import 'storage.dart';
 import 'view.dart' show runTimeLabel, scheduleHealthLabel;
-import '../../ui/layout.dart';
+import '../../ui/kit.dart';
 
 class ScheduleEmbedCard extends StatefulWidget {
   const ScheduleEmbedCard({

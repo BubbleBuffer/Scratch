@@ -6,8 +6,8 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/kanban/api.dart';
-import 'package:notes_app/ui/menu.dart' show MenuSurface;
-import 'package:notes_app/ui/sheet.dart' show SheetSurface;
+import 'package:notes_app/ui/kit.dart' show MenuSurface;
+import 'package:notes_app/ui/kit.dart' show SheetSurface;
 
 import 'kanban_fixture.dart';
 

@@ -60,7 +60,7 @@ separate font files, not part of the AGPL-licensed code. Full texts are in
 
 ## Lucide icons
 
-- What: the app's icon set (`app/lib/ui/lucide.dart`, `icons.dart`, `icon_x.dart`).
+- What: the app's icon set (`icons.dart` and `lucide.dart` in bb_ui, `app/lib/ui/icon_x.dart` here).
 - Source: https://lucide.dev, https://github.com/lucide-icons/lucide
 - Version: Lucide 1.55.0, via the Flutter package
   [`lucide_icons_flutter`](https://pub.dev/packages/lucide_icons_flutter) 3.1.25

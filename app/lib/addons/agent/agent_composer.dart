@@ -1,9 +1,6 @@
 import '../../services/addon_services.dart';
 
-import 'package:agent_kit/agent_kit.dart' as kit;
-import 'package:agent_kit_core/agent_kit_core.dart'
-    as kit
-    show KitChoice, KitRef;
+import 'package:bb_ui/chat.dart' as kit;
 import 'package:flutter/widgets.dart';
 
 import '../../state/app_state.dart';

@@ -1,4 +1,4 @@
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     show AnchoredList, AnchoredListController;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

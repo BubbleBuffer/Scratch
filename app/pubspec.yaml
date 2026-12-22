@@ -13,7 +13,7 @@ dependencies:
   bb_ui:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.15.2
+      ref: v0.26.2
       path: packages/bb_ui
   device_info_plus: ^13.3.0
   file_picker: ^13.1.0
@@ -28,25 +28,12 @@ dependencies:
   url_launcher: 6.3.3
   notes_bridge:
     path: rust_builder
-  # The shared agent kit 0.23.0, pinned by commit (a tag ref on agent_kit_core fails version solving):
-  # agent_kit_core remains a path dependency of agent_kit, so both direct
-  # refs must be the same full commit SHA. The chat's outline and the dev pane use them.
-  agent_kit:
-    git:
-      url: https://github.com/BubbleBuffer/agent-kit.git
-      ref: f8681d74f1c412497073702c942d8119c40a5848
-      path: packages/agent_kit
-  agent_kit_core:
-    git:
-      url: https://github.com/BubbleBuffer/agent-kit.git
-      ref: f8681d74f1c412497073702c942d8119c40a5848
-      path: packages/agent_kit_core
 
 dev_dependencies:
   bb_ui_testing:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.15.2
+      ref: v0.26.2
       path: packages/bb_ui_testing
   flutter_test:
     sdk: flutter

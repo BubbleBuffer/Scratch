@@ -15,7 +15,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:agent_kit_core/agent_kit_core.dart' as kit;
+import 'package:bb_ui/chat_model.dart' as kit;
 
 import '../../src/rust/api/agent.dart';
 

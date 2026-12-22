@@ -1,8 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'app_name.dart';
-import 'tokens.dart';
-import 'layout.dart';
+import 'kit.dart';
 
 /// The card for a block kind this version does not know. It is read-only and
 /// does nothing on tap, so it has no hover or lift. The first line says the

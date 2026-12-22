@@ -7,7 +7,7 @@ import '../../registry/block_codecs.dart';
 import '../../registry/block_registry.dart';
 import '../../services/addon_services.dart';
 import '../../state/app_state.dart';
-import '../../ui/icons.dart';
+import '../../ui/kit.dart';
 import 'query_card.dart';
 
 /// The core's kind name of a query block.

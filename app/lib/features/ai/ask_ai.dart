@@ -9,7 +9,6 @@ import 'package:flutter/widgets.dart';
 import '../../registry/block_registry.dart';
 import '../../state/app_state.dart';
 import '../../ui/ui.dart';
-import '../settings/controls.dart';
 import 'ai_settings.dart';
 import 'ai_store.dart';
 

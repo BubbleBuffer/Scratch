@@ -158,3 +158,11 @@ jobs:
           NOTES_BRIDGE_LIB: ${{ github.workspace }}/scratch/target/release/libnotes_bridge.so
           NOTES_FAKE_EXTENSION: ${{ github.workspace }}/BubblePaw-Core/target/debug/bubblepaw-fake-extension
         run: flutter test --concurrency=1 test/agent_history_golden_test.dart
+      - name: Save golden failures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-failures
+          path: scratch/app/build/golden-diffs/failures
+          if-no-files-found: ignore
+          retention-days: 3

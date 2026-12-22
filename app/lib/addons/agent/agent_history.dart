@@ -4,7 +4,7 @@
 // hairline, and the live end as ordinary chat items. Nothing here hides data:
 // a card's original messages are built on demand ("Show messages").
 
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     show
         HistoryAction,
         HistoryBoundary,

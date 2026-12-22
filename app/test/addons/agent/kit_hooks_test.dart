@@ -1,5 +1,5 @@
 // The kit pane's Scratch hooks over synthetic activity groups.
-import 'package:agent_kit_core/agent_kit_core.dart' as kit;
+import 'package:bb_ui/chat_model.dart' as kit;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/agent_transcript.dart';
 import 'package:notes_app/addons/agent/agent_turn.dart';

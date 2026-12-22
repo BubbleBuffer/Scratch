@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/models.dart';
 import '../editor/model.dart' show Node;
-import '../ui/icons.dart';
+import '../ui/kit.dart';
 import '../services/addon_services.dart';
 import 'block_registry.dart';
 import 'command_registry.dart';
@@ -10,7 +10,6 @@ import 'embed_block.dart';
 import 'note_type_registry.dart';
 import 'property_registry.dart';
 import 'view_registry.dart';
-import '../ui/tokens.dart';
 
 export 'note_drag_payload.dart';
 

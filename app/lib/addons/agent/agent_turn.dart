@@ -1,6 +1,6 @@
 import 'navigation.dart';
 
-import 'package:agent_kit_core/agent_kit_core.dart'
+import 'package:bb_ui/chat_model.dart'
     as kit
     show
         ActivityGroup,
@@ -9,7 +9,7 @@ import 'package:agent_kit_core/agent_kit_core.dart'
         NoticeTone,
         ToolRow,
         WorkState;
-import 'package:agent_kit/agent_kit.dart'
+import 'package:bb_ui/chat.dart'
     as kit
     show
         ActivityGroupView,
