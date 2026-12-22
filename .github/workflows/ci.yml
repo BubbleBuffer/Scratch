@@ -163,6 +163,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: golden-failures
-          path: scratch/app/test/failures
+          path: scratch/app/build/golden-diffs/failures
           if-no-files-found: ignore
           retention-days: 3
