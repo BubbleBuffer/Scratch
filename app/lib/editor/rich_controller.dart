@@ -597,7 +597,6 @@ class MarkPainter extends CustomPainter {
           _queryIcon,
         ),
         colors.textTertiary,
-        stroke: Stroke.regular,
       );
       tp.paint(
         canvas,
@@ -744,7 +743,7 @@ class MarkPainter extends CustomPainter {
         tp.paint(canvas, r.center - Offset(tp.width / 2, tp.height / 2));
         tp.dispose();
       } else {
-        paintIco(canvas, Ico.page, r, colors.iconSecondary, stroke: Stroke.regular);
+        paintIco(canvas, Ico.page, r, colors.iconSecondary);
       }
     }
   }

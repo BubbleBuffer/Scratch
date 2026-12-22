@@ -1,5 +1,5 @@
 // The Settings screen's family of controls (settings_kit.dart): its own
-// colours from the mockup, its icon weight, the square switch, buttons,
+// colours from the mockup, the square switch, buttons,
 // fields and panels, and the screen's frame.
 
 import 'package:flutter/widgets.dart';
@@ -14,11 +14,6 @@ abstract final class SettingsInk {
 
   /// The left rule of a warning notice.
   static const warnRule = Color(0xFFC9A24C);
-}
-
-/// The settings icons' line weight.
-abstract final class SettingsIcon {
-  static const double stroke = 1.6;
 }
 
 /// The square switch, with a pointer and by touch: its track, knob and the

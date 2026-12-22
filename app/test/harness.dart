@@ -186,16 +186,11 @@ Future<void> loadFonts() async {
     'assets/fonts/FragmentMono-Italic.ttf',
   ], required: true);
   await _load('Segoe UI Emoji', ['$win\\seguiemj.ttf']);
-  // The Lucide icon fonts (package fonts register as packages/<pkg>/<family>).
+  // The Lucide icon font (package fonts register as packages/<pkg>/<family>).
   final lucide = _packageRoot('lucide_icons_flutter');
   await _load('packages/lucide_icons_flutter/Lucide', [
     lucide.resolve('assets/lucide.ttf').toFilePath(),
   ], required: true);
-  for (final w in ['300', '500']) {
-    await _load('packages/lucide_icons_flutter/Lucide$w', [
-      lucide.resolve('assets/build_font/LucideVariable-w$w.ttf').toFilePath(),
-    ], required: true);
-  }
   _fontsLoaded = true;
 }
 
