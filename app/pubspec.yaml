@@ -13,7 +13,7 @@ dependencies:
   bb_ui:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.26.0
+      ref: 65893327f75e83e9d534ecb47efe7fdd9f17ea58
       path: packages/bb_ui
   device_info_plus: ^13.3.0
   file_picker: ^13.1.0
@@ -33,7 +33,7 @@ dev_dependencies:
   bb_ui_testing:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.26.0
+      ref: 65893327f75e83e9d534ecb47efe7fdd9f17ea58
       path: packages/bb_ui_testing
   flutter_test:
     sdk: flutter
