@@ -70,7 +70,7 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/bb_ui"
-      ref: "65893327f75e83e9d534ecb47efe7fdd9f17ea58"
+      ref: "v0.26.1"
       resolved-ref: "65893327f75e83e9d534ecb47efe7fdd9f17ea58"
       url: "https://github.com/BubbleBuffer/bb-ui"
     source: git
@@ -79,7 +79,7 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/bb_ui_testing"
-      ref: "65893327f75e83e9d534ecb47efe7fdd9f17ea58"
+      ref: "v0.26.1"
       resolved-ref: "65893327f75e83e9d534ecb47efe7fdd9f17ea58"
       url: "https://github.com/BubbleBuffer/bb-ui"
     source: git
