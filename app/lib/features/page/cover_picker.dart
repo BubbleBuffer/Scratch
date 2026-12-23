@@ -152,7 +152,7 @@ class _CoverPickerState extends State<_CoverPicker> {
       height: ControlSize.md.height,
       padding: const EdgeInsets.symmetric(horizontal: Space.sm),
       alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgHover,
         borderRadius: BorderRadius.circular(Radii.md),
         border: Border.all(color: c.border),
@@ -197,7 +197,7 @@ class _CoverPickerState extends State<_CoverPicker> {
                     child: Container(
                       width: CoverPickerSize.swatchWidth,
                       height: CoverPickerSize.swatchHeight,
-                      decoration: BoxDecoration(
+                      decoration: BlockDecoration(
                         gradient: _gradient(coverGallery[i].$2),
                         borderRadius: BorderRadius.circular(Radii.sm),
                       ),

@@ -217,7 +217,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
     return Container(
       key: ValueKey('proposal-${p.id}'),
       padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: Radii.ctl,
         border: Border.all(color: c.borderSubtle),
@@ -255,7 +255,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                     horizontal: Space.sm,
                     vertical: Space.hair,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: BlockDecoration(
                     color: c.okBg,
                     borderRadius: Radii.pill,
                   ),
@@ -301,7 +301,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
     return Container(
       key: ValueKey('applied-${run.task}'),
       padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: Radii.ctl,
         border: Border.all(color: c.borderSubtle),

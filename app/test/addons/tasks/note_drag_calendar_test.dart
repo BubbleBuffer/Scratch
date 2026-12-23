@@ -216,11 +216,17 @@ void main() {
     await openTestCalendar(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
     await settle(tester);
-    await dragSidebarNote(tester, page, key('calendar-slot-2026-10-06-10'));
+    await dragSidebarNote(
+      tester,
+      page,
+      key('calendar-slot-2026-10-06-10'),
+      settleAfter: false,
+    );
+    await pumpUntilShown(tester, find.text('Added to calendar.'));
     final data = (await tester.runAsync(() => tv.vault.loadPage(page)))!;
     expect(data.pageType, documentType);
     expect(data.blocks.last.marks.single.url, '2026-10-06');
-    expect(find.text('Added to calendar.'), findsOneWidget);
+    await settle(tester);
   });
 
   appTest(

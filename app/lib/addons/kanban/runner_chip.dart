@@ -65,7 +65,7 @@ class RunnerChip extends StatelessWidget {
     final chip = Container(
       key: ValueKey('runner-chip-${a.taskId}'),
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.xxs, Space.md, Space.xs),
-      decoration: BoxDecoration(color: background, borderRadius: Radii.pill),
+      decoration: BlockDecoration(color: background, borderRadius: Radii.pill),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

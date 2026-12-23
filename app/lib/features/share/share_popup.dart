@@ -234,11 +234,11 @@ class _SharePopupState extends State<SharePopup> {
     return Container(
       height: h,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgPrimary,
         borderRadius: BorderRadius.circular(h / 2),
       ),
-      foregroundDecoration: BoxDecoration(
+      foregroundDecoration: BlockDecoration(
         borderRadius: BorderRadius.circular(h / 2),
         border: Border.all(color: c.border),
       ),
@@ -380,7 +380,7 @@ class _SharePopupState extends State<SharePopup> {
               const Gap(Space.md),
               Container(
                 padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.xxs, Space.xs),
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: c.bgSecondary,
                   borderRadius: Radii.field,
                   border: Border.all(color: c.borderSubtle),

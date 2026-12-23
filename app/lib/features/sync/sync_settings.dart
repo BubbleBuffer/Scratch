@@ -945,7 +945,7 @@ class _AddDeviceViewState extends State<AddDeviceView> {
           child: Container(
             key: const ValueKey('pairing-qr'),
             padding: const EdgeInsets.all(Space.xxs),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: QrInk.light,
               borderRadius: BorderRadius.circular(Radii.md),
               border: Border.all(color: c.border),

@@ -679,7 +679,7 @@ class _BoardColumnState extends State<_BoardColumn> {
                 Container(
                   height: Stroke.seam,
                   margin: const EdgeInsets.only(bottom: Space.xs),
-                  decoration: BoxDecoration(
+                  decoration: BlockDecoration(
                     color: c.accent.withValues(alpha: Alpha.muted),
                     borderRadius: BorderRadius.circular(Radii.sm),
                   ),
@@ -803,7 +803,7 @@ class _BoardColumnState extends State<_BoardColumn> {
             Container(
               height: Stroke.seam,
               margin: const EdgeInsets.only(bottom: Space.xs),
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: c.accent.withValues(alpha: Alpha.muted),
                 borderRadius: BorderRadius.circular(Radii.sm),
               ),
@@ -870,7 +870,7 @@ class _BoardColumnState extends State<_BoardColumn> {
         key: ValueKey('board-col-$label'),
         width: widget.width,
         padding: const EdgeInsets.fromLTRB(Space.sm, Space.hair, Space.sm, Space.xs),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: tint,
           borderRadius: BorderRadius.circular(Radii.lg),
         ),

@@ -450,7 +450,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
       child: Container(
         margin: mobile ? EdgeInsets.zero : const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           borderRadius: mobile ? BorderRadius.zero : Radii.panel,
         ),
@@ -983,7 +983,7 @@ class _CalendarDot extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(
+    decoration: BlockDecoration(
       color: _calendarColor(context, item, settings),
       borderRadius: BorderRadius.circular(Radii.sm),
     ),
@@ -999,7 +999,7 @@ Widget _calendarDrag(BuildContext context, AgendaItem item, Widget child) {
       child: Container(
         width: CalendarScreen.dragged,
         padding: const EdgeInsets.all(Space.sm),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: context.colors.bgPrimary,
           borderRadius: Radii.ctl,
           boxShadow: context.colors.seam,

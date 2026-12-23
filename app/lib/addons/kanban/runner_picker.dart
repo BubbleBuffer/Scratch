@@ -367,7 +367,7 @@ class _ProjectRow extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(bottom: Space.xxs),
           padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.sm, Space.xs),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: selected ? c.bgHover : null,
             borderRadius: Radii.field,
             border: Border.all(
@@ -437,7 +437,7 @@ class _RunnerRow extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(bottom: Space.xxs),
           padding: const EdgeInsets.all(Space.sm),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: selected ? c.bgHover : null,
             borderRadius: Radii.field,
             border: Border.all(
@@ -449,7 +449,7 @@ class _RunnerRow extends StatelessWidget {
               Container(
                 width: BoardSize.runnerTile,
                 height: BoardSize.runnerTile,
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: c.bgPrimary,
                   borderRadius: Radii.ctl,
                   border: Border.all(color: c.border),
@@ -518,7 +518,7 @@ class _DefaultBadge extends StatelessWidget {
     return Container(
       key: const ValueKey('runner-default-badge'),
       padding: const EdgeInsets.fromLTRB(Space.xs, Space.hair, Space.xs, Space.xxs),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: Radii.pill,
       ),
@@ -607,7 +607,7 @@ class _FocusRowState extends State<_FocusRow> {
       },
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           borderRadius: Radii.field,
           border: Border.all(
             color: _highlight ? c.focus : kTransparent,

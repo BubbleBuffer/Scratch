@@ -24,7 +24,7 @@ class UnsupportedCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, Space.md),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           border: Border.all(color: c.border),
           borderRadius: Radii.panel,

@@ -414,7 +414,7 @@ class _ErrorText extends StatelessWidget {
     padding: const EdgeInsets.only(top: Space.xs),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: context.colors.dangerBg,
         borderRadius: Radii.field,
       ),
@@ -526,7 +526,7 @@ class _NodeRow extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: ScheduleSize.run),
           padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: selected ? c.bgSelectedBlock : c.bgSecondary,
             borderRadius: Radii.field,
             border: Border.all(
@@ -670,7 +670,7 @@ class _PickerRow extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: ScheduleSize.run),
           padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: c.bgSecondary,
             borderRadius: Radii.field,
             border: Border.all(color: c.border),
@@ -725,7 +725,7 @@ class _StatusBand extends StatelessWidget {
     return Container(
       key: const ValueKey('schedule-status-band'),
       padding: const EdgeInsets.all(Space.md),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: colors.bgSecondary,
         borderRadius: Radii.panel,
         border: Border.all(color: colors.border),

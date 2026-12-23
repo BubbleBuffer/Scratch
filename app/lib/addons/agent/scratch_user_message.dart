@@ -71,7 +71,7 @@ class ScratchUserMessage extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: AgentLayout.userBubble),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: c.bgSecondary,
             borderRadius: Radii.panel,
           ),

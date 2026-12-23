@@ -19,7 +19,7 @@ String _label(Node n) {
 }
 
 Widget _decorate(BlockContext b, Widget text) => Container(
-      decoration: BoxDecoration(color: b.colors.bgSecondary, borderRadius: BorderRadius.circular(Radii.sm)),
+      decoration: BlockDecoration(color: b.colors.bgSecondary, borderRadius: BorderRadius.circular(Radii.sm)),
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.xxl, Space.lg, Space.lg),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned(

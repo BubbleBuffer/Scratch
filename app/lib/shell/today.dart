@@ -98,7 +98,7 @@ class _TodayCaptureState extends State<TodayCapture> {
     final c = context.colors;
     return Container(
       key: const ValueKey('capture-mode'),
-      decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.ctl),
+      decoration: BlockDecoration(color: c.bgSecondary, borderRadius: Radii.ctl),
       padding: const EdgeInsets.all(Space.hair),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -204,7 +204,7 @@ class _TodayCaptureState extends State<TodayCapture> {
               height: (widget.mobile ? ControlSize.xxl : ControlSize.xl).height,
               width: widget.mobile ? ControlSize.xxl.height : null,
               padding: EdgeInsets.symmetric(horizontal: widget.mobile ? 0 : Space.md),
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: c.accent,
                 borderRadius: Radii.ctl,
               ),
@@ -243,7 +243,7 @@ class _TodayCaptureState extends State<TodayCapture> {
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.lg),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgPrimary,
         borderRadius: Radii.panel,
         border: Border.all(color: c.border),
@@ -315,7 +315,7 @@ class WeekStrip extends StatelessWidget {
                   child: Container(
                     constraints: const BoxConstraints(minHeight: WeekStripSize.day),
                     margin: const EdgeInsets.symmetric(horizontal: Space.hair),
-                    decoration: BoxDecoration(
+                    decoration: BlockDecoration(
                       color: sameDay(day, store.today)
                           ? c.textPrimary
                           : sameDay(day, store.selectedDay)
@@ -365,7 +365,7 @@ class WeekStrip extends StatelessWidget {
                                   child: Container(
                                     width: WeekStripSize.dot,
                                     height: WeekStripSize.dot,
-                                    decoration: BoxDecoration(
+                                    decoration: BlockDecoration(
                                       borderRadius: BorderRadius.circular(WeekStripSize.dotRadius),
                                       color: sameDay(day, store.today)
                                           ? c.accent
@@ -596,7 +596,7 @@ class _AgendaDayState extends State<AgendaDay>
 
   Widget _chip(String label, Color background) => Container(
     padding: const EdgeInsets.fromLTRB(Space.sm, Space.xxs, Space.sm, Space.xs),
-    decoration: BoxDecoration(color: background, borderRadius: Radii.pill),
+    decoration: BlockDecoration(color: background, borderRadius: Radii.pill),
     child: Text(label, style: ts(context.type.uiSmall, context.colors.textPrimary, weight: Weight.strong)),
   );
 
@@ -906,7 +906,7 @@ class _AgendaDayState extends State<AgendaDay>
                   right: 0,
                   child: Container(
                     height: DayTimeline.track,
-                    decoration: BoxDecoration(
+                    decoration: BlockDecoration(
                       color: c.bgSecondary,
                       borderRadius: BorderRadius.circular(Radii.sm),
                     ),
@@ -919,7 +919,7 @@ class _AgendaDayState extends State<AgendaDay>
                     width: nowX,
                     child: Container(
                       height: DayTimeline.track,
-                      decoration: BoxDecoration(
+                      decoration: BlockDecoration(
                         color: c.thread.withValues(alpha: Alpha.muted),
                         borderRadius: BorderRadius.circular(Radii.sm),
                       ),
@@ -1207,7 +1207,7 @@ class _AgendaDayState extends State<AgendaDay>
                                 bottom: i * DonePile.slipStep,
                                 child: Container(
                                   height: DonePile.slip,
-                                  decoration: BoxDecoration(
+                                  decoration: BlockDecoration(
                                     color: c.okBg,
                                     border: Border.all(color: c.thread),
                                     borderRadius: Radii.ctl,
@@ -1280,7 +1280,7 @@ class _AgendaDayState extends State<AgendaDay>
               bottom: -DonePile.backDrop,
               height: DonePile.card,
               child: Container(
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: c.bgPrimary.withValues(alpha: Alpha.strong),
                   border: Border.all(color: c.border),
                   borderRadius: Radii.panel,
@@ -1293,7 +1293,7 @@ class _AgendaDayState extends State<AgendaDay>
               bottom: -DonePile.frontDrop,
               height: DonePile.card,
               child: Container(
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: c.bgPrimary,
                   border: Border.all(color: c.border),
                   borderRadius: Radii.panel,
@@ -1307,7 +1307,7 @@ class _AgendaDayState extends State<AgendaDay>
                 context.sizeClass.isCompact ? Space.lg : Space.xl,
                 Space.lg,
               ),
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: c.bgPrimary,
                 border: Border.all(color: c.border),
                 borderRadius: Radii.panel,

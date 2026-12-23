@@ -39,7 +39,7 @@ class Pill extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(minHeight: small ? Db.smallPillHeight : Db.pillHeight),
       padding: EdgeInsets.symmetric(horizontal: small ? Space.xs : (m ? Space.sm : Space.xs)),
-      decoration: BoxDecoration(color: st.bg, borderRadius: Radii.pill),
+      decoration: BlockDecoration(color: st.bg, borderRadius: Radii.pill),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (status) ...[
           Container(

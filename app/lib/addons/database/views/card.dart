@@ -71,7 +71,7 @@ class _RowCardState extends State<RowCard> {
       hoverShadow: c.seamHover,
       child: SizedBox(
         width: widget.width,
-        child: ClipRRect(
+        child: BlockClip(
           borderRadius: Radii.panel,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

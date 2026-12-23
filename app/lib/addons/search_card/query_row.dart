@@ -89,7 +89,7 @@ class _FocusFrameState extends State<FocusFrame> {
       onKeyEvent: _onKey,
       onFocusChange: (focused) => setState(() => _focused = focused),
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           borderRadius: widget.borderRadius,
           border: Border.all(
             color: _focused ? context.colors.focus : context.colors.focus.withAlpha(0),
@@ -229,7 +229,7 @@ class QueryStatusPill extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.hair),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: Radii.pill,
         border: Border.all(color: c.borderSubtle),

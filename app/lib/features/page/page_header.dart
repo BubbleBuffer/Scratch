@@ -101,7 +101,7 @@ class _PageHeaderState extends State<PageHeader> {
               borderRadius: widget.patch == null ? Radii.panel : Radii.ctl,
               onTap: widget.readOnly ? null : () => _pickIcon(anchor),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: widget.patch?.fill ?? c.bgPrimary,
                   border: widget.patch == null
                       ? Border.all(color: c.border)
@@ -353,7 +353,7 @@ class _CoverState extends State<_Cover> {
                       horizontal: Space.md,
                       vertical: Space.xs,
                     ),
-                    decoration: BoxDecoration(
+                    decoration: BlockDecoration(
                       color: ImageOverlay.shade,
                       borderRadius: BorderRadius.circular(Radii.sm),
                     ),
@@ -374,7 +374,7 @@ class _CoverState extends State<_Cover> {
                       ),
                 bottom: PageHeaderSize.coverButtonInset,
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: BlockDecoration(
                     color: c.bgElevated,
                     borderRadius: BorderRadius.circular(Radii.sm),
                     boxShadow: c.shadowSmall,

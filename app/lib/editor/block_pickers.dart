@@ -155,7 +155,7 @@ class _FieldPickerState extends State<_FieldPicker> {
       height: ControlSize.md.height,
       padding: const EdgeInsets.symmetric(horizontal: Space.sm),
       alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgHover,
         borderRadius: BorderRadius.circular(Radii.md),
         border: Border.all(color: c.border),
@@ -314,7 +314,7 @@ class _PageSearchListState extends State<PageSearchList> {
             margin: const EdgeInsets.fromLTRB(Space.hair, Space.hair, Space.hair, Space.xs),
             padding: const EdgeInsets.symmetric(horizontal: Space.sm),
             alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.bgHover,
               borderRadius: BorderRadius.circular(Radii.md),
               border: Border.all(color: c.border),

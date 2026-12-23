@@ -42,7 +42,7 @@ class DecisionLine extends StatelessWidget {
     if (!boxed) return line;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xs),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: BorderRadius.circular(Radii.md),
       ),

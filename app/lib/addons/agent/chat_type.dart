@@ -107,7 +107,7 @@ String? _wholeChatId(NoteArgs args) {
 
 Widget _placeholder(BuildContext context, String text) => Container(
   padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
-  decoration: BoxDecoration(
+  decoration: BlockDecoration(
     color: context.colors.bgSecondary,
     borderRadius: Radii.ctl,
   ),

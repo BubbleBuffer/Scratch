@@ -225,7 +225,7 @@ class _EmbedNoteState extends State<EmbedNote> {
 
   Widget _unknown(BuildContext context, NoteArgs args) => Container(
     padding: const EdgeInsets.all(Space.md),
-    decoration: BoxDecoration(
+    decoration: BlockDecoration(
       color: context.colors.bgSecondary,
       borderRadius: BorderRadius.circular(Radii.sm),
     ),

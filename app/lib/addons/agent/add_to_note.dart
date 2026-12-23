@@ -425,7 +425,7 @@ class _NoticeState extends State<_Notice> {
           key: const ValueKey('add-notice'),
           margin: const EdgeInsets.symmetric(horizontal: Space.lg),
           padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: c.rail,
             borderRadius: BorderRadius.circular(Radii.lg),
           ),

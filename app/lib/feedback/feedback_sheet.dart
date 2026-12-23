@@ -144,7 +144,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
             constraints: const BoxConstraints(maxHeight: FeedbackForm.diagnostics),
             width: double.infinity,
             padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.bgSecondary,
               borderRadius: Radii.ctl,
             ),
@@ -246,11 +246,11 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
         children: [
           Container(
             padding: const EdgeInsets.all(Space.hair),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               border: Border.all(color: c.border),
               borderRadius: Radii.ctl,
             ),
-            child: ClipRRect(
+            child: BlockClip(
               borderRadius: Radii.ctl,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),

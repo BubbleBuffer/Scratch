@@ -19,7 +19,7 @@ class SpaceDot extends StatelessWidget {
         : Container(
             width: SpaceMark.size,
             height: SpaceMark.size,
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: color,
               borderRadius: BorderRadius.circular(SpaceMark.radius),
             ),
@@ -69,7 +69,7 @@ class SpaceIconTile extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: patch!.fill, borderRadius: Radii.ctl),
+      decoration: BlockDecoration(color: patch!.fill, borderRadius: Radii.ctl),
       alignment: Alignment.center,
       child: PageIcon(
         icon: icon,

@@ -27,7 +27,7 @@ class ColorMenu extends StatelessWidget {
         width: m ? EditorMenu.swatchTouch : EditorMenu.swatch,
         height: m ? EditorMenu.swatchTouch : EditorMenu.swatch,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: bg ? (base == null ? c.bgPrimary : paletteBackground(base, c)) : null,
           border: Border.all(color: c.border),
           borderRadius: BorderRadius.circular(Radii.sm),

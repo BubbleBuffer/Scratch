@@ -248,7 +248,7 @@ class _MobileSidebarScreenState extends State<_MobileSidebarScreen> {
                     child: Container(
                       constraints: BoxConstraints(minHeight: ControlSize.xl.height),
                       padding: const EdgeInsets.symmetric(horizontal: Space.md),
-                      decoration: BoxDecoration(
+                      decoration: BlockDecoration(
                         borderRadius: Radii.ctl,
                         border: Border.all(color: c.border),
                       ),

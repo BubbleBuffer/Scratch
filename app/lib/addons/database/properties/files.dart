@@ -70,7 +70,7 @@ class FilesCell extends StatelessWidget {
               key: ValueKey('file-chip-$id'),
               constraints: BoxConstraints(minHeight: small ? Db.smallPillHeight : Sizes.pill),
               padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-              decoration: BoxDecoration(color: tag.bg, borderRadius: BorderRadius.circular(Radii.sm)),
+              decoration: BlockDecoration(color: tag.bg, borderRadius: BorderRadius.circular(Radii.sm)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 DbIcon(DbIco.files, size: IconSize.xs.px, color: context.colors.iconSecondary),
                 const Gap(Space.xxs),

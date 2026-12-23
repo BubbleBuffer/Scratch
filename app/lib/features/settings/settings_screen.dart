@@ -394,7 +394,7 @@ class _Badge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Space.xs),
         constraints: const BoxConstraints(minHeight: SettingsFrame.badge),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: context.colors.attnBg, borderRadius: Radii.pill),
+        decoration: BlockDecoration(color: context.colors.attnBg, borderRadius: Radii.pill),
         child: Text(text, style: ts(context.type.caption, context.colors.textPrimary, weight: Weight.display)),
       );
 }

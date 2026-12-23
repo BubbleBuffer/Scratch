@@ -179,7 +179,7 @@ class SelectionToolbar extends StatelessWidget {
       child: Container(
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgElevated,
           borderRadius: BorderRadius.circular(Radii.lg),
           boxShadow: c.shadowMenu,
@@ -727,7 +727,7 @@ class _LinkBoxState extends State<LinkBox> {
       child: Container(
         height: ControlSize.md.height,
         padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgHover,
           borderRadius: BorderRadius.circular(Radii.md),
           border: Border.all(color: c.border),

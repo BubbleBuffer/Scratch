@@ -333,7 +333,7 @@ class CodeBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: BorderRadius.circular(Radii.sm),
       ),

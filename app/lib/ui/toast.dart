@@ -62,7 +62,7 @@ class _ToastState extends State<_Toast> {
           child: Container(
             key: ValueKey(widget.name),
             padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.textPrimary,
               borderRadius: Radii.panel,
               boxShadow: c.seamHover,

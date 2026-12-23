@@ -109,7 +109,7 @@ class _DatePickerState extends State<DatePicker> {
           child: Container(
             height: (m ? ControlSize.lg : ControlSize.sm).height,
             padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.bgSecondary,
               borderRadius: Radii.field,
               border: Border.all(color: active ? c.accent : c.borderTranslucent),
