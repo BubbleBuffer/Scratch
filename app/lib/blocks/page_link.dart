@@ -47,7 +47,7 @@ class PageLinkRow extends StatelessWidget {
                     : Icon20(Ico.page, size: IconSize.lg, color: c.iconSecondary),
               ),
               if (!sub)
-                Positioned(right: -1, bottom: 0, child: IconX(Ix.linkPage, size: PageLinkParts.badge, color: c.iconPrimary, stroke: Stroke.bold)),
+                Positioned(right: -1, bottom: 0, child: IconX(Ix.linkPage, size: PageLinkParts.badge, color: c.iconPrimary)),
             ]),
           ),
           const Gap(Space.xs),

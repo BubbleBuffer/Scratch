@@ -32,65 +32,67 @@ extension SettingsColors on AppColors {
 }
 
 // ---------------------------------------------------------------------------
-// Icons (Lucide, ISC; see THIRD_PARTY.md).
+// Icons: the kit's own where it has one, Lucide (see THIRD_PARTY.md) for the rest.
 
 enum Sx {
-  general((LucideIcons.slidersHorizontal300, LucideIcons.slidersHorizontal, LucideIcons.slidersHorizontal500)),
-  reminders((LucideIcons.bell300, LucideIcons.bell, LucideIcons.bell500)),
-  sync((LucideIcons.refreshCw300, LucideIcons.refreshCw, LucideIcons.refreshCw500)),
-  conflicts((LucideIcons.gitCompare300, LucideIcons.gitCompare, LucideIcons.gitCompare500)),
-  storage((LucideIcons.hardDrive300, LucideIcons.hardDrive, LucideIcons.hardDrive500)),
-  agent((LucideIcons.bot300, LucideIcons.bot, LucideIcons.bot500)),
-  connectors((LucideIcons.plug300, LucideIcons.plug, LucideIcons.plug500)),
-  info((LucideIcons.info300, LucideIcons.info, LucideIcons.info500)),
-  lock((LucideIcons.lock300, LucideIcons.lock, LucideIcons.lock500)),
-  chevronRight((LucideIcons.chevronRight300, LucideIcons.chevronRight, LucideIcons.chevronRight500)),
-  chevronDown((LucideIcons.chevronDown300, LucideIcons.chevronDown, LucideIcons.chevronDown500)),
-  chevronLeft((LucideIcons.chevronLeft300, LucideIcons.chevronLeft, LucideIcons.chevronLeft500)),
-  wrench((LucideIcons.wrench300, LucideIcons.wrench, LucideIcons.wrench500)),
-  appWindow((LucideIcons.appWindow300, LucideIcons.appWindow, LucideIcons.appWindow500)),
-  monitor((LucideIcons.monitor300, LucideIcons.monitor, LucideIcons.monitor500)),
-  server((LucideIcons.server300, LucideIcons.server, LucideIcons.server500)),
-  plus((LucideIcons.plus300, LucideIcons.plus, LucideIcons.plus500)),
-  pencil((LucideIcons.pencil300, LucideIcons.pencil, LucideIcons.pencil500)),
-  trash((LucideIcons.trash2300, LucideIcons.trash2, LucideIcons.trash2500)),
-  terminal((LucideIcons.terminal300, LucideIcons.terminal, LucideIcons.terminal500)),
-  globe((LucideIcons.globe300, LucideIcons.globe, LucideIcons.globe500)),
-  key((LucideIcons.keyRound300, LucideIcons.keyRound, LucideIcons.keyRound500)),
-  sparkles((LucideIcons.sparkles300, LucideIcons.sparkles, LucideIcons.sparkles500)),
-  link((LucideIcons.link300, LucideIcons.link, LucideIcons.link500)),
-  folder((LucideIcons.folder300, LucideIcons.folder, LucideIcons.folder500)),
-  home((LucideIcons.house300, LucideIcons.house, LucideIcons.house500)),
-  check((LucideIcons.check300, LucideIcons.check, LucideIcons.check500)),
-  alert((LucideIcons.circleAlert300, LucideIcons.circleAlert, LucideIcons.circleAlert500)),
-  warn((LucideIcons.triangleAlert300, LucideIcons.triangleAlert, LucideIcons.triangleAlert500)),
-  laptop((LucideIcons.laptop300, LucideIcons.laptop, LucideIcons.laptop500)),
-  phone((LucideIcons.smartphone300, LucideIcons.smartphone, LucideIcons.smartphone500)),
-  feedback((LucideIcons.messageSquareWarning300, LucideIcons.messageSquareWarning, LucideIcons.messageSquareWarning500)),
-  cloudOff((LucideIcons.cloudOff300, LucideIcons.cloudOff, LucideIcons.cloudOff500)),
-  folderSync((LucideIcons.folderSync300, LucideIcons.folderSync, LucideIcons.folderSync500)),
-  shieldCheck((LucideIcons.shieldCheck300, LucideIcons.shieldCheck, LucideIcons.shieldCheck500)),
-  fileText((LucideIcons.fileText300, LucideIcons.fileText, LucideIcons.fileText500)),
-  circleCheck((LucideIcons.circleCheck300, LucideIcons.circleCheck, LucideIcons.circleCheck500)),
-  history((LucideIcons.history300, LucideIcons.history, LucideIcons.history500)),
-  undo((LucideIcons.undo2300, LucideIcons.undo2, LucideIcons.undo2500)),
-  tablet((LucideIcons.tablet300, LucideIcons.tablet, LucideIcons.tablet500)),
-  bellOff((LucideIcons.bellOff300, LucideIcons.bellOff, LucideIcons.bellOff500));
+  general(Ico.slidersHorizontal),
+  reminders(Ico.bell),
+  sync(Ico.refresh),
+  conflicts(null, LucideIcons.gitCompare),
+  storage(null, LucideIcons.hardDrive),
+  agent(Ico.bot),
+  connectors(Ico.plug),
+  info(Ico.info),
+  lock(Ico.lock),
+  chevronRight(Ico.chevronRight),
+  chevronDown(Ico.chevronDown),
+  chevronLeft(Ico.chevronLeft),
+  wrench(Ico.wrench),
+  appWindow(null, LucideIcons.appWindow),
+  monitor(Ico.monitor),
+  server(Ico.server),
+  plus(Ico.plus),
+  pencil(Ico.pencil),
+  trash(Ico.trash),
+  terminal(Ico.terminal),
+  globe(Ico.globe),
+  key(Ico.keyRound),
+  sparkles(Ico.sparkles),
+  link(Ico.link),
+  folder(Ico.folder),
+  home(Ico.home),
+  check(Ico.check),
+  alert(Ico.circleAlert),
+  warn(Ico.triangleAlert),
+  laptop(Ico.laptop),
+  phone(Ico.smartphone),
+  feedback(null, LucideIcons.messageSquareWarning),
+  cloudOff(null, LucideIcons.cloudOff),
+  folderSync(null, LucideIcons.folderSync),
+  shieldCheck(Ico.shieldCheck),
+  fileText(Ico.page),
+  circleCheck(Ico.circleCheck),
+  history(Ico.history),
+  undo(Ico.undo),
+  tablet(Ico.tablet),
+  bellOff(Ico.bellOff);
 
-  const Sx(this.glyph);
-  final LucideGlyph glyph;
+  const Sx(this.ico, [this.lucide]);
+  final Ico? ico;
+  final IconData? lucide;
 }
 
 class SIcon extends StatelessWidget {
-  const SIcon(this.icon, {super.key, this.size = IconSize.sm, required this.color, this.stroke = SettingsIcon.stroke});
+  const SIcon(this.icon, {super.key, this.size = IconSize.sm, required this.color});
   final Sx icon;
   final IconSize size;
   final Color color;
-  final double stroke;
 
   @override
-  Widget build(BuildContext context) =>
-      LucideIcon(lucideWeight(icon.glyph, size.px, stroke), size: size.px, color: color);
+  Widget build(BuildContext context) => switch (icon.ico) {
+        final ico? => Icon20(ico, size: size, color: color),
+        null => Icon(icon.lucide, size: size.px, color: color),
+      };
 }
 
 // ---------------------------------------------------------------------------
