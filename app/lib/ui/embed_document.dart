@@ -97,7 +97,7 @@ class _EmbedDocumentState extends State<EmbedDocument>
             padding: const EdgeInsets.symmetric(
               horizontal: Layout.blockPaddingX,
             ),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: isBackgroundColor(color)
                   ? paletteBackground(color, context.colors)
                   : null,

@@ -10,7 +10,7 @@ class ScratchAppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
+    child: BlockClip(
       borderRadius: Radii.ctl,
       child: Image.asset(
         'assets/icons/app_icon_64.png',

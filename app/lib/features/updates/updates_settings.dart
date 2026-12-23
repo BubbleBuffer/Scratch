@@ -173,7 +173,7 @@ class UpdateRailRow extends StatelessWidget {
                   Container(
                     width: Sizes.dot,
                     height: Sizes.dot,
-                    decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(Radii.sm)),
+                    decoration: BlockDecoration(color: c.accent, borderRadius: BorderRadius.circular(Radii.sm)),
                   ),
                   const Gap(Space.md),
                   Expanded(

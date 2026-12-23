@@ -158,7 +158,7 @@ class OpenChip extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(minHeight: m ? DbOpenChip.heightTouch : DbOpenChip.height),
         padding: EdgeInsets.symmetric(horizontal: Space.xs),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           borderRadius: BorderRadius.circular(Radii.sm),
           boxShadow: c.shadowSmall,
@@ -169,7 +169,7 @@ class OpenChip extends StatelessWidget {
             Container(
               width: DbOpenChip.glyph.width,
               height: DbOpenChip.glyph.height,
-              decoration: BoxDecoration(border: Border.all(color: c.iconTertiary, width: Stroke.hair), borderRadius: BorderRadius.circular(Radii.sm)),
+              decoration: BlockDecoration(border: Border.all(color: c.iconTertiary, width: Stroke.hair), borderRadius: BorderRadius.circular(Radii.sm)),
               alignment: Alignment.centerRight,
               child: Container(width: DbOpenChip.glyphPane, color: c.iconTertiary),
             ),

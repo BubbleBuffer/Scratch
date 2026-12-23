@@ -497,7 +497,7 @@ class _TimelineViewState extends State<TimelineView> {
               onHorizontalDragEnd: (_) => _end(e),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: eventPillFill(c, a.store.resolvedSpaceColor),
                   borderRadius: Radii.pill,
                   boxShadow: c.cardShadow(

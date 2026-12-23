@@ -532,7 +532,7 @@ class DatabaseViewState extends State<DatabaseView> {
     final c = context.colors;
     final ink = c.accentInk;
     const r =Radii.ctl;
-    return ClipRRect(
+    return BlockClip(
       borderRadius: r,
       child: ColoredBox(
         color: c.accent,
@@ -806,7 +806,7 @@ class _ViewsSheet extends StatelessWidget {
       key: const ValueKey('views-sheet'),
       height: height,
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
         boxShadow: c.shadowMenu,
@@ -815,7 +815,7 @@ class _ViewsSheet extends StatelessWidget {
         const Gap(Space.sm),
         Center(
           child: Container(
-              width: Sizes.grabWidth, height: Sizes.grabHeight, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(Radii.sm))),
+              width: Sizes.grabWidth, height: Sizes.grabHeight, decoration: BlockDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(Radii.sm))),
         ),
         SizedBox(
           height: Db.sheetHeader,
@@ -844,7 +844,7 @@ class _ViewsSheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: Space.lg),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Container(
-                decoration: BoxDecoration(color: c.bgPrimary, borderRadius: Radii.panel),
+                decoration: BlockDecoration(color: c.bgPrimary, borderRadius: Radii.panel),
                 clipBehavior: Clip.antiAlias,
                 child: Column(children: [
                   for (var i = 0; i < views.length; i++) ...[
@@ -877,7 +877,7 @@ class _ViewsSheet extends StatelessWidget {
               ),
               const Gap(Space.lg),
               Container(
-                decoration: BoxDecoration(color: c.bgPrimary, borderRadius: Radii.panel),
+                decoration: BlockDecoration(color: c.bgPrimary, borderRadius: Radii.panel),
                 clipBehavior: Clip.antiAlias,
                 child: Builder(
                   builder: (b) => Hover(

@@ -127,7 +127,7 @@ class _ConflictToastState extends State<_ConflictToast> {
           child: Container(
             key: const ValueKey('conflict-toast'),
             padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.rail,
               borderRadius: BorderRadius.circular(Radii.lg),
               boxShadow: ToastShadow.lift,

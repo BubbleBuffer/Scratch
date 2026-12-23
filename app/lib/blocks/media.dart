@@ -52,7 +52,7 @@ class EmptyMediaRow extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: MediaBlock.emptyRow),
         padding: const EdgeInsets.symmetric(horizontal: Space.md),
-        decoration: BoxDecoration(color: c.bgHover, borderRadius: BorderRadius.circular(Radii.sm)),
+        decoration: BlockDecoration(color: c.bgHover, borderRadius: BorderRadius.circular(Radii.sm)),
         child: Row(children: [
           IconX(icon, size: IconSize.xl.px, color: c.iconSecondary),
           const Gap(Space.md),

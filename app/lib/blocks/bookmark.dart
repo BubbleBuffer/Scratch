@@ -50,7 +50,7 @@ class _Card extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: BookmarkCard.minHeight),
         padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           border: Border.all(color: c.border),
           borderRadius: BorderRadius.circular(Radii.lg),
         ),

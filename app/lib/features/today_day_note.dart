@@ -249,7 +249,7 @@ class _DayNoteState extends State<_DayNote> {
       child: Container(
         key: const ValueKey('today-note-card'),
         padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           borderRadius: Radii.panel,
           border: Border.all(color: c.border),

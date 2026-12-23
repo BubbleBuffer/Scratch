@@ -548,7 +548,7 @@ class _TableViewState extends State<_TableView> {
     // The layout runs inside the border, so the width it reads is the width
     // the table gets (the border's 1 px a side is already taken off).
     return Container(
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         border: Border.all(color: c.border),
         borderRadius: BorderRadius.circular(Radii.sm),
       ),

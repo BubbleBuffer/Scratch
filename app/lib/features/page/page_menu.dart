@@ -193,7 +193,7 @@ class _PageMenuState extends State<PageMenu> {
                 child: Semantics(label: name, button: true, selected: meta?.color == name, child: Container(
                   width: (m ? ControlSize.xl : ControlSize.md).height, height: (m ? ControlSize.xl : ControlSize.md).height,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  decoration: BlockDecoration(
                     borderRadius: BorderRadius.circular(Radii.md),
                     border: meta?.color == name ? Border.all(color: c.accent) : null,
                   ),

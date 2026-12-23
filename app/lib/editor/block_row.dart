@@ -209,12 +209,12 @@ class BlockRowState extends State<BlockRow>
     }
 
     box = Container(
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(Radii.sm),
       ),
       foregroundDecoration: selected || ed.highlightedBlocks.contains(n.id)
-          ? BoxDecoration(
+          ? BlockDecoration(
               color: c.bgSelectedBlock,
               borderRadius: BorderRadius.circular(Radii.sm),
             )
@@ -287,7 +287,7 @@ class BlockRowState extends State<BlockRow>
                       child: tone == null
                           ? box
                           : DecoratedBox(
-                              decoration: BoxDecoration(
+                              decoration: BlockDecoration(
                                 color: tone,
                                 borderRadius: BorderRadius.circular(Radii.sm),
                               ),

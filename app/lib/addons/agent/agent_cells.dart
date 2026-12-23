@@ -26,7 +26,7 @@ class _CodeCellRowState extends State<CodeCellRow> {
       CellStatus.failed => ('Failed', c.dangerBg),
     };
     return Container(
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         border: Border.all(color: c.border),
         borderRadius: Radii.field,
       ),
@@ -68,7 +68,7 @@ class _CodeCellRowState extends State<CodeCellRow> {
                       horizontal: Space.xs,
                       vertical: Space.hair,
                     ),
-                    decoration: BoxDecoration(
+                    decoration: BlockDecoration(
                       color: bg,
                       borderRadius: Radii.pill,
                     ),

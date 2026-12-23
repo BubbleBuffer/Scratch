@@ -698,7 +698,7 @@ class _DayCellState extends State<_DayCell> {
                     ? Container(
                         constraints: const BoxConstraints(minWidth: DbCalendar.dayLabel, minHeight: DbCalendar.dayLabel),
                         padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                        decoration: BoxDecoration(
+                        decoration: BlockDecoration(
                           color: c.textPrimary,
                           borderRadius: Radii.pill,
                         ),
@@ -819,7 +819,7 @@ class _EntryChip extends StatelessWidget {
     return Container(
       height: DbCalendar.bar,
       padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: color,
         borderRadius: Radii.pill,
         boxShadow: c.cardShadow(

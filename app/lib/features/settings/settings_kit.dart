@@ -407,7 +407,7 @@ class _HelpButtonState extends State<_HelpButton> {
             child: Container(
               width: s,
               height: s,
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: widget.open ? c.bgSecondary : null,
                 borderRadius: BorderRadius.circular(Radii.md),
                 border: _focus.hasFocus ? Border.all(color: c.focus, width: Stroke.bold) : null,
@@ -435,7 +435,7 @@ class _HelpNote extends StatelessWidget {
       margin: const EdgeInsets.only(top: Space.sm),
       constraints: const BoxConstraints(maxWidth: SettingsSize.help),
       padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.sm),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         border: Border(left: BorderSide(color: c.moss, width: Stroke.seam)),
         borderRadius: const BorderRadius.only(
@@ -490,7 +490,7 @@ class SScope extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.hair),
-      decoration: BoxDecoration(borderRadius: Radii.pill, border: Border.all(color: c.border)),
+      decoration: BlockDecoration(borderRadius: Radii.pill, border: Border.all(color: c.border)),
       child: Text(text, style: ts(context.type.uiSmall, c.textTertiary)),
     );
   }
@@ -577,7 +577,7 @@ class SSwitch extends StatelessWidget {
               duration: motion.fast,
               width: w,
               height: h,
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: on ? c.moss : c.bgSecondary,
                 borderRadius: BorderRadius.circular(Radii.md),
                 border: Border.all(color: on ? c.moss : c.borderStrong),
@@ -591,7 +591,7 @@ class SSwitch extends StatelessWidget {
                   child: Container(
                     width: k,
                     height: k,
-                    decoration: BoxDecoration(
+                    decoration: BlockDecoration(
                       color: c.bgPrimary,
                       border: Border.all(color: on ? c.moss : c.borderStrong),
                       borderRadius: SettingsSwitch.knobCorners,
@@ -806,7 +806,7 @@ class SSegmented<T> extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.all(Space.hair),
-      decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.ctl, border: Border.all(color: c.borderStrong)),
+      decoration: BlockDecoration(color: c.bgSecondary, borderRadius: Radii.ctl, border: Border.all(color: c.borderStrong)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         for (final o in options)
           Semantics(
@@ -985,7 +985,7 @@ class _STextFieldState extends State<STextField> {
       child: Container(
         constraints: BoxConstraints(minHeight: m ? SettingsSize.controlTouch : SettingsSize.field),
         padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           borderRadius: Radii.field,
           border: Border.all(color: _focus.hasFocus ? c.focus : c.borderStrong, width: _focus.hasFocus ? Stroke.bold : Stroke.hair),
@@ -1021,7 +1021,7 @@ class SEditor extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: Space.md),
       padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.lg),
-      decoration: BoxDecoration(color: c.bgPrimary, borderRadius: Radii.field, border: Border.all(color: c.accent)),
+      decoration: BlockDecoration(color: c.bgPrimary, borderRadius: Radii.field, border: Border.all(color: c.accent)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: ts(context.type.ui, c.textPrimary, weight: Weight.strong)),
         if (desc != null) ...[const Gap(Space.xxs), Text(desc!, style: sDesc(context))],
@@ -1045,7 +1045,7 @@ class SList extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      decoration: BoxDecoration(color: c.bgPrimary, borderRadius: Radii.field, border: Border.all(color: c.border)),
+      decoration: BlockDecoration(color: c.bgPrimary, borderRadius: Radii.field, border: Border.all(color: c.border)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < children.length; i++)
@@ -1087,7 +1087,7 @@ class SItem extends StatelessWidget {
           Container(
             width: SettingsSize.tile,
             height: SettingsSize.tile,
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.bgSecondary,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(Radii.md),
@@ -1165,7 +1165,7 @@ class SStatus extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, 0),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: bg,
         borderRadius: Radii.pill,
         border: kind == SStatusKind.off ? Border.all(color: c.border) : null,
@@ -1189,7 +1189,7 @@ class STag extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.hair),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(Radii.sm), border: Border.all(color: c.border)),
+      decoration: BlockDecoration(borderRadius: BorderRadius.circular(Radii.sm), border: Border.all(color: c.border)),
       child: Text(text, style: ts(context.type.caption, c.textSecondary, weight: Weight.strong)),
     );
   }
@@ -1207,7 +1207,7 @@ class SEmpty extends StatelessWidget {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xl),
-      decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.field),
+      decoration: BlockDecoration(color: c.bgSecondary, borderRadius: Radii.field),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SIcon(icon, size: IconSize.xl, color: c.textTertiary),
         const Gap(Space.sm),
@@ -1244,7 +1244,7 @@ class SNotice extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: Space.md),
       padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, Space.md),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         border: Border(left: BorderSide(color: rule, width: Stroke.seam)),
         borderRadius: const BorderRadius.only(
@@ -1280,12 +1280,12 @@ class SStatusCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: Space.lg),
       padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.lg),
-      decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.panel, border: Border.all(color: c.border)),
+      decoration: BlockDecoration(color: c.bgSecondary, borderRadius: Radii.panel, border: Border.all(color: c.border)),
       child: Row(children: [
         Container(
           width: SettingsSize.checkTile,
           height: SettingsSize.checkTile,
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: ok ? c.okBg : c.bgPrimary,
             border: ok ? null : Border.all(color: c.border),
             borderRadius: const BorderRadius.only(
@@ -1394,7 +1394,7 @@ class _SCopyLineState extends State<SCopyLine> {
     return Container(
       constraints: const BoxConstraints(minHeight: SettingsSize.field),
       padding: const EdgeInsets.fromLTRB(Space.md, Space.hair, Space.hair, Space.hair),
-      decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.field, border: Border.all(color: c.border)),
+      decoration: BlockDecoration(color: c.bgSecondary, borderRadius: Radii.field, border: Border.all(color: c.border)),
       child: Row(children: [
         if (widget.label != null) ...[
           Text(widget.label!, style: ts(context.type.ui, c.textSecondary, weight: Weight.display)),
@@ -1441,7 +1441,7 @@ class SPanel extends StatelessWidget {
     final statusText = Text(status, style: ts(context.type.uiSmall, c.textSecondary, weight: Weight.strong));
     return Container(
       margin: const EdgeInsets.only(top: Space.lg),
-      decoration: BoxDecoration(color: c.bgPrimary, borderRadius: Radii.field, border: Border.all(color: c.border)),
+      decoration: BlockDecoration(color: c.bgPrimary, borderRadius: Radii.field, border: Border.all(color: c.border)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
@@ -1457,7 +1457,7 @@ class SPanel extends StatelessWidget {
               Container(
                 width: SettingsSize.tile,
                 height: SettingsSize.tile,
-                decoration: BoxDecoration(color: c.bgSecondary, borderRadius: BorderRadius.circular(Radii.lg)),
+                decoration: BlockDecoration(color: c.bgSecondary, borderRadius: BorderRadius.circular(Radii.lg)),
                 alignment: Alignment.center,
                 child: SIcon(icon, color: c.textSecondary),
               ),

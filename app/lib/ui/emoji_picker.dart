@@ -137,7 +137,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
                   width: ControlSize.sm.height,
                   height: ControlSize.sm.height,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  decoration: BlockDecoration(
                     border: Border.all(color: c.border),
                     borderRadius: Radii.ctl,
                   ),

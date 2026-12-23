@@ -149,7 +149,7 @@ class ShortItemCard extends StatelessWidget {
       child: Semantics(
       label:
           '${item.title}${item.done ? ', done' : ''}${overdue ? ', overdue' : ''}',
-      child: ClipRRect(
+      child: BlockClip(
         borderRadius: Radii.ctl,
         child: Stack(
           children: [

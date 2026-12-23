@@ -470,7 +470,7 @@ Widget _dot(BuildContext context) {
   return Container(
     width: SpaceMark.size,
     height: SpaceMark.size,
-    decoration: BoxDecoration(
+    decoration: BlockDecoration(
       color: spaceColor('apricot', c.dark ? Brightness.dark : Brightness.light),
       borderRadius: BorderRadius.circular(Radii.sm),
     ),
@@ -489,7 +489,7 @@ class ConflictCount extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: Sizes.pill),
       padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-      decoration: BoxDecoration(color: patch?.fill ?? c.accent, borderRadius: Radii.pill),
+      decoration: BlockDecoration(color: patch?.fill ?? c.accent, borderRadius: Radii.pill),
       child: Text('$count', textAlign: TextAlign.center, style: ts(context.type.uiSmall, patch?.ink ?? c.accentInk, weight: Weight.strong)),
     );
   }
@@ -527,7 +527,7 @@ class _ConflictRowsState extends State<ConflictRows> with _PageTitles {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
     }
     return Container(
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgPrimary,
         border: Border.all(color: c.border),
         borderRadius: BorderRadius.circular(Radii.sheet),

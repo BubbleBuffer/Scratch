@@ -837,7 +837,7 @@ class _SearchTrigger extends StatelessWidget {
         child: Container(
           height: Layout.sidebarRowHeight,
           padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             borderRadius: Radii.ctl,
             border: Border.all(color: c.border),
           ),
@@ -972,7 +972,7 @@ class _DropIndicator extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.hair),
               child: DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: BlockDecoration(
                   color: c.bgSelectedBlock,
                   borderRadius: BorderRadius.circular(Radii.md),
                 ),
@@ -1062,7 +1062,7 @@ class _ProposalsRow extends StatelessWidget {
                     horizontal: Space.xs,
                     vertical: Space.hair,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: BlockDecoration(
                     color: c.accent,
                     borderRadius: Radii.pill,
                   ),

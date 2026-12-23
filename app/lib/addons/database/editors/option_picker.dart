@@ -188,7 +188,7 @@ class _OptionPickerState extends State<OptionPicker> {
         Container(
           constraints: const BoxConstraints(minHeight: Db.optionRow),
         padding: const EdgeInsets.fromLTRB(Space.xs, Space.xxs, Space.xs, Space.xxs),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgSecondary,
           borderRadius: Radii.field,
           border: Border.all(color: c.borderTranslucent),
@@ -314,7 +314,7 @@ class _OptionEditorState extends State<OptionEditor> {
             leading: Container(
               width: Db.swatch,
               height: Db.swatch,
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: c.tag(col).bg,
                 borderRadius: BorderRadius.circular(Radii.sm),
                 border: Border.all(color: c.borderTranslucent),

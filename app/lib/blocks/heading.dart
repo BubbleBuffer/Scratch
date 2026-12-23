@@ -130,7 +130,7 @@ class HeadingProgressBar extends StatelessWidget {
               spaceColor('moss', Brightness.light)!;
     return Semantics(
       label: '${progress.done} of ${progress.total} tasks done',
-      child: ClipRRect(
+      child: BlockClip(
         borderRadius: Radii.pill,
         child: ColoredBox(
           color: c.border,

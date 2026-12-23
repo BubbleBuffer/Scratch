@@ -298,7 +298,7 @@ class _QueryPanelState extends State<QueryPanel> {
     }
     return Container(
       key: const ValueKey('query-panel'),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgPrimary,
         border: Border.all(color: c.border),
         borderRadius: Radii.panel,

@@ -153,7 +153,7 @@ class _TemplateTopState extends State<_TemplateTop> {
       key: const ValueKey('template-banner'),
       margin: const EdgeInsets.only(top: Space.xxs),
       padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: BorderRadius.circular(Radii.md),
       ),

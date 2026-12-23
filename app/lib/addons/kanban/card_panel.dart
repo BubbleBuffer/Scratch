@@ -504,7 +504,7 @@ class _ChoiceRowState extends State<_ChoiceRow> {
           cursor: SystemMouseCursors.click,
           child: DecoratedBox(
             position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               borderRadius: Radii.field,
               border: Border.all(
                 color: _highlight ? c.focus : kTransparent,

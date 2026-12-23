@@ -96,7 +96,7 @@ class LayoutGrid extends StatelessWidget {
             radius: Radii.md,
             child: Container(
               constraints: const BoxConstraints(minHeight: Db.layoutTile),
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 border: Border.all(color: sel ? c.accent : c.border, width: sel ? Stroke.regular : Stroke.hair),
                 borderRadius: BorderRadius.circular(Radii.md),
               ),

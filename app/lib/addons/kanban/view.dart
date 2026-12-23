@@ -667,7 +667,7 @@ class _CardShellState extends State<_CardShell> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           borderRadius: Radii.panel,
           border: Border.all(color: c.border),

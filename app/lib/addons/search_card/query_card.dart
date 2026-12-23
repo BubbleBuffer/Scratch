@@ -200,7 +200,7 @@ class _QueryCardState extends State<QueryCard> {
       },
       child: Container(
         key: ValueKey('query-card-${widget.block.node.id}'),
-        decoration: BoxDecoration(
+        decoration: BlockDecoration(
           color: c.bgPrimary,
           border: Border.all(color: c.border),
           borderRadius: Radii.panel,

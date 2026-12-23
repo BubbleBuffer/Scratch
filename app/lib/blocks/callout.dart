@@ -25,7 +25,7 @@ Widget _decorate(BlockContext b, Widget text) {
   );
   final paper = Container(
     key: ValueKey('callout-${n.id}'),
-    decoration: BoxDecoration(
+    decoration: BlockDecoration(
       color: plain ? b.colors.bgPrimary : calloutFill(n.color, b.colors),
       border: plain ? Border.all(color: b.colors.border) : null,
       borderRadius: Radii.panel,
@@ -77,7 +77,7 @@ Widget _decorate(BlockContext b, Widget text) {
         width: Stroke.seam,
         child: IgnorePointer(
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: patch.fill,
               borderRadius: BorderRadius.circular(Radii.sm),
             ),

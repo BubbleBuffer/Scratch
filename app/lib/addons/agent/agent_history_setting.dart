@@ -158,7 +158,7 @@ class _Segments extends StatelessWidget {
         );
     return Container(
       padding: const EdgeInsets.all(Space.hair),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: BorderRadius.circular(Radii.md + 2),
       ),

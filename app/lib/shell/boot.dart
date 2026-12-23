@@ -363,7 +363,7 @@ class _Boot extends StatelessWidget {
           Text(frac < 1 ? '$done of $total pages' : 'Building the index…',
               style: ts(ty.ui, c.textSecondary, weight: Weight.regular)),
           const Gap(Space.lg),
-          ClipRRect(
+          BlockClip(
             borderRadius: BorderRadius.circular(Radii.sm),
             child: SizedBox(
               height: Space.xxs,

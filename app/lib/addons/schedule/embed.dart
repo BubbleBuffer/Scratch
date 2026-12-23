@@ -72,7 +72,7 @@ class _ScheduleEmbedCardState extends State<ScheduleEmbedCard> {
           onTap: () => openPage(context, widget.pageId, ''),
           child: Container(
             padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
+            decoration: BlockDecoration(
               color: c.bgSecondary,
               borderRadius: Radii.panel,
               border: Border.all(color: c.border),

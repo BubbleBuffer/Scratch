@@ -105,12 +105,12 @@ class _ScratchChatPaneState extends State<ScratchChatPane> {
     final pad = panel ? Space.md : Space.xxl;
     final title = widget.title;
     return Container(
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgPrimary,
         borderRadius: Radii.panel,
         boxShadow: panel ? null : c.seam,
       ),
-      child: ClipRRect(
+      child: BlockClip(
         borderRadius: Radii.panel,
         child: BbThemeScope(
           brightness: c.dark ? Brightness.dark : Brightness.light,
@@ -213,12 +213,12 @@ class _ShellState extends State<_Shell> {
         final signIn = store.requiresHubSignIn;
         final pad = widget.panel ? Space.md : Space.xxl;
         return Container(
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: c.bgPrimary,
             borderRadius: Radii.panel,
             boxShadow: widget.panel ? null : c.seam,
           ),
-          child: ClipRRect(
+          child: BlockClip(
             borderRadius: Radii.panel,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

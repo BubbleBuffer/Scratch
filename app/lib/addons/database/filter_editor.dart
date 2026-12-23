@@ -459,7 +459,7 @@ class _AdvancedFilter extends StatelessWidget {
       } else {
         body = Container(
           padding: const EdgeInsets.all(Space.xs),
-          decoration: BoxDecoration(
+          decoration: BlockDecoration(
             color: context.colors.bgHover,
             borderRadius: BorderRadius.circular(Radii.md),
           ),

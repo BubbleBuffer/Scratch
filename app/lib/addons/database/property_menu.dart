@@ -285,7 +285,7 @@ class _PropertyMenuState extends State<PropertyMenu> {
         Container(
           width: ControlSize.sm.height,
           height: ControlSize.sm.height,
-          decoration: BoxDecoration(border: Border.all(color: context.colors.borderTranslucent), borderRadius: BorderRadius.circular(Radii.md)),
+          decoration: BlockDecoration(border: Border.all(color: context.colors.borderTranslucent), borderRadius: BorderRadius.circular(Radii.md)),
           child: Center(child: DbIcon(propIcon(def), size: IconSize.sm.px, color: context.colors.iconSecondary)),
         ),
         const Gap(Space.xs),

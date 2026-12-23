@@ -319,7 +319,7 @@ class _FingerprintBoxState extends State<FingerprintBox> {
       },
       child: Container(
         padding: EdgeInsets.fromLTRB(Space.md, Space.xs, widget.copy ? Space.xxs : Space.md, Space.xs),
-        decoration: BoxDecoration(color: c.bgSecondary, borderRadius: Radii.field, border: Border.all(color: c.borderSubtle)),
+        decoration: BlockDecoration(color: c.bgSecondary, borderRadius: Radii.field, border: Border.all(color: c.borderSubtle)),
         child: Row(children: [
           Expanded(
             child: SelectableRegion(

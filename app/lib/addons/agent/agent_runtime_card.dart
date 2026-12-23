@@ -183,7 +183,7 @@ class RuntimePackageCard extends StatelessWidget {
         compact ? 'agent-runtime-card-compact' : 'agent-runtime-card',
       ),
       padding: EdgeInsets.symmetric(horizontal: Space.md, vertical: compact ? Space.xs : Space.md),
-      decoration: BoxDecoration(
+      decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: Radii.panel,
         border: Border.all(color: failed != null ? c.dangerBg : c.border),

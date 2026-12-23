@@ -68,7 +68,7 @@ class _ImageViewState extends State<_ImageView> {
           child: SizedBox(
             width: w,
             child: Stack(children: [
-              ClipRRect(borderRadius: BorderRadius.circular(Radii.lg), child: image),
+              BlockClip(borderRadius: BorderRadius.circular(Radii.lg), child: image),
               if (handles) ...[
                 _handle(left: true, full: full, w: w),
                 _handle(left: false, full: full, w: w),
@@ -123,7 +123,7 @@ class _ImageViewState extends State<_ImageView> {
             child: Container(
               width: MediaBlock.grip,
               height: MediaBlock.gripHeight,
-              decoration: BoxDecoration(
+              decoration: BlockDecoration(
                 color: MediaBlock.gripShade,
                 borderRadius: const BorderRadius.all(MediaBlock.gripRadius),
                 border: Border.all(color: c.bgPrimary.withValues(alpha: Alpha.strong)),
