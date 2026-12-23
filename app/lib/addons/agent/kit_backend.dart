@@ -483,6 +483,14 @@ class ScratchKitBackend implements kit.AgentBackend {
   ) => Future.error(_readOnly(kit.KitCapability.answerChildQuestion));
 
   @override
+  Future<void> actOnPanel(
+    String chatId,
+    String panelId,
+    String control,
+    Object? value,
+  ) => Future.error(_readOnly(kit.KitCapability.panels));
+
+  @override
   Future<void> rename(String chatId, String title) async {
     final c = _need(kit.KitCapability.rename);
     await c.renameSession(chatId, title);
