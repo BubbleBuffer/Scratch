@@ -10,5 +10,5 @@ abstract final class BoardSize {
 
   /// The kanban card panel's fact labels, and the runner picker with its
   /// runner tile.
-  static const double factLabel = 72, runnerPicker = 300, runnerTile = 30;
+  static const double factLabel = 72, runnerPicker = 304, runnerTile = 30;
 }
