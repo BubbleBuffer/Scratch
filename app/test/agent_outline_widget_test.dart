@@ -3,7 +3,8 @@
 // sections. Goldens for the folded card and the contents, in both themes.
 // Baselines live under goldens/outline and are made with --update-goldens.
 
-import 'package:bb_ui/chat.dart' show AnchoredList, OutlineFlash;
+import 'package:bb_ui/chat.dart'
+    show AnchoredList, OutlineFlash, TranscriptList;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/api.dart';
@@ -374,8 +375,8 @@ void main() {
       findsNothing,
     );
     expect(
-      find.descendant(of: screen, matching: find.byType(AnchoredList)),
-      findsNothing,
+      find.descendant(of: screen, matching: find.byType(TranscriptList)),
+      findsOneWidget,
     );
     expect(store.pendingAnchor, isNull);
     expect(tester.takeException(), isNull);
@@ -407,9 +408,9 @@ void main() {
     expect(
       find.descendant(
         of: key('dock-chat'),
-        matching: find.byType(AnchoredList),
+        matching: find.byType(TranscriptList),
       ),
-      findsNothing,
+      findsOneWidget,
     );
     expect(store.pendingAnchor, isNull);
     expect(tester.takeException(), isNull);
