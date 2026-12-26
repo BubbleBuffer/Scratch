@@ -8,10 +8,11 @@ import '../core/debounce.dart';
 
 import 'dart:async';
 
+import 'package:bb_files/bb_files.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../core/file_dialogs.dart';
+import '../core/files.dart';
 import '../core/vault.dart';
 import '../shell/page_stack.dart';
 import '../state/app_state.dart';
@@ -29,7 +30,7 @@ Future<T?> _show<T>(BuildContext context, Rect? anchor, Widget Function(BuildCon
 Future<String> addPickedAttachment(Vault vault, PickedFile f) async {
   final path = f.path;
   if (path != null) return vault.run((v) => v.addAttachmentFromPath(path: path), writes: true);
-  final bytes = await f.bytes();
+  final bytes = await f.readAll();
   return vault.run((v) => v.addAttachmentBytes(name: f.name, bytes: bytes), writes: true);
 }
 
@@ -37,31 +38,26 @@ Future<String> addPickedAttachment(Vault vault, PickedFile f) async {
 /// vault's attachments. Completes with the attachment id.
 Future<String?> pickAttachment(BuildContext context, Rect? anchor, {required bool image}) {
   final vault = context.app.vault;
-  final dialogs = FileDialogs.instance;
   return _show<String>(
     context,
     anchor,
     (ctx) => _FieldPicker(
       key: const ValueKey('attachment-picker'),
       tab: 'Upload',
-      placeholder: dialogs.available
-          ? 'Or paste a file path…'
-          : (image ? 'Path to an image file…' : 'Path to a file…'),
+      placeholder: 'Or paste a file path…',
       button: image ? 'Upload image' : 'Upload file',
       hint: 'Copies the file into this vault.',
-      onChoose: !dialogs.available
-          ? null
-          : () async {
-              final files = await dialogs.pickFiles(title: image ? 'Upload image' : 'Upload file', images: image);
-              if (files.isEmpty) return null;
-              try {
-                final id = await addPickedAttachment(vault, files.first);
-                if (ctx.mounted) Navigator.of(ctx).pop(id);
-                return null;
-              } catch (e) {
-                return 'Could not add the file.';
-              }
-            },
+      onChoose: () async {
+        final file = await appFiles.pick(kinds: [if (image) FileKind.images], confirm: 'Upload');
+        if (file == null) return null;
+        try {
+          final id = await addPickedAttachment(vault, file);
+          if (ctx.mounted) Navigator.of(ctx).pop(id);
+          return null;
+        } catch (e) {
+          return 'Could not add the file.';
+        }
+      },
       onSubmit: (path) async {
         final p = path.trim().replaceAll('"', '');
         if (p.isEmpty) return 'Enter a file path.';
@@ -178,6 +174,7 @@ class _FieldPickerState extends State<_FieldPicker> {
           key: const ValueKey('picker-submit'),
           label: widget.button,
           intent: const _SubmitFieldPickerIntent(),
+          expand: true,
         ),
       ),
     );

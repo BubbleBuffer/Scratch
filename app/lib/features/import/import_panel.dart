@@ -11,14 +11,17 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bb_files/bb_files.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import '../../core/models.dart';
 import '../../core/vault.dart';
 import '../../state/app_state.dart';
 import '../../ui/icon_x.dart';
 import '../../ui/ui.dart';
+
+const _markdown = FileKind('Markdown', ['md', 'markdown']);
 
 /// Imports a markdown folder (into [parent], or at the top level).
 Future<void> showImport(BuildContext context, {String? parent}) => _show(
@@ -100,7 +103,7 @@ class _PathDialog extends StatelessWidget {
 }
 
 Widget _pathField(BuildContext context, Key key, TextEditingController ctl, FocusNode focus, String placeholder,
-    VoidCallback onSubmit, {Key? chooseKey, Intent? chooseIntent}) {
+    VoidCallback onSubmit, {required Key chooseKey, required Intent chooseIntent}) {
   final field = Field(
     fieldKey: key,
     controller: ctl,
@@ -109,7 +112,6 @@ Widget _pathField(BuildContext context, Key key, TextEditingController ctl, Focu
     placeholder: placeholder,
     onSubmitted: (_) => onSubmit(),
   );
-  if (chooseIntent == null) return field;
   return Row(children: [
     Expanded(child: field),
     const Gap(Space.sm),
@@ -163,14 +165,13 @@ class _ImportPanelState extends State<ImportPanel> {
   /// the system dialog and imports it.
   Future<void> _choose() async {
     if (_busy) return;
-    final d = FileDialogs.instance;
-    if (d.folders) {
-      final dir = await d.pickFolder(title: 'Import a folder of Markdown files');
+    if (appFiles.pickFolder case final pickFolder?) {
+      final dir = await pickFolder(confirm: 'Import');
       if (dir == null || !mounted) return;
       _ctl.text = dir;
       return _run();
     }
-    final files = await d.pickFiles(title: 'Import Markdown files', multiple: true, extensions: const ['md', 'markdown']);
+    final files = await appFiles.pickMany(kinds: const [_markdown], confirm: 'Import');
     if (files.isEmpty || !mounted) return;
     setState(() {
       _busy = true;
@@ -181,7 +182,7 @@ class _ImportPanelState extends State<ImportPanel> {
       tmp = await Directory.systemTemp.createTemp('notes_import_');
       for (final f in files) {
         final name = safeFileName(f.name);
-        await File('${tmp.path}${Platform.pathSeparator}$name').writeAsBytes(await f.bytes());
+        await File('${tmp.path}${Platform.pathSeparator}$name').writeAsBytes(await f.readAll());
       }
     } catch (e) {
       if (mounted) {
@@ -254,7 +255,7 @@ class _ImportPanelState extends State<ImportPanel> {
         child: _PathDialog(
           icon: Ix.import,
           title: 'Import',
-          hint: FileDialogs.instance.available && !FileDialogs.instance.folders
+          hint: appFiles.pickFolder == null
               // Choose picks files here; a typed folder path still works.
               ? (widget.parent == null
                   ? 'Import Markdown files (for example from an Obsidian vault) as pages.'
@@ -264,7 +265,7 @@ class _ImportPanelState extends State<ImportPanel> {
                   : 'Import a folder of Markdown files as pages inside this page.'),
           field: _pathField(context, const ValueKey('import-path'), _ctl, _focus, 'Path to a folder…', _run,
               chooseKey: const ValueKey('import-choose'),
-              chooseIntent: FileDialogs.instance.available ? const _ChooseImportIntent() : null),
+              chooseIntent: const _ChooseImportIntent()),
           button: const Button.primary(
             key: ValueKey('import-run'),
             label: 'Import',
@@ -338,8 +339,8 @@ class _ExportPanelState extends State<ExportPanel> {
     setState(() => _busy = true);
     try {
       final markdown = await pageToMarkdown(context.app.vault, widget.pageId);
-      final where = await FileDialogs.instance
-          .saveFile(name: name, bytes: utf8.encode(markdown), title: 'Export as Markdown', extension: 'md');
+      final saved = await appFiles.save(name, utf8.encode(markdown), kind: _markdown);
+      final where = saved == null ? null : saved.path ?? name;
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -410,7 +411,7 @@ class _ExportPanelState extends State<ExportPanel> {
           hint: 'Writes this page as Markdown with its metadata and body.',
           field: _pathField(context, const ValueKey('export-path'), _ctl, _focus, 'Path to a .md file…', _run,
               chooseKey: const ValueKey('export-choose'),
-              chooseIntent: FileDialogs.instance.available ? const _ChooseExportIntent() : null),
+              chooseIntent: const _ChooseExportIntent()),
           button: const Button.primary(
             key: ValueKey('export-run'),
             label: 'Export',

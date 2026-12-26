@@ -13,7 +13,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../ui/ui.dart';
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import 'agent_runner_settings.dart';
 import 'agent_store.dart';
 import 'host_relay_status.dart' show showMcpServers;
@@ -285,9 +285,7 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
   );
 
   Future<void> _pickFolder() async {
-    final path = await FileDialogs.instance.pickFolder(
-      title: 'Add a project folder',
-    );
+    final path = await appFiles.pickFolder!(confirm: 'Add');
     if (path == null || !mounted) return;
     _projectPath.text = path;
     if (_projectName.text.trim().isEmpty) {
@@ -457,7 +455,7 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
                       mono: true,
                     ),
                   ),
-                  if (FileDialogs.instance.folders) ...[
+                  if (appFiles.pickFolder != null) ...[
                     const Gap(Space.sm),
                     Button.secondary(
                       label: 'Browse…',

@@ -13,7 +13,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import '../../feedback/feedback_host.dart';
 import '../../state/app_state.dart';
 import '../../state/reminder_store.dart';
@@ -683,7 +683,7 @@ class _VaultBodyState extends State<VaultBody> {
 
   /// Picks the folder in the system dialog and uses it.
   Future<void> _choose(AppSettings s) async {
-    final dir = await FileDialogs.instance.pickFolder(title: 'Open a vault folder');
+    final dir = await appFiles.pickFolder!(confirm: 'Open');
     if (dir == null || !mounted) return;
     _path.text = dir;
     _use(s);
@@ -758,7 +758,7 @@ class _VaultBodyState extends State<VaultBody> {
                           onSubmitted: (_) => _use(s),
                         ),
                       ),
-                      if (FileDialogs.instance.folders) ...[
+                      if (appFiles.pickFolder != null) ...[
                         const Gap(Space.sm),
                         Button.secondary(label: 'Choose…', key: const ValueKey('vault-choose'), intent: Run(() => _choose(s))),
                       ],

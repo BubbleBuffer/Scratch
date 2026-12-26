@@ -4,9 +4,10 @@ import 'navigation.dart';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bb_files/bb_files.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import '../../state/app_state.dart';
 import '../../src/rust/api/agent.dart';
 import '../../ui/ui.dart';
@@ -171,16 +172,17 @@ class ReplayPlayback extends ChangeNotifier {
 Future<void> showReplayCommand(BuildContext context) async {
   if (!devReplayEnabled) return;
   final store = AgentStore.of(context.app);
-  final files = await FileDialogs.instance.pickFiles(
-    title: 'Replay chat live',
-    extensions: const ['sqlite'],
+  final file = await appFiles.pick(
+    kinds: const [
+      FileKind('Chat replay', ['sqlite']),
+    ],
+    confirm: 'Replay',
   );
-  if (!context.mounted || files.isEmpty) return;
-  final path = files.first.path;
-  if (path == null) return;
+  final path = file?.path;
+  if (!context.mounted || path == null) return;
   final delay = await showPickerSheet<int>(
     context,
-    (_) => _ReplaySpeedPicker(name: files.first.name),
+    (_) => _ReplaySpeedPicker(name: file!.name),
     desktopWidth: 440,
   );
   if (delay == null || !context.mounted) return;
