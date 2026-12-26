@@ -90,7 +90,7 @@ class FeedbackController {
       if (!context.mounted) return;
 
       final vault = app.vault;
-      final sent = redact(formatDiagnostics(diagnostics), secrets);
+      final sent = cleanReportText(formatDiagnostics(diagnostics), secrets);
       final saved = await _showSheet<bool>(
         context,
         (ctx) => FeedbackSheet(

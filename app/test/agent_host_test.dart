@@ -16,11 +16,11 @@ AppSettings syncsWith(String? url, String? token) => AppSettings()
 
 void main() {
   test('the hub counts only as an https:// hub with a device token', () {
-    final link = HubLink.of(syncsWith(' https://notes.example.com ', 'tok'));
+    final link = HubLink.of(syncsWith(' https://notes.example.com ', 'test-token'));
     expect(link?.url, 'https://notes.example.com');
-    expect(link?.token, 'tok');
-    expect(HubLink.of(syncsWith('HTTPS://notes.example.com', 'tok')), isNotNull);
-    expect(HubLink.of(syncsWith('http://192.168.0.5:47100', 'tok')), isNull);
+    expect(link?.token, 'test-token');
+    expect(HubLink.of(syncsWith('HTTPS://notes.example.com', 'test-token')), isNotNull);
+    expect(HubLink.of(syncsWith('http://192.168.0.5:47100', 'test-token')), isNull);
     expect(HubLink.of(syncsWith('https://notes.example.com', '')), isNull);
     expect(HubLink.of(syncsWith('https://notes.example.com', null)), isNull);
     expect(HubLink.of(syncsWith(null, null)), isNull);
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('the agent runs on the hub only when chosen and the hub is usable', () {
-    final hub = HubLink.of(syncsWith('https://notes.example.com', 'tok'));
+    final hub = HubLink.of(syncsWith('https://notes.example.com', 'test-token'));
     final both = [AgentHost.local, if (hub != null) AgentHost.hub];
     final local = [AgentHost.local];
     ResolvedAgentHost pick({AgentHost? device, AgentHost? vault, required List<AgentHost> usable}) =>

@@ -1,3 +1,4 @@
+import 'package:bb_app/bb_app.dart' show redacted;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/features/settings/settings_store.dart';
 import 'package:notes_app/feedback/log_buffer.dart';
@@ -84,14 +85,16 @@ void main() {
 
   group('body', () {
     test('is text paragraphs, then image, then code', () {
-      final blocks = _report().blocks;
+      // An attachment id is a hash; the filter must not take it for a key.
+      final id = 'a1' * 32;
+      final blocks = _report(screenshotId: id).blocks;
       expect(
         [for (final b in blocks) b.kind],
         ['paragraph', 'paragraph', 'image', 'code'],
       );
       expect(blocks[0].text, 'Hello');
       expect(blocks[1].text, 'world');
-      expect(blocks[2].target, 'attach-1');
+      expect(blocks[2].target, id);
       expect(blocks[2].text, '');
       expect(blocks[3].target, 'text');
       expect(blocks[3].text, startsWith('app: Scratch\n'));
@@ -243,27 +246,6 @@ void main() {
   });
 
   group('redaction', () {
-    test('replaces Bearer tokens and token-like URL parameters', () {
-      expect(
-        redact('Authorization: Bearer abc.def', const []),
-        'Authorization: Bearer [redacted]',
-      );
-      expect(
-        redact(
-          'GET /x?a=1&key=zzz&Token=t1&secret=s&password=p&b=2 HTTP',
-          const [],
-        ),
-        'GET /x?a=1&key=[redacted]&Token=[redacted]&secret=[redacted]&password=[redacted]&b=2 HTTP',
-      );
-    });
-
-    test('replaces every given secret, longest first', () {
-      expect(
-        redact('x abcdef abc y', const ['abc', 'abcdef']),
-        'x [redacted] [redacted] y',
-      );
-    });
-
     test('the hub token is hidden in the log, also after signing out', () {
       final settings = AppSettings()..clientToken = 'hub-token-1';
       appLog.add('sync failed for hub-token-1 at 10:00');
@@ -273,10 +255,6 @@ void main() {
         [for (final l in appLog.lines) l.text],
         ['sync failed for [redacted] at 10:00', 'retry [redacted]'],
       );
-    });
-
-    test('ignores empty secrets', () {
-      expect(redact('unchanged', const ['', '  ']), 'unchanged');
     });
   });
 

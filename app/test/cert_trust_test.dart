@@ -225,7 +225,7 @@ void main() {
 
     test('an older settings file without the field loads', () {
       final f = File('${dir.path}/settings.json')
-        ..writeAsStringSync(jsonEncode({'theme': 'dark', 'clientUrl': 'https://hub.example.test', 'clientToken': 'ab'}));
+        ..writeAsStringSync(jsonEncode({'theme': 'dark', 'clientUrl': 'https://hub.example.test', 'clientToken': 'test-token'}));
       final s = AppSettings.load(f);
       expect(s.theme, ThemePref.dark);
       expect(s.clientUrl, 'https://hub.example.test');
