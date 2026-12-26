@@ -22,6 +22,21 @@ The tooltip's command shortcuts stay in Scratch: the kit's `AppTooltip.commandSh
 
 The fonts stay bundled in Scratch (`app/pubspec.yaml`); the kit names the same families. Everything else in `ui/` is Scratch's own (note previews, embeds, page icons, boards, databases, emoji picker, toasts and the rest).
 
+## Controls (bb-ui 0.38)
+
+Buttons and text fields are the kit's `Button` and `Field`, used directly: Scratch has no button or field widget of its own. What stays:
+
+- `SLabelled` (`features/settings/settings_kit.dart`): a label above a control that isn't a text field.
+- The trust question for a certificate (`features/sync/certificate_view.dart`): it shows a fingerprint to select, and the kit's confirm box only takes text.
+- The page editor's text editing and surfaces, and the compact inline inputs (`FieldFrame` or `InputBox` around `PlainField`): chat rename, quick capture, the emoji search.
+- Icons come from `Ico` where the kit has one. `Ix`, `Sx` and `DbIco` keep only what it lacks.
+
+## The other packages (bb-ui 0.38)
+
+- `bb_app`: the log buffer, error hooks and shake rule behind [feedback](feedback.md).
+- `bb_files`: the file and folder dialogs (`core/files.dart`). They have no custom titles.
+- `bb_lints` as a dev dependency, for `dart run bb_lints:platform_check .` in CI: `dart:io`, `dart:ffi` and native plugins belong in `lib/main*.dart` and `lib/platform/`. `app/platform-exceptions.txt` lists the files that still import them elsewhere; the list only gets shorter (`--update` takes out lines that are no longer needed).
+
 ## Design tokens, density and size classes (bb-ui 0.8 and 0.9)
 
 No widget writes a number for spacing, sizes, type, strokes, opacity, colour or durations; it reads a token. The [bb_lints](https://github.com/BubbleBuffer/bb-ui/tree/main/packages/bb_lints) analyzer plugin enforces this: `app/analysis_options.yaml` enables it, and CI runs `dart analyze --fatal-infos` in `app/` (not `flutter analyze`, which does not report plugin diagnostics, and without `lib`/`test` arguments, which skip plugins). A raw value is suppressed only on its line with a reason: icon glyph geometry, the QR matrix and the calico art.
@@ -34,7 +49,7 @@ No widget writes a number for spacing, sizes, type, strokes, opacity, colour or 
 
 ## The pin
 
-`app/pubspec.yaml` pins `bb_ui` and `bb_ui_testing` to one bb-ui tag, and `app/analysis_options.yaml` pins the `bb_lints` plugin to the same one. `bb_tokens` comes with `bb_ui` through a path inside that repository, so Scratch does not declare it: a direct declaration would be a second source for pub. `pubspec.lock` records the resolved commit.
+`app/pubspec.yaml` pins `bb_ui`, `bb_app`, `bb_files`, `bb_ui_testing` and `bb_lints` to one bb-ui tag, and `app/analysis_options.yaml` pins the `bb_lints` plugin to the same one. `bb_tokens` comes with `bb_ui` through a path inside that repository, so Scratch does not declare it: a direct declaration would be a second source for pub. `pubspec.lock` records the resolved commit.
 
 ## Bumping it
 
