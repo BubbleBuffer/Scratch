@@ -2,6 +2,7 @@
 // flutter_rust_bridge. WidgetsApp only (no Material or Cupertino); every
 // screen is built from the UI kit in lib/ui. Layers: wiki/app/app-state.md.
 
+import 'package:bb_app/error_hooks.dart';
 import 'package:flutter/widgets.dart';
 
 import 'core/clock.dart';
@@ -21,7 +22,7 @@ Future<void> main() async {
   BootTiming.mark('before RustLib.init');
   await RustLib.init();
   BootTiming.mark('after RustLib.init');
-  installErrorHooks();
+  installErrorHooks(appLog.addError);
   AppLog.info('start');
   Bakeoff.instance.init(logDir: dir);
   runApp(NotesApp(dataDir: dir, startedAtUs: startedAtUs));

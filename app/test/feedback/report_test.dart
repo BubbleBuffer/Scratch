@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notes_app/features/settings/settings_store.dart';
+import 'package:notes_app/feedback/log_buffer.dart';
 import 'package:notes_app/feedback/report.dart';
 
 const _deviceToken = 'DEV-SECRET-7f3a9c1e';
@@ -259,6 +261,17 @@ void main() {
       expect(
         redact('x abcdef abc y', const ['abc', 'abcdef']),
         'x [redacted] [redacted] y',
+      );
+    });
+
+    test('the hub token is hidden in the log, also after signing out', () {
+      final settings = AppSettings()..clientToken = 'hub-token-1';
+      appLog.add('sync failed for hub-token-1 at 10:00');
+      settings.clientToken = null;
+      appLog.add('retry hub-token-1');
+      expect(
+        [for (final l in appLog.lines) l.text],
+        ['sync failed for [redacted] at 10:00', 'retry [redacted]'],
       );
     });
 

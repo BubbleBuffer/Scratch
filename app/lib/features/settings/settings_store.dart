@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import '../../feedback/log_buffer.dart';
 import '../reminders/reminder_plan.dart';
 import '../sync/cert_trust.dart';
 
@@ -85,7 +86,13 @@ class AppSettings extends ChangeNotifier {
 
   /// The hub this device syncs with, and its pairing token.
   String? clientUrl;
-  String? clientToken;
+  String? get clientToken => _clientToken;
+  String? _clientToken;
+  set clientToken(String? token) {
+    _clientToken = token;
+    // Kept out of the log from here on, also after signing out.
+    if (token != null) appLog.addSecret(token);
+  }
 
   /// The label returned by browser sign-in (null for LAN pairing).
   String? clientDeviceLabel;

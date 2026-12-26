@@ -8,6 +8,12 @@ environment:
 
 dependencies:
   app_links: 7.2.2
+  # The log buffer, error hooks and shake rule from bb-ui.
+  bb_app:
+    git:
+      url: https://github.com/BubbleBuffer/bb-ui
+      ref: v0.38.0
+      path: packages/bb_app
   # UI tokens and primitives from bb-ui (wiki/app/agent-kit.md).
   # bb_tokens comes with bb_ui; don't declare it here.
   bb_ui:

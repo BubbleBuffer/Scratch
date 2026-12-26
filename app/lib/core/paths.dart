@@ -50,7 +50,7 @@ class AppLog {
   static void info(String msg) {
     final line = 'NOTES $msg';
     debugPrint(line);
-    LogBuffer.instance.addLine(line);
+    appLog.add(line);
     try {
       _file?.writeAsStringSync('${clockNow().toIso8601String()} $line\n', mode: FileMode.append);
     } catch (_) {}

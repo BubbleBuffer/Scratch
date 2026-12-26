@@ -79,11 +79,11 @@ class FeedbackController {
         scheduleRunner: settings.scheduleRunsHere,
         pageCount: pageCount,
         logs: [
-          for (final l in LogBuffer.instance.lines)
+          for (final l in appLog.lines)
             '${l.time.toIso8601String()} ${l.text}',
         ],
         errors: [
-          for (final e in LogBuffer.instance.errors)
+          for (final e in appLog.errors)
             '${e.time.toIso8601String()} [${e.source}] ${e.error}\n${e.stack}',
         ],
       );
@@ -133,7 +133,7 @@ class FeedbackController {
         image.dispose();
       }
     } catch (e) {
-      LogBuffer.instance.addLine('feedback: no screenshot ($e)');
+      appLog.add('feedback: no screenshot ($e)');
       return null;
     }
   }
