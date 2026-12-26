@@ -200,6 +200,44 @@ class _OverCellLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_OverCellLayout old) => old.anchor != anchor || old.width != width;
 }
 
+/// A quiet value with a chevron that opens a menu or a panel: a rule's parts
+/// and the chips of the rules bar.
+class ChipBtn extends StatelessWidget {
+  const ChipBtn({super.key, required this.label, required this.onTap, this.icon, this.active = false});
+  final String label;
+  final VoidCallback onTap;
+  final DbIco? icon;
+
+  /// Tinted and round (a rule that applies, in the rules bar).
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = active ? c.accent : c.textSecondary;
+    return Hover(
+      onTap: onTap,
+      radius: active ? Db.chipRadius : Radii.md,
+      selected: active,
+      selectedColor: c.accent.withValues(alpha: Alpha.tint),
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: ControlSize.xs.height),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[DbIcon(icon!, size: IconSize.xs.px, color: fg), const Gap(Space.xxs)],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Db.chipLabel),
+            child: Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.uiSmall, fg, weight: Weight.strong)),
+          ),
+          const Gap(Space.hair),
+          Icon20(Ico.chevronDown, size: IconSize.xs, color: fg),
+        ]),
+      ),
+    );
+  }
+}
+
 /// A back row at the top of a sub-menu: "‹ Title".
 Widget menuBack(BuildContext context, String title, Intent intent) {
   final c = context.colors;

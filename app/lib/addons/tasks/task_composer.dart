@@ -326,8 +326,8 @@ class _TaskFieldsState extends State<TaskFields> {
     _scheduleSave();
   }
 
-  Widget _label(String name, Widget field) => Padding(
-    padding: const EdgeInsets.only(bottom: Space.md),
+  Widget _label(String name, Widget field, {double gap = Space.md}) => Padding(
+    padding: EdgeInsets.only(bottom: gap),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -475,9 +475,11 @@ class _TaskFieldsState extends State<TaskFields> {
                     ),
                 ],
               ),
+              gap: context.touch ? 0 : Space.md,
             ),
             Padding(
-              padding: const EdgeInsets.only(bottom: Space.md),
+              // By touch the checkbox brings its own room above and below.
+              padding: EdgeInsets.only(bottom: context.touch ? 0 : Space.md),
               child: Row(
                 children: [
                   StacksCheckbox(

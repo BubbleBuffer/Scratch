@@ -598,13 +598,12 @@ class DatabaseViewState extends State<DatabaseView> {
           child: Row(children: [
             if (v.sorts.isNotEmpty)
               Builder(
-                builder: (b) => Button.quiet(
+                builder: (b) => ChipBtn(
                   key: const ValueKey('bar-sort'),
                   label: v.sorts.length == 1 ? propName(store, v.sorts.first.prop) : '${v.sorts.length} sorts',
-                  icon: Ico.sort,
-                  selected: true,
-                  color: c.accent,
-                  intent: Run(() { showSortEditor(b, globalRectOf(b), store); }),
+                  icon: DbIco.sort,
+                  active: true,
+                  onTap: () => showSortEditor(b, globalRectOf(b), store),
                 ),
               ),
             if (v.sorts.isNotEmpty && n > 0)
@@ -615,17 +614,13 @@ class DatabaseViewState extends State<DatabaseView> {
                   padding: const EdgeInsets.only(right: Space.xs),
                   child: KeyedSubtree(
                     key: ruleChipKey(store, i),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: Db.ruleChip),
-                      child: Builder(
-                        builder: (b) => Button.quiet(
-                          key: ValueKey('bar-rule-$i'),
-                          label: _ruleLabel(rules[i]),
-                          icon: propIconOf(store, rules[i].prop).kit,
-                          selected: true,
-                          color: c.accent,
-                          intent: Run(() { showRuleEditor(b, globalRectOf(b), store, i); }),
-                        ),
+                    child: Builder(
+                      builder: (b) => ChipBtn(
+                        key: ValueKey('bar-rule-$i'),
+                        label: _ruleLabel(rules[i]),
+                        icon: propIconOf(store, rules[i].prop),
+                        active: true,
+                        onTap: () => showRuleEditor(b, globalRectOf(b), store, i),
                       ),
                     ),
                   ),
@@ -634,13 +629,12 @@ class DatabaseViewState extends State<DatabaseView> {
               KeyedSubtree(
                 key: ruleChipKey(store, -1),
                 child: Builder(
-                  builder: (b) => Button.quiet(
+                  builder: (b) => ChipBtn(
                     key: const ValueKey('bar-advanced'),
                     label: n == 1 ? '1 rule' : '$n rules',
-                    icon: Ico.funnel,
-                    selected: true,
-                    color: c.accent,
-                    intent: Run(() { showAdvancedFilter(b, globalRectOf(b), store); }),
+                    icon: DbIco.filter,
+                    active: true,
+                    onTap: () => showAdvancedFilter(b, globalRectOf(b), store),
                   ),
                 ),
               ),
@@ -648,6 +642,7 @@ class DatabaseViewState extends State<DatabaseView> {
               builder: (b) => Button.quiet(
                 key: const ValueKey('bar-add-filter'),
                 label: 'Add filter',
+                color: c.textSecondary,
                 intent: Run(() { filterButton(b, store); }),
               ),
             ),
