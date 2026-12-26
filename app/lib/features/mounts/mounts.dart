@@ -13,7 +13,7 @@ import '../../src/rust/api/types.dart';
 import '../../state/app_state.dart';
 import '../../ui/app_name.dart';
 import '../settings/settings_kit.dart';
-import '../../ui/tokens.dart';
+import '../../ui/ui.dart';
 
 class MountsSection extends StatefulWidget {
   const MountsSection({super.key});
@@ -78,11 +78,11 @@ class _MountsSectionState extends State<MountsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final add = SButton(
-      'Mount a folder',
+    final add = Button.secondary(
+      label: 'Mount a folder',
       key: const ValueKey('mount-open'),
-      icon: Sx.plus,
-      onTap: () => setState(() => _editing = true),
+      icon: Ico.plus,
+      intent: Run(() => setState(() => _editing = true)),
     );
     return SSection(
       title: 'Mounted folders',
@@ -106,11 +106,10 @@ class _MountsSectionState extends State<MountsSection> {
                       sub: m.folder,
                       subMono: true,
                       trailing: [
-                        SButton(
-                          'Remove',
+                        Button.danger(
+                          label: 'Remove',
                           key: ValueKey('mount-remove-$i'),
-                          kind: SButtonKind.danger,
-                          onTap: () => _remove(m),
+                          intent: Run(() => _remove(m)),
                         ),
                       ],
                     ),
@@ -135,24 +134,22 @@ class _MountsSectionState extends State<MountsSection> {
             desc:
                 'Its Markdown files become pages, and edits are saved back to the files. Changes made outside $appName show up within a few seconds.',
             actions: [
-              SButton('Cancel', key: const ValueKey('mount-cancel'), kind: SButtonKind.quiet, onTap: _cancel),
-              SButton(
-                _busy ? 'Mounting…' : 'Mount',
+              Button.quiet(label: 'Cancel', key: const ValueKey('mount-cancel'), intent: Run(_cancel)),
+              Button.primary(
+                label: _busy ? 'Mounting…' : 'Mount',
                 key: const ValueKey('mount-add'),
-                kind: SButtonKind.primary,
-                onTap: _busy ? null : _add,
+                intent: Run(_busy ? null : _add),
               ),
             ],
             children: [
-              SField(
+              const Gap(Space.md),
+              Field(
                 label: 'Folder',
-                child: STextField(
-                  fieldKey: const ValueKey('mount-path-field'),
-                  controller: _path,
-                  mono: true,
-                  placeholder: Platform.isWindows ? r'C:\Users\me\Notes' : '/home/me/notes',
-                  onSubmitted: (_) => _add(),
-                ),
+                fieldKey: const ValueKey('mount-path-field'),
+                controller: _path,
+                mono: true,
+                placeholder: Platform.isWindows ? r'C:\Users\me\Notes' : '/home/me/notes',
+                onSubmitted: (_) => _add(),
               ),
               if (_error != null)
                 SNotice(_error!, kind: SNoticeKind.bad, textKey: const ValueKey('mount-error')),

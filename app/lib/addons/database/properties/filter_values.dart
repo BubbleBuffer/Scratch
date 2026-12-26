@@ -12,17 +12,17 @@ import '../../../ui/database/widgets.dart';
 import '../../../registry/property_registry.dart';
 import '../../../ui/ui.dart';
 
-Widget textFilterValue(FilterValueArgs a) => MenuField(
+Widget textFilterValue(FilterValueArgs a) => Field(
       key: ValueKey('filter-value-${a.def.key}'),
-      initial: a.value.kind == ValueKind.empty ? '' : a.value.text,
+      initialValue: a.value.kind == ValueKind.empty ? '' : a.value.text,
       placeholder: 'Type a value…',
       autofocus: !a.context.touch,
       onChanged: (s) => a.onChanged(Values.text(s)),
     );
 
-Widget numberFilterValue(FilterValueArgs a) => MenuField(
+Widget numberFilterValue(FilterValueArgs a) => Field(
       key: ValueKey('filter-value-${a.def.key}'),
-      initial: a.value.kind == ValueKind.number ? _num(a.value.number) : '',
+      initialValue: a.value.kind == ValueKind.number ? _num(a.value.number) : '',
       placeholder: 'Type a value…',
       autofocus: !a.context.touch,
       onChanged: (s) {

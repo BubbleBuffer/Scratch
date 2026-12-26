@@ -265,7 +265,7 @@ void main() {
       expect(
         intentHandler(
           tester.element(newChat),
-          tester.widget<IconBtn>(newChat).intent,
+          tester.widget<Button>(newChat).intent,
         ),
         isNotNull,
       );
@@ -306,7 +306,7 @@ void main() {
       expect(
         intentHandler(
           tester.element(newChatDisabled),
-          tester.widget<IconBtn>(newChatDisabled).intent,
+          tester.widget<Button>(newChatDisabled).intent,
         ),
         isNull,
       );

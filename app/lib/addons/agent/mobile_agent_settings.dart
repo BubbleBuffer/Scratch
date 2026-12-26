@@ -81,11 +81,11 @@ class MobileAgentSettings extends StatelessWidget {
                     kind: SNoticeKind.warn,
                     textKey: const ValueKey('agent-signed-out'),
                     actions: [
-                      SButton(
-                        'Open Sync and devices',
+                      Button.secondary(
+                        label: 'Open Sync and devices',
                         key: const ValueKey('agent-open-sync'),
-                        onTap: () =>
-                            openSettingsSection(context, SettingsSection.sync),
+                        intent: Run(() =>
+                            openSettingsSection(context, SettingsSection.sync)),
                       ),
                     ],
                   )
@@ -111,10 +111,10 @@ class MobileAgentSettings extends StatelessWidget {
                             padding: const EdgeInsets.only(top: Space.md),
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: SButton(
-                                'Retry connection',
+                              child: Button.secondary(
+                                label: 'Retry connection',
                                 key: const ValueKey('agent-retry-connection'),
-                                onTap: () => store.ensureOpen(),
+                                intent: Run(() => store.ensureOpen()),
                               ),
                             ),
                           )

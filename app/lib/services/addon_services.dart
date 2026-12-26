@@ -21,9 +21,9 @@ export '../ui/kit.dart'
     show
         SettingsHeading,
         SettingsRow,
-        SettingsField,
+        Field,
         SelectButton,
-        OutlineButton,
+        Button,
         CopyableText;
 export '../features/settings/settings_kit.dart';
 export '../features/settings/settings_screen.dart'

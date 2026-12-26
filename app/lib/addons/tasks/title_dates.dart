@@ -159,7 +159,7 @@ class _TaskTitleDatesState extends State<TaskTitleDates> {
             (_, _) => unawaited(_load()),
           ),
         },
-        child: TextBtn('Retry date', intent: const _RetryTitleDateIntent()),
+        child: Button.quiet(label: 'Retry date', intent: const _RetryTitleDateIntent()),
       );
     }
     final taskPage = widget.page.pageType == taskType;
@@ -206,8 +206,8 @@ class _TaskTitleDatesState extends State<TaskTitleDates> {
             ),
           ),
           if (!taskPage && _dates.length > 1)
-            TextBtn(
-              '+${_dates.length - 1}',
+            Button.quiet(
+              label: '+${_dates.length - 1}',
               key: const ValueKey('note-title-more-dates'),
               intent: _OpenMoreDatesIntent(date),
             ),

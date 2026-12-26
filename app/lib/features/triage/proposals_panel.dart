@@ -265,7 +265,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                   ),
                 ),
                 const Spacer(),
-                SecondaryButton(
+                Button.secondary(
                   key: ValueKey('proposal-undo-${p.id}'),
                   label: 'Undo',
                   size: h,
@@ -273,14 +273,14 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                 ),
               ] else ...[
                 const Spacer(),
-                SecondaryButton(
+                Button.secondary(
                   key: ValueKey('proposal-dismiss-${p.id}'),
                   label: 'Dismiss',
                   size: h,
                   intent: _DismissProposalIntent(p.id),
                 ),
                 const Gap(Space.sm),
-                PrimaryButton(
+                Button.primary(
                   key: ValueKey('proposal-merge-${p.id}'),
                   label: 'Merge',
                   size: h,
@@ -332,7 +332,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
                           displayTitle(a.targetTitle),
                         )
                       : appliedTag(displayTitle(a.pageTitle), a.target),
-                  style: ts(ty.ui, c.accentText, weight: Weight.regular),
+                  style: ts(ty.ui, c.accentInk, weight: Weight.regular),
                 ),
               ),
             ),
@@ -345,7 +345,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
           Row(
             children: [
               const Spacer(),
-              SecondaryButton(
+              Button.secondary(
                 key: ValueKey('applied-undo-${run.task}'),
                 label: 'Undo',
                 size: h,
@@ -386,7 +386,7 @@ class _ProposalsPanelState extends State<ProposalsPanel> {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ts(ty.ui, c.accentText, weight: Weight.strong),
+              style: ts(ty.ui, c.accentInk, weight: Weight.strong),
             ),
           ),
         ),

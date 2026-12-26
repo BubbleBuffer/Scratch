@@ -151,11 +151,11 @@ void main() {
     final openA1 = key('share-open-a1');
     final openA2 = key('share-open-a2');
     expect(
-      intentHandler(t.element(openA1), t.widget<TextBtn>(openA1).intent),
+      intentHandler(t.element(openA1), t.widget<Button>(openA1).intent),
       isNotNull,
     );
     expect(
-      intentHandler(t.element(openA2), t.widget<TextBtn>(openA2).intent),
+      intentHandler(t.element(openA2), t.widget<Button>(openA2).intent),
       isNull,
     );
   });

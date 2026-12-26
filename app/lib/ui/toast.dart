@@ -65,7 +65,7 @@ class _ToastState extends State<_Toast> {
             decoration: BlockDecoration(
               color: c.textPrimary,
               borderRadius: Radii.panel,
-              boxShadow: c.seamHover,
+              boxShadow: c.shadowHover,
             ),
             child: Text(
               widget.message,

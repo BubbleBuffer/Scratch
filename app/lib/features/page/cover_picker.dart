@@ -210,13 +210,13 @@ class _CoverPickerState extends State<_CoverPicker> {
             padding: const EdgeInsets.all(Space.md),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               if (dialogs) ...[
-                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _ChooseCoverIntent()))),
+                Center(child: SizedBox(width: CoverPickerSize.upload, child: Button.primary(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _ChooseCoverIntent()))),
                 const Gap(Space.md),
                 pathField,
               ] else ...[
                 pathField,
                 const Gap(Space.md),
-                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _UploadCoverIntent()))),
+                Center(child: SizedBox(width: CoverPickerSize.upload, child: Button.primary(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _UploadCoverIntent()))),
               ],
               const Gap(Space.sm),
               Text(_error ?? 'Images wider than 1500 pixels work best.',
@@ -239,7 +239,7 @@ class _CoverPickerState extends State<_CoverPicker> {
             tab(1, 'Upload'),
             const Spacer(),
             if (widget.hasCover)
-              TextBtn('Remove', key: const ValueKey('cover-picker-remove'), intent: const _RemoveCoverIntent(), color: c.textSecondary),
+              Button.quiet(label: 'Remove', key: const ValueKey('cover-picker-remove'), intent: const _RemoveCoverIntent(), color: c.textSecondary),
           ]),
         ),
         content,

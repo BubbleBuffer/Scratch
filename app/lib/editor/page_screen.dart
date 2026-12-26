@@ -3761,11 +3761,11 @@ class PageEditorState extends State<PageScreen>
               style: ts(context.type.ui, c.textSecondary, weight: Weight.regular),
             ),
             const Gap(Space.sm),
-            TextBtn(
-              'Unlock',
+            Button.quiet(
+              label: 'Unlock',
               key: const ValueKey('unlock'),
               size: ControlSize.xs,
-              color: c.accentText,
+              color: c.accentInk,
               intent: const _UnlockPageIntent(),
             ),
           ],
@@ -4206,7 +4206,7 @@ class PageEditorState extends State<PageScreen>
   }
 
   Widget _moreButton({ControlSize size = ControlSize.sm, IconSize glyph = IconSize.lg}) => Builder(
-    builder: (b) => IconBtn(
+    builder: (b) => Button.icon(
       Ico.more,
       key: const ValueKey('page-menu'),
       intent: const _OpenPageMenuIntent(),
@@ -4256,7 +4256,7 @@ class PageEditorState extends State<PageScreen>
                   style: ts(ty.ui, c.textTertiary, weight: Weight.regular),
                 ),
               const Gap(Space.sm),
-              IconBtn(
+              Button.icon(
                 Ico.star,
                 key: const ValueKey('page-favorite'),
                 intent: const _ToggleFavoriteIntent(),
@@ -4321,7 +4321,7 @@ class PageEditorState extends State<PageScreen>
               padding: const EdgeInsets.symmetric(horizontal: Space.xs),
               child: Row(
                 children: [
-                  IconBtn(
+                  Button.icon(
                     Ico.chevronLeft,
                     key: const ValueKey('back'),
                     intent: const _BackPageIntent(),
@@ -4341,10 +4341,10 @@ class PageEditorState extends State<PageScreen>
                           : titleStyle,
                     ),
                   ),
-                  TextBtn(
-                    'Done',
+                  Button.quiet(
+                    label: 'Done',
                     key: const ValueKey('select-done-top'),
-                    color: c.accentText,
+                    color: c.accentInk,
                     intent: const _ExitSelectModeIntent(),
                   ),
                 ],
@@ -4384,7 +4384,7 @@ class PageEditorState extends State<PageScreen>
                 ],
               ),
               extraRight: [
-                IconBtn(
+                Button.icon(
                   Ico.star,
                   key: const ValueKey('page-favorite'),
                   intent: const _ToggleFavoriteIntent(),

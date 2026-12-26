@@ -128,12 +128,12 @@ class _ConflictToastState extends State<_ConflictToast> {
             key: const ValueKey('conflict-toast'),
             padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.md),
             decoration: BlockDecoration(
-              color: c.rail,
+              color: c.darkRail,
               borderRadius: BorderRadius.circular(Radii.lg),
               boxShadow: ToastShadow.lift,
             ),
             child: Row(children: [
-              Expanded(child: Text(widget.message, style: ts(context.type.ui, c.railInk, weight: Weight.regular))),
+              Expanded(child: Text(widget.message, style: ts(context.type.ui, c.darkRailInk, weight: Weight.regular))),
               if (undo != null) ...[
                 const Gap(Space.lg),
                 Semantics(

@@ -259,13 +259,13 @@ class _RunnerPickerState extends State<_RunnerPicker> {
               ),
               child: Row(
                 children: [
-                  TextBtn(
-                    'Change default in Settings',
-                    color: c.accentText,
+                  Button.quiet(
+                    label: 'Change default in Settings',
+                    color: c.accentInk,
                     intent: const _OpenRunnerSettingsIntent(),
                   ),
                   const Spacer(),
-                  const PrimaryButton(
+                  const Button.primary(
                     key: ValueKey('runner-assign'),
                     label: 'Assign',
                     size: ControlSize.lg,

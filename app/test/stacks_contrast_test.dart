@@ -61,7 +61,7 @@ void main() {
         'textPrimary': c.textPrimary,
         'textSecondary': c.textSecondary,
         'textTertiary': c.textTertiary,
-        'accentText': c.accentText,
+        'accentText': c.accentInk,
       };
       final surfaces = {
         'sheet': c.bgPrimary,
@@ -81,10 +81,10 @@ void main() {
         }
       }
       for (final fg in {
-        'railInk': c.railInk,
-        'railMuted': c.railMuted,
+        'railInk': c.darkRailInk,
+        'railMuted': c.darkRailMuted,
       }.entries) {
-        for (final bg in {'rail': c.rail, 'rail2': c.rail2}.entries) {
+        for (final bg in {'rail': c.darkRail, 'rail2': c.darkRail2}.entries) {
           expect(
             contrastRatio(fg.value, bg.value),
             greaterThanOrEqualTo(4.5),
@@ -103,7 +103,7 @@ void main() {
         reason: 'today date number',
       );
       expect(
-        contrastRatio(c.accentInk, c.accent),
+        contrastRatio(c.onAccent, c.accent),
         greaterThanOrEqualTo(4.5),
         reason: 'accent action',
       );

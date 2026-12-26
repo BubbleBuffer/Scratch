@@ -161,8 +161,8 @@ class SelectionToolbar extends StatelessWidget {
           height: ControlSize.sm.height,
           child: Center(
             child: Text(s,
-                style: ts(context.type.ui, on ? c.accentText : c.iconPrimary, weight: weight)
-                    .copyWith(fontStyle: style, decoration: deco, decorationColor: on ? c.accentText : c.iconPrimary)),
+                style: ts(context.type.ui, on ? c.accentInk : c.iconPrimary, weight: weight)
+                    .copyWith(fontStyle: style, decoration: deco, decorationColor: on ? c.accentInk : c.iconPrimary)),
           ),
         ),
       );
@@ -182,7 +182,7 @@ class SelectionToolbar extends StatelessWidget {
         decoration: BlockDecoration(
           color: c.bgElevated,
           borderRadius: BorderRadius.circular(Radii.lg),
-          boxShadow: c.shadowMenu,
+          boxShadow: c.shadowHover,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Hover(
@@ -200,7 +200,7 @@ class SelectionToolbar extends StatelessWidget {
             ),
           ),
           const VLine(),
-          IconBtn(Ico.link,
+          Button.icon(Ico.link,
               key: const ValueKey('fmt-link'),
               intent: const _SelectionLinkIntent(),
               glyph: IconSize.sm,
@@ -268,7 +268,7 @@ class SelectionToolbar extends StatelessWidget {
               ),
             ),
           if (onAskAgent != null)
-            IconBtn(Ico.comment,
+            Button.icon(Ico.comment,
                 key: const ValueKey('fmt-ask-agent'),
                 intent: const _SelectionAskAgentIntent(),
                 glyph: IconSize.sm,
@@ -412,7 +412,7 @@ class KeyboardToolbar extends StatelessWidget {
             ),
           ),
           Container(width: Stroke.hair, height: IconSize.xl.px, color: c.border),
-          IconBtn(Ico.keyboardHide,
+          Button.icon(Ico.keyboardHide,
               key: const ValueKey('kb-hide'),
               intent: const _HideKeyboardIntent(),
               size: ControlSize.xl,

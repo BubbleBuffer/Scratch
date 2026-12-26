@@ -397,7 +397,7 @@ class DatabaseViewState extends State<DatabaseView> {
                 ),
               )
             else
-              IconBtn(Ico.plus,
+              Button.icon(Ico.plus,
                   key: const ValueKey('add-view'),
                   size: ControlSize.sm,
                   glyph: IconSize.sm,
@@ -469,19 +469,19 @@ class DatabaseViewState extends State<DatabaseView> {
     final hasSort = (v?.sorts.isNotEmpty ?? false);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Builder(
-        builder: (b) => DbIconBtn(DbIco.filter,
+        builder: (b) => Button.icon(Ico.funnel,
             key: const ValueKey('db-filter'),
-            label: 'Filter',
+            semanticLabel: 'Filter',
             color: hasFilter ? c.accent : c.iconTertiary,
-            onTap: () => filterButton(b, store)),
+            intent: Run(() { filterButton(b, store); })),
       ),
       const Gap(Space.hair),
       Builder(
-        builder: (b) => DbIconBtn(DbIco.sort,
+        builder: (b) => Button.icon(Ico.sort,
             key: const ValueKey('db-sort'),
-            label: 'Sort',
+            semanticLabel: 'Sort',
             color: hasSort ? c.accent : c.iconTertiary,
-            onTap: () => sortButton(b, store)),
+            intent: Run(() { sortButton(b, store); })),
       ),
       const Gap(Space.hair),
       if (_searching)
@@ -502,7 +502,7 @@ class DatabaseViewState extends State<DatabaseView> {
                 onChanged: store.setSearch,
               ),
             ),
-            IconBtn(Ico.close,
+            Button.icon(Ico.close,
                 size: ControlSize.xs,
                 glyph: IconSize.xs,
                 color: c.iconTertiary,
@@ -511,7 +511,7 @@ class DatabaseViewState extends State<DatabaseView> {
           ]),
         )
       else
-        IconBtn(Ico.search,
+        Button.icon(Ico.search,
             key: const ValueKey('db-search'),
             size: ControlSize.sm,
             glyph: IconSize.sm,
@@ -520,8 +520,8 @@ class DatabaseViewState extends State<DatabaseView> {
             intent: const _OpenSearchIntent()),
       const Gap(Space.hair),
       Builder(
-        builder: (b) => DbIconBtn(DbIco.sliders,
-            key: const ValueKey('db-settings'), label: 'View settings', color: c.iconTertiary, onTap: () => showViewSettings(b, ctl)),
+        builder: (b) => Button.icon(Ico.slidersHorizontal,
+            key: const ValueKey('db-settings'), semanticLabel: 'View settings', color: c.iconTertiary, intent: Run(() { showViewSettings(b, ctl); })),
       ),
       const Gap(Space.sm),
       _newButton(context),
@@ -530,7 +530,7 @@ class DatabaseViewState extends State<DatabaseView> {
 
   Widget _newButton(BuildContext context) {
     final c = context.colors;
-    final ink = c.accentInk;
+    final ink = c.onAccent;
     const r =Radii.ctl;
     return BlockClip(
       borderRadius: r,
@@ -547,7 +547,7 @@ class DatabaseViewState extends State<DatabaseView> {
               padding: const EdgeInsets.symmetric(horizontal: Space.sm),
               child: Center(child: Text('New', style: ts(context.type.ui, ink, weight: Weight.strong))),
             ),
-            Container(width: Stroke.hair, height: ControlSize.sm.height, color: c.accentInk.withValues(alpha: Alpha.tint)),
+            Container(width: Stroke.hair, height: ControlSize.sm.height, color: c.onAccent.withValues(alpha: Alpha.tint)),
             Builder(
               builder: (b) => Hover(
                 key: const ValueKey('db-new-menu'),
@@ -598,13 +598,13 @@ class DatabaseViewState extends State<DatabaseView> {
           child: Row(children: [
             if (v.sorts.isNotEmpty)
               Builder(
-                builder: (b) => ChipBtn(
+                builder: (b) => Button.quiet(
                   key: const ValueKey('bar-sort'),
                   label: v.sorts.length == 1 ? propName(store, v.sorts.first.prop) : '${v.sorts.length} sorts',
-                  icon: DbIco.sort,
-                  chevron: true,
-                  active: true,
-                  onTap: () => showSortEditor(b, globalRectOf(b), store),
+                  icon: Ico.sort,
+                  selected: true,
+                  color: c.accent,
+                  intent: Run(() { showSortEditor(b, globalRectOf(b), store); }),
                 ),
               ),
             if (v.sorts.isNotEmpty && n > 0)
@@ -615,14 +615,17 @@ class DatabaseViewState extends State<DatabaseView> {
                   padding: const EdgeInsets.only(right: Space.xs),
                   child: KeyedSubtree(
                     key: ruleChipKey(store, i),
-                    child: Builder(
-                      builder: (b) => ChipBtn(
-                        key: ValueKey('bar-rule-$i'),
-                        label: _ruleLabel(rules[i]),
-                        icon: propIconOf(store, rules[i].prop),
-                        chevron: true,
-                        active: true,
-                        onTap: () => showRuleEditor(b, globalRectOf(b), store, i),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: Db.ruleChip),
+                      child: Builder(
+                        builder: (b) => Button.quiet(
+                          key: ValueKey('bar-rule-$i'),
+                          label: _ruleLabel(rules[i]),
+                          icon: propIconOf(store, rules[i].prop).kit,
+                          selected: true,
+                          color: c.accent,
+                          intent: Run(() { showRuleEditor(b, globalRectOf(b), store, i); }),
+                        ),
                       ),
                     ),
                   ),
@@ -631,22 +634,21 @@ class DatabaseViewState extends State<DatabaseView> {
               KeyedSubtree(
                 key: ruleChipKey(store, -1),
                 child: Builder(
-                  builder: (b) => ChipBtn(
+                  builder: (b) => Button.quiet(
                     key: const ValueKey('bar-advanced'),
                     label: n == 1 ? '1 rule' : '$n rules',
-                    icon: DbIco.filter,
-                    chevron: true,
-                    active: true,
-                    onTap: () => showAdvancedFilter(b, globalRectOf(b), store),
+                    icon: Ico.funnel,
+                    selected: true,
+                    color: c.accent,
+                    intent: Run(() { showAdvancedFilter(b, globalRectOf(b), store); }),
                   ),
                 ),
               ),
             Builder(
-              builder: (b) => ChipBtn(
+              builder: (b) => Button.quiet(
                 key: const ValueKey('bar-add-filter'),
                 label: 'Add filter',
-                icon: null,
-                onTap: () => filterButton(b, store),
+                intent: Run(() { filterButton(b, store); }),
               ),
             ),
           ]),
@@ -707,7 +709,7 @@ class DatabaseViewState extends State<DatabaseView> {
             ),
           ),
         ),
-        IconBtn(Ico.search,
+        Button.icon(Ico.search,
             key: const ValueKey('db-search'),
             size: ControlSize.xl,
             glyph: IconSize.lg,
@@ -715,22 +717,22 @@ class DatabaseViewState extends State<DatabaseView> {
             semanticLabel: 'Search',
             intent: const _MobileSearchIntent()),
         Builder(
-          builder: (b) => DbIconBtn(DbIco.filter,
+          builder: (b) => Button.icon(Ico.funnel,
               key: const ValueKey('db-filter'),
               size: ControlSize.xl,
               glyph: IconSize.lg,
-              label: 'Filter',
+              semanticLabel: 'Filter',
               color: Filters.count(v?.filter) > 0 ? c.accent : c.iconSecondary,
-              onTap: () => filterButton(b, store)),
+              intent: Run(() { filterButton(b, store); })),
         ),
         Builder(
-          builder: (b) => DbIconBtn(DbIco.sliders,
+          builder: (b) => Button.icon(Ico.slidersHorizontal,
               key: const ValueKey('db-settings'),
               size: ControlSize.xl,
               glyph: IconSize.lg,
-              label: 'View settings',
+              semanticLabel: 'View settings',
               color: c.iconSecondary,
-              onTap: () => showViewSettings(b, ctl)),
+              intent: Run(() { showViewSettings(b, ctl); })),
         ),
       ]),
     );
@@ -809,7 +811,7 @@ class _ViewsSheet extends StatelessWidget {
       decoration: BlockDecoration(
         color: c.bgSecondary,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
-        boxShadow: c.shadowMenu,
+        boxShadow: c.shadowHover,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Gap(Space.sm),
@@ -829,7 +831,7 @@ class _ViewsSheet extends StatelessWidget {
               top: 0,
               bottom: 0,
               child: Center(
-                child: TextBtn('Done',
+                child: Button.quiet(label: 'Done',
                     key: const ValueKey('views-done'),
                     size: ControlSize.xl,
                     color: c.accent,
@@ -897,7 +899,7 @@ class _ViewsSheet extends StatelessWidget {
                       child: Row(children: [
                         Icon20(Ico.plus, size: IconSize.md, color: c.accent),
                         const Gap(Space.lg),
-                        Text('Add view', style: ts(context.type.body, c.accentText)),
+                        Text('Add view', style: ts(context.type.body, c.accentInk)),
                       ]),
                     ),
                   ),

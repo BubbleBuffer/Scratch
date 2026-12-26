@@ -418,7 +418,7 @@ TextSpan _span(
     if (run.marks.contains(_Mark.italic)) style = style.copyWith(fontStyle: FontStyle.italic);
   }
   if (run.marks.contains(_Mark.link)) {
-    style = style.copyWith(color: c.accentText, decoration: TextDecoration.underline);
+    style = style.copyWith(color: c.accentInk, decoration: TextDecoration.underline);
   }
   final to = run.target;
   return TextSpan(

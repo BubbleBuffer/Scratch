@@ -64,8 +64,8 @@ VoidCallback showQueryToast(
                   ),
                   if (undo != null) ...[
                     const Gap(Space.lg),
-                    const TextBtn(
-                      'Undo',
+                    const Button.quiet(
+                      label: 'Undo',
                       key: ValueKey('query-toast-undo'),
                       intent: _UndoQueryToastIntent(),
                     ),

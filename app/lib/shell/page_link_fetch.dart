@@ -270,15 +270,15 @@ class _LinkFetchPanelState extends State<LinkFetchPanel> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextBtn(
-                  'Cancel',
+                Button.quiet(
+                  label: 'Cancel',
                   key: const ValueKey('link-fetch-cancel'),
                   intent: const DismissIntent(),
                   color: c.textSecondary,
                 ),
                 if (_step == _Step.offline || _step == _Step.failed) ...[
                   const Gap(Space.sm),
-                  const PrimaryButton(
+                  const Button.primary(
                     key: ValueKey('link-fetch-retry'),
                     label: 'Retry',
                     intent: _RetryLinkFetchIntent(),
@@ -286,7 +286,7 @@ class _LinkFetchPanelState extends State<LinkFetchPanel> {
                 ],
                 if (_step == _Step.signedOut) ...[
                   const Gap(Space.sm),
-                  const PrimaryButton(
+                  const Button.primary(
                     key: ValueKey('link-fetch-sign-in'),
                     label: 'Sign in',
                     intent: _SignInForLinkIntent(),

@@ -161,14 +161,14 @@ class _DatePickerState extends State<DatePicker> {
           Expanded(
               child: Text('${monthName(month.month)} ${month.year}',
                   key: const ValueKey('date-month'), style: ts(ty.ui, c.textPrimary, weight: Weight.strong))),
-          TextBtn('Today', size: ControlSize.xs, color: c.textSecondary, intent: const _TodayMonthIntent()),
-          const IconBtn(Ico.chevronLeft,
+          Button.quiet(label: 'Today', size: ControlSize.xs, color: c.textSecondary, intent: const _TodayMonthIntent()),
+          const Button.icon(Ico.chevronLeft,
               key: ValueKey('date-prev'),
               size: ControlSize.xs,
               glyph: IconSize.sm,
               intent: _StepMonthIntent(-1),
               semanticLabel: 'Previous month'),
-          const IconBtn(Ico.chevronRight,
+          const Button.icon(Ico.chevronRight,
               key: ValueKey('date-next'),
               size: ControlSize.xs,
               glyph: IconSize.sm,
@@ -206,9 +206,9 @@ class _DatePickerState extends State<DatePicker> {
             padding: const EdgeInsets.fromLTRB(Space.sm, Space.hair, Space.sm, Space.xxs),
             child: Row(children: [
               Expanded(
-                child: MenuField(
+                child: Field(
                   key: const ValueKey('date-start-time'),
-                  initial: _fmtMin(startMin),
+                  initialValue: _fmtMin(startMin),
                   onSubmitted: (s) {
                     final v = _parseMin(s);
                     if (v != null) setState(() => startMin = v);
@@ -219,9 +219,9 @@ class _DatePickerState extends State<DatePicker> {
               if (end != null) ...[
                 const Gap(Space.xs),
                 Expanded(
-                  child: MenuField(
+                  child: Field(
                     key: const ValueKey('date-end-time'),
-                    initial: _fmtMin(endMin),
+                    initialValue: _fmtMin(endMin),
                     onSubmitted: (s) {
                       final v = _parseMin(s);
                       if (v != null) setState(() => endMin = v);
@@ -270,7 +270,7 @@ class _DatePickerState extends State<DatePicker> {
                 style: ts(
                   context.type.ui,
                   picked
-                      ? c.accentInk
+                      ? c.onAccent
                       : d == today
                           ? c.todayRed
                           : inMonth

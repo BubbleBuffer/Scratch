@@ -177,7 +177,7 @@ class _RunnerNamesState extends State<_RunnerNames> {
         nameWidget: editing
             ? SizedBox(
                 width: SmallPanels.runnerMenu,
-                child: STextField(
+                child: Field(
                   controller: _name,
                   placeholder: 'Name',
                   fieldKey: ValueKey('runner-name-field-${r.id}'),
@@ -194,18 +194,17 @@ class _RunnerNamesState extends State<_RunnerNames> {
               ),
         trailing: [
           if (editing)
-            SButton(
-              'Save',
+            Button.primary(
+              label: 'Save',
               key: ValueKey('runner-name-save-${r.id}'),
-              kind: SButtonKind.primary,
-              onTap: _busy ? null : () => _save(r),
+              intent: Run(_busy ? null : () => _save(r)),
             )
           else
-            SIconButton(
-              Sx.pencil,
+            Button.icon(
+              Ico.pencil,
               key: ValueKey('runner-rename-${r.id}'),
-              label: 'Rename ${r.name}',
-              onTap: () => _startEdit(r),
+              semanticLabel: 'Rename ${r.name}',
+              intent: Run(() => _startEdit(r)),
             ),
         ],
       ),
@@ -249,11 +248,10 @@ class _TaskList extends StatelessWidget {
               ),
               trailing: [
                 if (t.status == AiStatus.failed)
-                  SButton(
-                    'Retry',
+                  Button.quiet(
+                    label: 'Retry',
                     key: ValueKey('ai-retry-${t.id}'),
-                    kind: SButtonKind.quiet,
-                    onTap: () => store.retry(t.id),
+                    intent: Run(() => store.retry(t.id)),
                   ),
               ],
             ),

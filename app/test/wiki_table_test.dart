@@ -199,7 +199,7 @@ void main() {
 
     final link = _leaf(tester, 'site').style;
     expect(link?.decoration, TextDecoration.underline);
-    expect(link?.color, AppColors.light.accentText);
+    expect(link?.color, AppColors.light.accentInk);
 
     // Unmatched markers and a snake_case word are plain text.
     expect(find.text('snake_case and *unclosed'), findsOneWidget);

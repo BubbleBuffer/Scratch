@@ -205,8 +205,8 @@ void main() {
                       .run(context),
                 ),
           },
-          child: const TextBtn(
-            'Registered task',
+          child: const Button.quiet(
+            label: 'Registered task',
             intent: _RunShellPrimaryActionIntent(),
           ),
         ),
@@ -229,8 +229,8 @@ void main() {
                   .run(context),
             ),
           },
-          child: const TextBtn(
-            'Registered command',
+          child: const Button.quiet(
+            label: 'Registered command',
             intent: _RunTaskCommandIntent(),
           ),
         ),

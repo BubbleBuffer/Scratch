@@ -58,9 +58,9 @@ const computedFilterOps = [
   FilterOp.isNotEmpty,
 ];
 
-Widget computedFilterValue(FilterValueArgs a) => MenuField(
+Widget computedFilterValue(FilterValueArgs a) => Field(
       key: ValueKey('filter-value-${a.def.key}'),
-      initial: switch (a.value.kind) {
+      initialValue: switch (a.value.kind) {
         ValueKind.number => formatNumberValue(a.value.number, 'number'),
         ValueKind.empty => '',
         _ => a.value.text,

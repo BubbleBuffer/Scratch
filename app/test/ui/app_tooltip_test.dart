@@ -38,7 +38,7 @@ Future<void> _pump(WidgetTester tester, {required VoidCallback onTap, bool dark 
                 },
                 child: const Align(
                   alignment: Alignment.topRight,
-                  child: IconBtn(
+                  child: Button.icon(
                     Ico.sidebar,
                     key: ValueKey('btn'),
                     semanticLabel: 'Open sidebar',

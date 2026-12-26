@@ -161,7 +161,7 @@ class OpenChip extends StatelessWidget {
         decoration: BlockDecoration(
           color: c.bgPrimary,
           borderRadius: BorderRadius.circular(Radii.sm),
-          boxShadow: c.shadowSmall,
+          boxShadow: c.shadow,
           border: Border.all(color: c.borderTranslucent),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [

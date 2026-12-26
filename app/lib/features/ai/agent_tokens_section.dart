@@ -236,19 +236,21 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
         icon: Sx.key,
         title: 'Sign in to a hub first',
         text: 'Tokens are issued by your hub. Sign in under Sync and devices.',
-        action: SButton(
-          'Open Sync and devices',
+        action: Button.secondary(
+          label: 'Open Sync and devices',
           key: const ValueKey('agent-tokens-open-sync'),
-          onTap: () => openSettingsSection(context, SettingsSection.sync),
+          intent: Run(() { openSettingsSection(context, SettingsSection.sync); }),
         ),
       );
     } else {
-      Widget newButton({bool primary = false}) => SButton(
-        'New token',
+      Widget newButton({bool primary = false}) => Button(
+        label: 'New token',
         key: const ValueKey('agent-token-new'),
-        icon: Sx.plus,
-        kind: primary ? SButtonKind.primary : SButtonKind.normal,
-        onTap: () => setState(() => _adding = true),
+        icon: Ico.plus,
+        tone: primary ? ButtonTone.accent : ButtonTone.neutral,
+        fill: primary,
+        outline: !primary,
+        intent: Run(() => setState(() => _adding = true)),
       );
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -260,11 +262,10 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
               kind: SNoticeKind.bad,
               textKey: const ValueKey('agent-tokens-error'),
               actions: [
-                SButton(
-                  'Retry',
+                Button.quiet(
+                  label: 'Retry',
                   key: const ValueKey('agent-tokens-retry'),
-                  kind: SButtonKind.quiet,
-                  onTap: _load,
+                  intent: Run(_load),
                 ),
               ],
             ),
@@ -291,11 +292,10 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
                         tags: [agentTokenScopeLabel(t.scope)],
                         sub: agentTokenSummary(t),
                         trailing: [
-                          SButton(
-                            'Revoke',
+                          Button.danger(
+                            label: 'Revoke',
                             key: ValueKey('agent-token-revoke-${t.name}'),
-                            kind: SButtonKind.danger,
-                            onTap: () => _revoke(t),
+                            intent: Run(() => _revoke(t)),
                           ),
                         ],
                       ),
@@ -326,11 +326,10 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
       child: SNotice(
         'Token **${made.info.name}** created. Copy it now. The hub keeps only a hash, so it can’t be shown again.',
         actions: [
-          SButton(
-            'Done',
+          Button.quiet(
+            label: 'Done',
             key: const ValueKey('agent-token-secret-done'),
-            kind: SButtonKind.quiet,
-            onTap: () => setState(() => _created = null),
+            intent: Run(() => setState(() => _created = null)),
           ),
         ],
         below: SCopyLine(
@@ -346,36 +345,34 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
       key: const ValueKey('agent-token-form'),
       title: 'New token',
       actions: [
-        SButton(
-          'Cancel',
+        Button.quiet(
+          label: 'Cancel',
           key: const ValueKey('agent-token-cancel'),
-          kind: SButtonKind.quiet,
-          onTap: () => setState(() {
+          intent: Run(() => setState(() {
             _adding = false;
             _name.clear();
-          }),
+          })),
         ),
-        SButton(
-          _busy ? 'Creating…' : 'Create token',
+        Button.primary(
+          label: _busy ? 'Creating…' : 'Create token',
           key: const ValueKey('agent-token-create'),
-          kind: SButtonKind.primary,
-          onTap: _busy ? null : _create,
+          intent: Run(_busy ? null : _create),
         ),
       ],
       children: [
-        SField(
+        const Gap(Space.md),
+        Field(
           label: 'Name',
           hint: 'Lowercase letters, digits and dashes.',
-          child: STextField(
-            fieldKey: const ValueKey('agent-token-name'),
-            controller: _name,
-            mono: true,
-            autofocus: true,
-            placeholder: 'laptop-claude',
-            onSubmitted: (_) => _create(),
-          ),
+          fieldKey: const ValueKey('agent-token-name'),
+          controller: _name,
+          mono: true,
+          autofocus: true,
+          placeholder: 'laptop-claude',
+          onSubmitted: (_) => _create(),
         ),
-        SField(
+        const Gap(Space.md),
+        SLabelled(
           label: 'Expires',
           hint: 'After this the hub refuses the token. It stays listed until revoked.',
           child: Align(
@@ -391,7 +388,8 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
             ),
           ),
         ),
-        SField(
+        const Gap(Space.md),
+        SLabelled(
           label: 'What the app may do',
           hint:
               'Read changes nothing. Everything also gets tools added later. The secret is shown once, right after you create the token.',

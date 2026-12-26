@@ -240,28 +240,28 @@ class _Topline extends StatelessWidget {
     final acts = isPage
         ? [
             // No toast: the topline already says the page is back in Pages.
-            TextBtn(conflictOk,
+            Button.quiet(label: conflictOk,
                 key: ValueKey('keep-$key'),
                 intent: const _KeepConflictIntent(),
-                color: c.accentText),
+                color: c.accentInk),
             if (other != null)
               // Mirrored (this device kept it, the cloud deleted it): the
               // other version is the cloud's, not a second delete.
-              TextBtn(k.sides[other].local || _localIndex(k) == null ? conflictDeleteAgain : _useLabel(sync, k, other),
+              Button.quiet(label: k.sides[other].local || _localIndex(k) == null ? conflictDeleteAgain : _useLabel(sync, k, other),
                   key: ValueKey('use-$key-$other'),
                   intent: const _UseOtherConflictIntent(),
-                  color: c.accentText),
+                  color: c.accentInk),
           ]
         : [
-            TextBtn(conflictOk,
+            Button.quiet(label: conflictOk,
                 key: ValueKey('keep-$key'),
                 intent: const _KeepConflictIntent(),
-                color: c.accentText),
+                color: c.accentInk),
             if (other != null)
-              TextBtn(_useLabel(sync, k, other),
+              Button.quiet(label: _useLabel(sync, k, other),
                   key: ValueKey('use-$key-$other'),
                   intent: const _UseOtherConflictIntent(),
-                  color: c.accentText),
+                  color: c.accentInk),
           ];
 
     final text = Text(_scopeCopy(sync, k), style: ts(context.type.ui, c.textSecondary, weight: Weight.regular));
@@ -427,10 +427,10 @@ class _OtherVersion extends StatelessWidget {
           ]),
         ),
         const Gap(Space.sm),
-        TextBtn(conflictOk,
+        Button.quiet(label: conflictOk,
             key: ValueKey('keep-$id'),
             intent: const _KeepConflictIntent(),
-            color: c.accentText),
+            color: c.accentInk),
       ]),
     );
   }
@@ -490,7 +490,7 @@ class ConflictCount extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: Sizes.pill),
       padding: const EdgeInsets.symmetric(horizontal: Space.sm),
       decoration: BlockDecoration(color: patch?.fill ?? c.accent, borderRadius: Radii.pill),
-      child: Text('$count', textAlign: TextAlign.center, style: ts(context.type.uiSmall, patch?.ink ?? c.accentInk, weight: Weight.strong)),
+      child: Text('$count', textAlign: TextAlign.center, style: ts(context.type.uiSmall, patch?.ink ?? c.onAccent, weight: Weight.strong)),
     );
   }
 }
@@ -562,7 +562,7 @@ class _ConflictRowsState extends State<ConflictRows> with _PageTitles {
             trailing: [
               Text(when, style: sHint(context)),
               const Gap(Space.sm),
-              SButton('Review', onTap: open),
+              Button.secondary(label: 'Review', intent: Run(open)),
             ],
           ),
         );
@@ -595,16 +595,16 @@ class _ConflictRowsState extends State<ConflictRows> with _PageTitles {
           key: ValueKey('conflict-rail-page-$p'),
           onTap: open,
           borderRadius: Radii.ctl,
-          hoverColor: c.rail2.withValues(alpha: Alpha.muted),
+          hoverColor: c.darkRail2.withValues(alpha: Alpha.muted),
           padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.sm, Space.xs),
           child: Row(children: [
             _dot(context),
             const Gap(Space.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.ui, c.railInk)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.ui, c.darkRailInk)),
                 Text('$summary · $when',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.uiSmall, c.railMuted, weight: Weight.regular)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.uiSmall, c.darkRailMuted, weight: Weight.regular)),
               ]),
             ),
           ]),
@@ -662,13 +662,13 @@ class _ConflictRailGroupState extends State<ConflictRailGroup> {
       key: const ValueKey('conflict-rail'),
       margin: const EdgeInsets.only(top: Space.xxs),
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xxs),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.railLine))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.darkRailLine))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Hover(
           key: const ValueKey('conflict-rail-toggle'),
           onTap: () => setState(() => _open = !_open),
           borderRadius: Radii.ctl,
-          hoverColor: c.rail2.withValues(alpha: Alpha.muted),
+          hoverColor: c.darkRail2.withValues(alpha: Alpha.muted),
           padding: const EdgeInsets.symmetric(horizontal: Space.sm),
           child: SizedBox(
             height: Layout.sidebarRowHeight - 2,
@@ -677,7 +677,7 @@ class _ConflictRailGroupState extends State<ConflictRailGroup> {
               const Gap(Space.md),
               Expanded(
                 child: Text(conflictsSectionTitle,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.ui, c.railInk, weight: Weight.regular)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.ui, c.darkRailInk, weight: Weight.regular)),
               ),
               const Gap(Space.sm),
               ConflictCount(count, key: const ValueKey('conflict-rail-count')),
@@ -756,12 +756,11 @@ class _ConflictLogState extends State<ConflictLog> with _PageTitles {
               sub: conflictLogDetail(conflictLogWhat(k), relativeTime(_logTime(k))),
               trailing: [
                 if (k.undoable && k.status == ConflictStatus.resolved)
-                  SButton(
-                    conflictUndo,
+                  Button.quiet(
+                    label: conflictUndo,
                     key: ValueKey('conflict-log-undo-${k.id}'),
-                    kind: SButtonKind.quiet,
-                    icon: Sx.undo,
-                    onTap: () => sync.undoConflict(k),
+                    icon: Ico.undo,
+                    intent: Run(() => sync.undoConflict(k)),
                   ),
               ],
             ),

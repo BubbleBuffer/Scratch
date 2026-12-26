@@ -236,30 +236,20 @@ class _ReplaySpeedPickerState extends State<_ReplaySpeedPicker> {
               style: ts(context.type.ui, context.colors.textPrimary),
             ),
             const Gap(Space.md),
-            Text(
-              'Delay in milliseconds',
-              style: ts(context.type.ui, context.colors.textSecondary),
-            ),
-            const Gap(Space.xs),
-            InputBox(
-              child: PlainField(
-                key: const ValueKey('replay-delay'),
-                controller: _controller,
-                focusNode: _focus,
-                style: ts(context.type.ui, context.colors.textPrimary),
-                placeholder: '300',
-                onSubmitted: (_) => _start(),
-              ),
-            ),
-            const Gap(Space.sm),
-            Text(
-              _error ?? 'Each paragraph and the gap between user messages use this delay.',
-              style: ts(context.type.ui, context.colors.textSecondary),
+            Field(
+              label: 'Delay in milliseconds',
+              fieldKey: const ValueKey('replay-delay'),
+              controller: _controller,
+              focusNode: _focus,
+              placeholder: '300',
+              hint: 'Each paragraph and the gap between user messages use this delay.',
+              error: _error,
+              onSubmitted: (_) => _start(),
             ),
           ],
         ),
       ),
-      footer: PrimaryButton(
+      footer: Button.primary(
         label: 'Start replay',
         intent: const _StartReplayIntent(),
       ),
@@ -299,11 +289,11 @@ class ReplayControls extends StatelessWidget {
             ),
           ),
           if (playback.active) ...[
-            TextBtn(
-              playback.paused ? 'Resume' : 'Pause',
+            Button.quiet(
+              label: playback.paused ? 'Resume' : 'Pause',
               intent: const _ToggleReplayPauseIntent(),
             ),
-            TextBtn('Stop', intent: const _StopReplayIntent()),
+            Button.quiet(label: 'Stop', intent: const _StopReplayIntent()),
           ],
         ],
       ),

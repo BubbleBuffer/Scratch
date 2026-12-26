@@ -37,7 +37,7 @@ abstract final class CalendarScreen {
   static const double noteHeaderTouch = 280, noteHeader = 340;
 
   /// The date jump's day row and its field.
-  static const double jumpDay = 34, jumpField = 40;
+  static const double jumpDay = 34;
 }
 
 /// The continuous months.

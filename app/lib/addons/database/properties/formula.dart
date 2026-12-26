@@ -102,7 +102,7 @@ class _FormulaEditorState extends State<FormulaEditor> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
-            child: MenuField(
+            child: Field(
               key: const ValueKey('formula-field'),
               controller: _ctl,
               placeholder: 'Type a formula…',
@@ -111,7 +111,7 @@ class _FormulaEditorState extends State<FormulaEditor> {
             ),
           ),
           const Gap(Space.xs),
-          const PrimaryButton(key: ValueKey('formula-done'), label: 'Done', intent: _FormulaDoneIntent()),
+          const Button.primary(key: ValueKey('formula-done'), label: 'Done', intent: _FormulaDoneIntent()),
         ]),
         const Gap(Space.xxs),
         Flexible(

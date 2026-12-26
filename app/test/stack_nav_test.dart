@@ -134,7 +134,7 @@ void main() {
       final t = e.widget as Text;
       expect(t.data, 'Groceries for the week');
       expect(t.style!.fontStyle, FontStyle.italic);
-      expect(t.style!.color, anyOf(c.textTertiary, c.railMuted));
+      expect(t.style!.color, anyOf(c.textTertiary, c.darkRailMuted));
     }
     // So does the next page's breadcrumb.
     final ed = tester.state<PageEditorState>(

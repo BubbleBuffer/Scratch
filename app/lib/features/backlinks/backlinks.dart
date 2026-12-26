@@ -154,8 +154,8 @@ class _BacklinksBarState extends State<BacklinksBar> {
             ),
           ),
         if (_rows.length > 3)
-          TextBtn(
-            _all ? 'Show less' : '${_rows.length - 3} more',
+          Button.quiet(
+            label: _all ? 'Show less' : '${_rows.length - 3} more',
             key: const ValueKey('backlinks-more'),
             size: ControlSize.xs,
             color: c.textTertiary,

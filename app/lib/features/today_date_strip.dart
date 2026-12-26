@@ -261,14 +261,14 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: today && !selected
-                      ? Border.all(color: c.accentText)
+                      ? Border.all(color: c.accentInk)
                       : null,
                 ),
                 child: Text(
                   '${day.day}',
                   style: tsDisplay(
                     context.type.h3,
-                    today && !selected ? c.accentText : ink,
+                    today && !selected ? c.accentInk : ink,
                     weight: Weight.display,
                   ),
                 ),
@@ -368,8 +368,8 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: TextBtn(
-                      '${months[labelDay.month - 1]} ${labelDay.year}',
+                    child: Button.quiet(
+                      label: '${months[labelDay.month - 1]} ${labelDay.year}',
                       key: const ValueKey('today-jump'),
                       intent: const _JumpMonthIntent(),
                       color: c.textSecondary,
@@ -377,18 +377,18 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                   ),
                 ),
                 if (showBack)
-                  TextBtn(
-                    'Today',
+                  Button.quiet(
+                    label: 'Today',
                     key: const ValueKey('today-back'),
                     intent: const _BackToTodayIntent(),
-                    color: c.accentText,
+                    color: c.accentInk,
                   ),
               ],
             ),
             const Gap(Space.xs),
             Row(
               children: [
-                IconBtn(
+                Button.icon(
                   Ico.chevronLeft,
                   key: const ValueKey('today-strip-previous'),
                   semanticLabel: 'Previous week',
@@ -408,7 +408,7 @@ class _TodayDateStripState extends State<TodayDateStrip> {
                     ),
                   ),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.chevronRight,
                   key: const ValueKey('today-strip-next'),
                   semanticLabel: 'Next week',
@@ -419,8 +419,8 @@ class _TodayDateStripState extends State<TodayDateStrip> {
               ],
             ),
             if (_failed)
-              TextBtn(
-                'Could not load date markers · Retry',
+              Button.quiet(
+                label: 'Could not load date markers · Retry',
                 key: const ValueKey('today-strip-retry'),
                 intent: const _RetryStripMarkersIntent(),
                 color: c.textSecondary,

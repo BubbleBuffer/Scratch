@@ -88,7 +88,7 @@ class _TextBoxState extends State<_TextBox> {
     return Padding(
       padding: m ? const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.md) : const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.sm),
       child: m
-          ? MenuField(controller: _ctl, autofocus: true, placeholder: widget.placeholder, onSubmitted: (_) => Navigator.of(context).maybePop())
+          ? Field(controller: _ctl, autofocus: true, placeholder: widget.placeholder, onSubmitted: (_) => Navigator.of(context).maybePop())
           : ConstrainedBox(
               constraints: const BoxConstraints(minHeight: Db.cellEditorLine, maxHeight: Db.cellEditorMax),
               child: SelectionToolbarHost(builder: (context, onSelectionChanged, showHandles) => EditableText(

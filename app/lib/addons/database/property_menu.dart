@@ -58,7 +58,7 @@ class _TypePickerState extends State<TypePicker> {
         _PickTypeIntent: IntentAction<_PickTypeIntent>((i, _) => widget.onPick(i.kind)),
       },
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MenuField(
+        Field(
           key: const ValueKey('type-search'),
           placeholder: 'Search for a property type…',
           autofocus: !context.touch,
@@ -292,7 +292,7 @@ class _PropertyMenuState extends State<PropertyMenu> {
         Expanded(
           child: def == null
               ? Text('Name', style: ts(context.type.ui, context.colors.textPrimary, weight: Weight.regular))
-              : MenuField(key: const ValueKey('prop-name'), controller: _name, onSubmitted: (_) => _close()),
+              : Field(key: const ValueKey('prop-name'), controller: _name, onSubmitted: (_) => _close()),
         ),
       ]);
 
@@ -382,7 +382,7 @@ class _PropertyMenuState extends State<PropertyMenu> {
         const MenuSeparator(),
         Row(children: [
           const Expanded(child: MenuHeader('Options')),
-          const IconBtn(Ico.plus,
+          const Button.icon(Ico.plus,
               key: ValueKey('prop-add-option'),
               size: ControlSize.xs,
               glyph: IconSize.sm,

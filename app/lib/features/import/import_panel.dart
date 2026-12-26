@@ -11,7 +11,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/file_dialogs.dart';
@@ -102,24 +101,19 @@ class _PathDialog extends StatelessWidget {
 
 Widget _pathField(BuildContext context, Key key, TextEditingController ctl, FocusNode focus, String placeholder,
     VoidCallback onSubmit, {Key? chooseKey, Intent? chooseIntent}) {
-  final c = context.colors;
-  final field = InputBox(
-    child: PlainField(
-      key: key,
-      controller: ctl,
-      focusNode: focus,
-      autofocus: !context.touch,
-      style: ts(context.type.ui, c.textPrimary, weight: Weight.regular),
-      placeholder: placeholder,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => onSubmit(),
-    ),
+  final field = Field(
+    fieldKey: key,
+    controller: ctl,
+    focusNode: focus,
+    autofocus: !context.touch,
+    placeholder: placeholder,
+    onSubmitted: (_) => onSubmit(),
   );
   if (chooseIntent == null) return field;
   return Row(children: [
     Expanded(child: field),
     const Gap(Space.sm),
-    DialogButton(key: chooseKey, label: 'Choose…', intent: chooseIntent),
+    Button.secondary(key: chooseKey, label: 'Choose…', intent: chooseIntent),
   ]);
 }
 
@@ -271,11 +265,11 @@ class _ImportPanelState extends State<ImportPanel> {
           field: _pathField(context, const ValueKey('import-path'), _ctl, _focus, 'Path to a folder…', _run,
               chooseKey: const ValueKey('import-choose'),
               chooseIntent: FileDialogs.instance.available ? const _ChooseImportIntent() : null),
-          button: const DialogButton(
+          button: const Button.primary(
             key: ValueKey('import-run'),
             label: 'Import',
-            filled: true,
             intent: _RunImportIntent(),
+            expand: true,
           ),
           status: _status(context, const ValueKey('import-result'), _busy, _result, _error, 'Importing…'),
         ),
@@ -417,11 +411,11 @@ class _ExportPanelState extends State<ExportPanel> {
           field: _pathField(context, const ValueKey('export-path'), _ctl, _focus, 'Path to a .md file…', _run,
               chooseKey: const ValueKey('export-choose'),
               chooseIntent: FileDialogs.instance.available ? const _ChooseExportIntent() : null),
-          button: const DialogButton(
+          button: const Button.primary(
             key: ValueKey('export-run'),
             label: 'Export',
-            filled: true,
             intent: _RunExportIntent(),
+            expand: true,
           ),
           status: _status(context, const ValueKey('export-result'), _busy, _result, _error, 'Exporting…'),
         ),

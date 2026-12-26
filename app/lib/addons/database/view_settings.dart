@@ -171,10 +171,9 @@ Future<void> showViewMenu(BuildContext anchor, DbController ctl, ViewDef v) {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.only(bottom: Space.xxs),
-          child: MenuField(
+          child: Field(
             key: const ValueKey('view-name'),
             controller: name,
-            leading: DbIcon(layoutIcon(v.kind), size: IconSize.sm.px, color: ctx.colors.iconSecondary),
             onSubmitted: (_) => Navigator.of(ctx).pop(),
           ),
         ),
@@ -365,10 +364,9 @@ class _ViewSettingsState extends State<ViewSettings> {
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: Space.xxs),
-        child: MenuField(
+        child: Field(
           key: const ValueKey('settings-name'),
           controller: _name,
-          leading: DbIcon(layoutIcon(v.kind), size: IconSize.sm.px, color: context.colors.iconSecondary),
         ),
       ),
       dbItem(context, 'Layout', layoutIcon(v.kind),
@@ -454,13 +452,13 @@ class _ViewSettingsState extends State<ViewSettings> {
         key: ValueKey('vis-prop-${d?.name ?? 'Name'}'),
         trailing: d == null
             ? null
-            : DbIconBtn(visible ? DbIco.eye : DbIco.eyeOff,
+            : Button.icon(visible ? Ico.eye : Ico.eyeOff,
                 key: ValueKey('toggle-${d.name}'),
                 size: ControlSize.xs,
                 color: visible ? c.iconSecondary : c.iconTertiary,
-                label: visible ? 'Hide' : 'Show',
-                onTap: () => store.updateView(v.copyWith(
-                    visibleProps: visible ? ([...v.visibleProps]..remove(d.key)) : [...v.visibleProps, d.key]))),
+                semanticLabel: visible ? 'Hide' : 'Show',
+                intent: Run(() => store.updateView(v.copyWith(
+                    visibleProps: visible ? ([...v.visibleProps]..remove(d.key)) : [...v.visibleProps, d.key])))),
         intent: _PropertyRowIntent(d?.key ?? BuiltinKeys.title),
       );
       if (index == null) return item;

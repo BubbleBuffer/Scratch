@@ -700,7 +700,7 @@ class _SidebarState extends State<Sidebar> {
                                       (_, context) => createPage(context),
                                     ),
                               },
-                              child: IconBtn(
+                              child: Button.icon(
                                 Ico.plus,
                                 key: const ValueKey('new-page'),
                                 size: ControlSize.sm,
@@ -922,7 +922,7 @@ class _RecentRowState extends State<_RecentRow> {
                   child: PageIcon(
                     icon: m.icon,
                     size: IconSize.md.px,
-                    color: widget.selected ? c.accentText : c.iconSecondary,
+                    color: widget.selected ? c.accentInk : c.iconSecondary,
                   ),
                 ),
               ),
@@ -935,7 +935,7 @@ class _RecentRowState extends State<_RecentRow> {
                   style: ts(
                     ty.ui,
                     widget.selected
-                        ? c.accentText
+                        ? c.accentInk
                         : (_hover ? c.textPrimary : c.textSecondary),
                     weight: widget.selected ? Weight.strong : Weight.regular,
                   ),
@@ -1068,7 +1068,7 @@ class _ProposalsRow extends StatelessWidget {
                   ),
                   child: Text(
                     '$n',
-                    style: ts(context.type.caption, c.accentInk, weight: Weight.strong),
+                    style: ts(context.type.caption, c.onAccent, weight: Weight.strong),
                   ),
                 ),
         );
@@ -1126,7 +1126,7 @@ class _NavRowState extends State<_NavRow> {
                     widget.icon,
                     size: IconSize.md,
                     color: widget.selected
-                        ? c.accentText
+                        ? c.accentInk
                         : (_hover ? c.textPrimary : c.iconSecondary),
                   ),
                 ),
@@ -1140,7 +1140,7 @@ class _NavRowState extends State<_NavRow> {
                   style: ts(
                     ty.ui,
                     widget.selected
-                        ? c.accentText
+                        ? c.accentInk
                         : (_hover ? c.textPrimary : c.textSecondary),
                     weight: widget.selected ? Weight.strong : Weight.regular,
                   ),
@@ -1245,7 +1245,7 @@ class _TreeRowViewState extends State<_TreeRowView> {
             style: ts(
               ty.ui,
               widget.selected
-                  ? c.accentText
+                  ? c.accentInk
                   : (_hover || widget.menuOpen
                         ? c.textPrimary
                         : c.textSecondary),
@@ -1267,7 +1267,7 @@ class _TreeRowViewState extends State<_TreeRowView> {
             child: PageIcon(
               icon: p.icon,
               size: IconSize.md.px,
-              color: widget.selected ? c.accentText : c.iconSecondary,
+              color: widget.selected ? c.accentInk : c.iconSecondary,
             ),
           ),
         ),
@@ -1340,7 +1340,7 @@ class _TreeRowViewState extends State<_TreeRowView> {
                         child: Row(children: [Flexible(child: label)]),
                       ),
                       if (showActions) ...[
-                        IconBtn(
+                        Button.icon(
                           Ico.more,
                           key: ValueKey('$pre-more-$id'),
                           intent: _OpenPageMenuIntent('$pre-$id'),
@@ -1350,7 +1350,7 @@ class _TreeRowViewState extends State<_TreeRowView> {
                           color: c.iconSecondary,
                           semanticLabel: 'Page actions',
                         ),
-                        IconBtn(
+                        Button.icon(
                           Ico.plus,
                           key: ValueKey('$pre-add-$id'),
                           intent: _AddChildPageIntent('$pre-$id'),

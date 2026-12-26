@@ -174,7 +174,7 @@ class _FieldPickerState extends State<_FieldPicker> {
     final button = Center(
       child: SizedBox(
         width: Widths.menu,
-        child: PrimaryButton(
+        child: Button.primary(
           key: const ValueKey('picker-submit'),
           label: widget.button,
           intent: const _SubmitFieldPickerIntent(),

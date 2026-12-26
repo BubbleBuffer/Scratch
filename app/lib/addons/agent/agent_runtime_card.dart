@@ -154,7 +154,7 @@ class RuntimePackageCard extends StatelessWidget {
         : 'Download';
     final Widget? button = action == null
         ? null
-        : PrimaryButton(
+        : Button.primary(
             key: const ValueKey('agent-runtime-action'),
             label: action,
             size: ControlSize.md,

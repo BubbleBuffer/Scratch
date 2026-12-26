@@ -99,8 +99,8 @@ class _EmojiPickerState extends State<EmojiPicker> {
                       enabled: (_) => widget.onRemove != null,
                     ),
                   },
-                  child: TextBtn(
-                    'Remove',
+                  child: Button.quiet(
+                    label: 'Remove',
                     key: const ValueKey('emoji-remove'),
                     intent: const _RemoveEmojiIntent(),
                     color: c.textSecondary,

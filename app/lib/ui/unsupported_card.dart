@@ -28,7 +28,7 @@ class UnsupportedCard extends StatelessWidget {
           color: c.bgPrimary,
           border: Border.all(color: c.border),
           borderRadius: Radii.panel,
-          boxShadow: c.seam,
+          boxShadow: c.shadow,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -240,7 +240,7 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                   ),
                 ),
                 if (!widget.compact)
-                  IconBtn(
+                  Button.icon(
                     Ico.close,
                     semanticLabel: 'Close calendars',
                     intent: const DismissIntent(),
@@ -312,7 +312,7 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                             c.showInToday,
                             (next) => _SetCalendarTodayIntent(c, next),
                           ),
-                          IconBtn(
+                          Button.icon(
                             Ico.more,
                             semanticLabel: '${c.name} calendar menu',
                             intent: _OpenCalendarMenuIntent(c),
@@ -361,8 +361,8 @@ class _CalendarCategoriesPanelState extends State<CalendarCategoriesPanel> {
                       ),
                     ),
                   const Gap(Space.md),
-                  TextBtn(
-                    'New calendar',
+                  Button.quiet(
+                    label: 'New calendar',
                     intent: const _NewCalendarIntent(),
                     size: ControlSize.xl,
                   ),
@@ -446,16 +446,13 @@ class _CalendarEditorState extends State<_CalendarEditor> {
             style: tsDisplay(context.type.h3, context.colors.textPrimary),
           ),
           const Gap(Space.lg),
-          FieldFrame(
-            child: PlainField(
-              controller: _name,
-              focusNode: _focus,
-              style: ts(context.type.body, context.colors.textPrimary),
-              placeholder: 'Calendar name',
-              autofocus: true,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _save(),
-            ),
+          Field(
+            controller: _name,
+            focusNode: _focus,
+            placeholder: 'Calendar name',
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _save(),
           ),
           const Gap(Space.lg),
           Wrap(
@@ -499,7 +496,7 @@ class _CalendarEditorState extends State<_CalendarEditor> {
             ],
           ),
           const Gap(Space.xl),
-          SecondaryButton(
+          Button.secondary(
             label: 'Save calendar',
             intent: const _SaveCalendarIntent(),
           ),

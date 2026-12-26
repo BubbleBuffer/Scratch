@@ -241,6 +241,8 @@ void main() {
         );
 
     Future<void> assign(WidgetTester t, String from, String to) async {
+      await t.ensureVisible(find.text(from).last);
+      await settle(t);
       await tapAndSettle(t, find.text(from).last);
       await tapAndSettle(t, find.text(to).last);
       await settleUntil(t, () => false, timeout: const Duration(milliseconds: 400));

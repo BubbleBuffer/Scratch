@@ -117,7 +117,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
     final content = m
         ? ScreenScaffold(
             title: 'Version history',
-            actions: [_restoreButton(context)],
+            actions: [_restoreButton()],
             body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(height: HistorySize.listCompact, child: list),
               HLine(color: c.border),
@@ -150,9 +150,9 @@ class _HistoryPanelState extends State<HistoryPanel> {
                           overflow: TextOverflow.ellipsis,
                           style: ts(context.type.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
                     ),
-                    DialogButton(key: const ValueKey('history-cancel'), label: 'Cancel', intent: const DismissIntent()),
+                    Button.secondary(key: const ValueKey('history-cancel'), label: 'Cancel', intent: const DismissIntent()),
                     const Gap(Space.sm),
-                    _restoreButton(context),
+                    _restoreButton(),
                   ]),
                 ),
               ]),
@@ -178,12 +178,10 @@ class _HistoryPanelState extends State<HistoryPanel> {
     return _selected == 0 ? 'This is the current version.' : 'Restoring keeps the history: it is recorded as a new change.';
   }
 
-  Widget _restoreButton(BuildContext context) {
-    return DialogButton(
+  Widget _restoreButton() {
+    return Button.primary(
       key: const ValueKey('history-restore'),
       label: 'Restore version',
-      filled: true,
-      height: context.touch ? ControlSize.md.height : null,
       intent: const _RestoreVersionIntent(),
     );
   }

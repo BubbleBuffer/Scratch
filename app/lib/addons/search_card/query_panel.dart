@@ -181,7 +181,7 @@ class _QueryPanelState extends State<QueryPanel> {
               highlightQuery(
                 watch.query,
                 base: ts(ty.code, c.textPrimary, mono: true),
-                tag: c.accentText,
+                tag: c.accentInk,
                 key: c.textTertiary,
               ),
               maxLines: 1,
@@ -218,8 +218,8 @@ class _QueryPanelState extends State<QueryPanel> {
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
-                child: TextBtn(
-                  'Show $more more',
+                child: Button.quiet(
+                  label: 'Show $more more',
                   key: const ValueKey('query-panel-more'),
                   intent: const _ExpandQueryPanelIntent(),
                 ),
@@ -247,14 +247,14 @@ class _QueryPanelState extends State<QueryPanel> {
       ),
       child: const Row(
         children: [
-          TextBtn(
-            'Open in Search',
+          Button.quiet(
+            label: 'Open in Search',
             key: ValueKey('query-panel-open-search'),
             intent: _OpenInSearchIntent(),
           ),
           Gap(Space.lg),
-          TextBtn(
-            'Show as a block',
+          Button.quiet(
+            label: 'Show as a block',
             key: ValueKey('query-panel-as-block'),
             intent: _ShowAsBlockIntent(),
           ),
@@ -302,7 +302,7 @@ class _QueryPanelState extends State<QueryPanel> {
         color: c.bgPrimary,
         border: Border.all(color: c.border),
         borderRadius: Radii.panel,
-        boxShadow: c.seamHover,
+        boxShadow: c.shadowHover,
       ),
       clipBehavior: Clip.antiAlias,
       child: panel,
@@ -354,8 +354,8 @@ class _UndoMessage extends StatelessWidget {
                 style: ts(context.type.ui, c.textPrimary),
               ),
             ),
-            const TextBtn(
-              'Undo',
+            const Button.quiet(
+              label: 'Undo',
               key: ValueKey('query-panel-undo'),
               intent: _UndoQueryDoneIntent(),
             ),
