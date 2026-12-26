@@ -27,6 +27,7 @@ The fonts stay bundled in Scratch (`app/pubspec.yaml`); the kit names the same f
 Buttons and text fields are the kit's `Button` and `Field`, used directly: Scratch has no button or field widget of its own. What stays:
 
 - `SLabelled` (`features/settings/settings_kit.dart`): a label above a control that isn't a text field.
+- `ChipBtn` (`ui/database/widgets.dart`): a quiet value with a chevron that opens a filter or sort menu. The kit's `Button` has no chevron, and `SelectButton` only opens its own list.
 - The trust question for a certificate (`features/sync/certificate_view.dart`): it shows a fingerprint to select, and the kit's confirm box only takes text.
 - The page editor's text editing and surfaces, and the compact inline inputs (`FieldFrame` or `InputBox` around `PlainField`): chat rename, quick capture, the emoji search.
 - Icons come from `Ico` where the kit has one. `Ix`, `Sx` and `DbIco` keep only what it lacks.
