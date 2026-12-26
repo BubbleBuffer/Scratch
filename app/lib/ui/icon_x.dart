@@ -50,7 +50,7 @@ enum Ix {
   arrowRight,
   table,
 
-  /// Send feedback (Lucide message-square-warning).
+  /// Send feedback.
   feedback,
 }
 
@@ -75,6 +75,7 @@ const _kit = <Ix, Ico>{
   Ix.folder: Ico.folder,
   Ix.arrowLeft: Ico.arrowLeft,
   Ix.arrowRight: Ico.arrowRight,
+  Ix.feedback: Ico.messageAlert,
 };
 
 /// The Lucide glyph behind every other [Ix].
@@ -96,7 +97,6 @@ const _lucide = <Ix, IconData>{
   Ix.select: LucideIcons.squareCheckBig,
   Ix.reposition: LucideIcons.move,
   Ix.table: LucideIcons.table,
-  Ix.feedback: LucideIcons.messageSquareWarning,
 };
 
 const _filled = {Ix.triangle, Ix.starFilled};
