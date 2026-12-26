@@ -41,6 +41,13 @@ dependencies:
     path: rust_builder
 
 dev_dependencies:
+  # platform_check, run in CI. The analyzer plugin has its own pin in
+  # analysis_options.yaml.
+  bb_lints:
+    git:
+      url: https://github.com/BubbleBuffer/bb-ui
+      ref: v0.38.0
+      path: packages/bb_lints
   bb_ui_testing:
     git:
       url: https://github.com/BubbleBuffer/bb-ui

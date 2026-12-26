@@ -122,6 +122,12 @@ jobs:
       - name: dart analyze (with bb_lints)
         working-directory: scratch/app
         run: dart analyze --fatal-infos
+      # dart:io, dart:ffi and native plugins belong in main*.dart and
+      # lib/platform/; app/platform-exceptions.txt lists the files that still
+      # import them elsewhere.
+      - name: Platform imports
+        working-directory: scratch/app
+        run: dart run bb_lints:platform_check .
       - name: Add-on import boundaries
         working-directory: scratch
         run: |
