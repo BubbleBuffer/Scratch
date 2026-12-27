@@ -226,6 +226,12 @@ void main() {
       await tapAndSettle(tester, key('settings-nav-sync'));
       expect(key('hub-toggle'), findsNothing, reason: 'phones do not host');
       await tapAndSettle(tester, key('connect-advanced'));
+      await enterField(tester, 'connect-hub-field', 'http://$bound');
+      await enterField(tester, 'connect-token-field', 'abc');
+      await tester.ensureVisible(key('connect-button'));
+      await tapAndSettle(tester, key('connect-button'));
+      expect(find.textContaining('Enter the hub address and the token'), findsOneWidget);
+      expect(current.app.settings.clientToken, isNull, reason: 'no hub gives out a token this short');
       await enterField(tester, 'connect-hub-field', code);
       expect(tester.widget<EditableText>(find.descendant(of: key('connect-token-field'), matching: find.byType(EditableText))).controller.text,
           isEmpty, reason: 'a code link fills only the hub; connecting redeems the code');

@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bb_app/bb_app.dart' show minSecretLength;
 import 'package:flutter/widgets.dart';
 
 import '../../feedback/log_buffer.dart';
@@ -90,8 +91,9 @@ class AppSettings extends ChangeNotifier {
   String? _clientToken;
   set clientToken(String? token) {
     _clientToken = token;
-    // Kept out of the log from here on, also after signing out.
-    if (token != null) appLog.addSecret(token);
+    // Kept out of the log from here on, also after signing out. A mistyped
+    // token in an old settings file can be too short to hide.
+    if (token != null && token.trim().length >= minSecretLength) appLog.addSecret(token);
   }
 
   /// The label returned by browser sign-in (null for LAN pairing).

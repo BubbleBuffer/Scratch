@@ -355,7 +355,7 @@ class _ExportPanelState extends State<ExportPanel> {
       setState(() {
         _busy = false;
         _error = true;
-        _result = 'Export failed: $e';
+        _result = 'Export failed: ${e is FilesException ? e.message : e}';
       });
     }
   }

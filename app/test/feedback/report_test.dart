@@ -258,6 +258,13 @@ void main() {
     });
   });
 
+  test('a token too short to hide does not break the log or the report', () {
+    final settings = AppSettings()..clientToken = 'abc';
+    appLog.add('connected');
+    final report = _report(text: 'Hello', secrets: [settings.clientToken!]);
+    expect(report.blocks.first.text, 'Hello');
+  });
+
   group('secret safety', () {
     test('no device or hub token reaches the title or any block', () {
       final leaky = _diagnostics(

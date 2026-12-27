@@ -12,6 +12,7 @@
 // - Trusted certificates: hubs whose unknown-issuer certificate this device
 //   trusts, each viewable and revocable.
 
+import 'package:bb_app/bb_app.dart' show minSecretLength;
 import 'package:flutter/widgets.dart';
 
 import '../../state/app_state.dart';
@@ -335,7 +336,7 @@ class _ConnectSettingsState extends State<ConnectSettings> {
     final url = p?.url ?? normalizeHubUrl(_hub.text);
     final typed = p?.token ?? _token.text.trim();
     final code = p?.code ?? (typed.isEmpty ? _pastedCode : null);
-    if (url.isEmpty || (code == null && typed.isEmpty)) {
+    if (url.isEmpty || (code == null && typed.length < minSecretLength)) {
       setState(() => _error = 'Enter the hub address and the token, or paste a pairing code.');
       return;
     }

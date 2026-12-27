@@ -32,6 +32,14 @@ Future<String> dataDir() async {
   return '$home/.local/share/notes_app';
 }
 
+/// The person's home folder on a computer; null on a phone. The log and the
+/// feedback report show it as `~`, since it holds the user name.
+final String? homeFolder = Platform.isWindows
+    ? Platform.environment['USERPROFILE']
+    : Platform.isLinux || Platform.isMacOS
+    ? Platform.environment['HOME']
+    : null;
+
 String vaultRootIn(String dataDir) => '$dataDir${Platform.pathSeparator}vault';
 
 /// One line per event (start, ready, errors). Printed (logcat tag `flutter`
