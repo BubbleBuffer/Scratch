@@ -432,21 +432,22 @@ Future<TestVault> _createVault({
 ///
 /// It first runs one change-feed poll on the real clock. That poll waits for
 /// any poll the app has in flight, and the app's poll can only finish while
-/// frames are pumped, so after pumping frames by hand (a poll may have started
-/// in them) pass [poll] false: the loop below waits for the feed itself.
+/// frames are pumped, so frames are pumped until the feed is idle.
 Future<void> settle(
   WidgetTester tester, {
   Duration min = Duration.zero,
-  bool poll = true,
 }) async {
   var quiet = 0;
   var elapsed = Duration.zero;
   const step = Duration(milliseconds: 50);
   final deadline = Stopwatch()..start();
-  if (poll) {
-    await tester.runAsync(() async {
-      await _current?.app.feed.poll();
-    });
+  while (!(_current?.app.feed.idle ?? true) &&
+      deadline.elapsed < const Duration(seconds: 30)) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+  if (_current?.app.feed.idle ?? false) {
+    await tester.runAsync(() => _current!.app.feed.poll());
   }
   while (deadline.elapsed < const Duration(seconds: 30)) {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
