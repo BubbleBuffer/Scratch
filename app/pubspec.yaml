@@ -12,20 +12,20 @@ dependencies:
   bb_app:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.38.1
+      ref: v0.38.2
       path: packages/bb_app
   # The system's file and folder dialogs.
   bb_files:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.38.1
+      ref: v0.38.2
       path: packages/bb_files
   # UI tokens and primitives from bb-ui (wiki/app/agent-kit.md).
   # bb_tokens comes with bb_ui; don't declare it here.
   bb_ui:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.38.1
+      ref: v0.38.2
       path: packages/bb_ui
   device_info_plus: ^13.3.0
   lucide_icons_flutter: 3.1.25
@@ -46,12 +46,12 @@ dev_dependencies:
   bb_lints:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.38.1
+      ref: v0.38.2
       path: packages/bb_lints
   bb_ui_testing:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.38.1
+      ref: v0.38.2
       path: packages/bb_ui_testing
   flutter_test:
     sdk: flutter

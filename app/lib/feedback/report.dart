@@ -8,6 +8,8 @@
 
 import 'package:bb_app/bb_app.dart';
 
+import '../core/paths.dart';
+
 /// Log lines kept in the report (the newest ones).
 const maxLogLines = 200;
 
@@ -131,10 +133,15 @@ FeedbackReport buildFeedbackReport({
   );
 }
 
-/// [text] without [secrets] and token-like strings. Paths stay readable, for
-/// the stack traces.
-String cleanReportText(String text, List<String> secrets) =>
-    redactText(text, secrets: secrets, keepPaths: true);
+/// [text] without [secrets], token-like strings and the home folder. Other
+/// paths stay readable, for the stack traces.
+String cleanReportText(String text, List<String> secrets) => redactText(
+  text,
+  // The filter cannot hide a shorter one. No hub gives out such a token.
+  secrets: secrets.where((s) => s.trim().length >= minSecretLength),
+  home: homeFolder,
+  keepPaths: true,
+);
 
 /// `Feedback yyyy-MM-dd HH:mm <platform>` in local time.
 String reportTitle(DateTime now, String operatingSystem) {
