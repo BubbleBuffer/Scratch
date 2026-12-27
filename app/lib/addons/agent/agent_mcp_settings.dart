@@ -204,7 +204,7 @@ class _McpServersSettingsState extends State<McpServersSettings> {
             key: ValueKey('agent-mcp-remove-$name'),
             semanticLabel: 'Remove $name',
             color: context.colors.dangerText,
-            intent: Run(() => _confirmRemove(name)),
+            intent: Run.open(() => _confirmRemove(name)),
           ),
         ],
       ),
@@ -229,7 +229,7 @@ class _McpServersSettingsState extends State<McpServersSettings> {
       ],
       children: [
         const Gap(Space.md),
-        SLabelled(
+        Labelled(
           label: 'How it runs',
           child: Align(
             alignment: Alignment.centerLeft,

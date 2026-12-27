@@ -280,6 +280,10 @@ void main() {
       expect(find.text('Lantern chat'), findsNothing);
       expect(find.byKey(const ValueKey('search-group-chats')), findsNothing);
 
+      // The first Esc empties the field, the second closes the overlay.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('search-overlay')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
       expect(find.byKey(const ValueKey('search-overlay')), findsNothing);

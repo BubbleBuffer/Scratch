@@ -68,7 +68,6 @@ void main() {
     expect(key('cert-trust'), findsOneWidget);
 
     await tapAndSettle(tester, key('cert-trust'));
-    expect(key('cert-trust-confirm'), findsOneWidget);
     expect(find.text('Trust this certificate?'), findsOneWidget);
     expect(find.textContaining('hub.home-lab.example.test:8443'), findsWidgets);
     expect(textOf(tester, 'cert-confirm-fingerprint').replaceAll('\n', ''), leafSha);

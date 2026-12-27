@@ -239,7 +239,7 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
         action: Button.secondary(
           label: 'Open Sync and devices',
           key: const ValueKey('agent-tokens-open-sync'),
-          intent: Run(() { openSettingsSection(context, SettingsSection.sync); }),
+          intent: Run.open(() => openSettingsSection(context, SettingsSection.sync)),
         ),
       );
     } else {
@@ -372,7 +372,7 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
           onSubmitted: (_) => _create(),
         ),
         const Gap(Space.md),
-        SLabelled(
+        Labelled(
           label: 'Expires',
           hint: 'After this the hub refuses the token. It stays listed until revoked.',
           child: Align(
@@ -389,7 +389,7 @@ class _AgentTokensSectionState extends State<AgentTokensSection> {
           ),
         ),
         const Gap(Space.md),
-        SLabelled(
+        Labelled(
           label: 'What the app may do',
           hint:
               'Read changes nothing. Everything also gets tools added later. The secret is shown once, right after you create the token.',

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/models.dart';
@@ -24,16 +23,6 @@ class TodayCapture extends StatefulWidget {
 
 class _TodayCaptureState extends State<TodayCapture> {
   final _text = TextEditingController();
-  late final _focus = FocusNode(
-    onKeyEvent: (_, event) {
-      if (event is KeyDownEvent &&
-          event.logicalKey == LogicalKeyboardKey.escape) {
-        _text.clear();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
-    },
-  );
   bool _saving = false;
   String? _addedPage;
   DateTime? _addedDay;
@@ -43,7 +32,6 @@ class _TodayCaptureState extends State<TodayCapture> {
   void dispose() {
     _feedback?.cancel();
     _text.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
@@ -167,25 +155,14 @@ class _TodayCaptureState extends State<TodayCapture> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final field = FieldFrame(
-      height: (widget.mobile ? ControlSize.xxl : ControlSize.xl).height,
-      padding: const EdgeInsets.symmetric(horizontal: Space.md),
-      child: Row(
-        children: [
-          Expanded(
-            child: PlainField(
-              key: const ValueKey('capture-field'),
-              controller: _text,
-              focusNode: _focus,
-              style: ts(context.type.ui, c.textPrimary, weight: Weight.regular),
-              placeholder: 'Add a task or note…',
-              onSubmitted: _capture,
-              textInputAction: TextInputAction.done,
-            ),
-          ),
-          if (widget.mobile) _mode(context),
-        ],
-      ),
+    final field = Field(
+      fieldKey: const ValueKey('capture-field'),
+      controller: _text,
+      size: widget.mobile ? ControlSize.xxl : ControlSize.xl,
+      placeholder: 'Add a task or note…',
+      clearOnEscape: true,
+      onSubmitted: _capture,
+      trailing: widget.mobile ? _mode(context) : null,
     );
     final row = Row(
       key: const ValueKey('capture-row'),

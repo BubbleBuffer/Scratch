@@ -3,6 +3,7 @@
 // menu is open, mention icons, bookmark previews, columns made by dragging
 // and the history preview.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -148,6 +149,17 @@ void main() {
       final cid = await cover;
       final cinfo = await core(tester, (v) => v.run((x) => x.attachmentInfo(id: cid!)));
       expect(cinfo.name, 'sky.png');
+      expect(dialogs.calls, ['pick', 'pick']);
+    });
+
+    appTest('attachment: a file dialog that fails says so, and the picker works again', (tester) async {
+      await pumpApp(tester, mobile: false);
+      dialogs.error = const FilesException('The file dialog did not open.');
+      unawaited(pickAttachment(homeContext(tester), const Rect.fromLTWH(400, 200, 10, 10), image: false));
+      await settle(tester);
+      await tapAndSettle(tester, key('picker-submit'));
+      expect(find.text('Could not add the file.'), findsOneWidget);
+      await tapAndSettle(tester, key('picker-submit'));
       expect(dialogs.calls, ['pick', 'pick']);
     });
 

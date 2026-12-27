@@ -272,7 +272,7 @@ class _HostRelayDetailsState extends State<HostRelayDetails> {
               control: Button.secondary(
                 label: 'Edit MCP servers',
                 key: const ValueKey('host-relay-mcp-link'),
-                intent: Run(() { showMcpServers(context); }),
+                intent: Run.open(() => showMcpServers(context)),
               ),
             ),
           ),

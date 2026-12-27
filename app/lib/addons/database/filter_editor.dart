@@ -298,10 +298,13 @@ class _OpButton extends StatelessWidget {
     }
 
     return Builder(
-      builder: (b) => ChipBtn(
+      builder: (b) => Button.quiet(
         key: const ValueKey('rule-op'),
         label: filterOpLabel(rule.op, d?.kind).toLowerCase(),
-        onTap: () => choose(b),
+        open: false,
+        size: ControlSize.xs,
+        color: context.colors.textSecondary,
+        intent: Run.open(() => choose(b)),
       ),
     );
   }
@@ -403,11 +406,14 @@ class _AdvancedFilter extends StatelessWidget {
           ? Text('Where', style: ts(context.type.ui, context.colors.textSecondary, weight: Weight.regular))
           : i == 1
               ? Builder(
-                  builder: (b) => ChipBtn(
+                  builder: (b) => Button.quiet(
                     key: ValueKey('adv-join-${path.length}'),
                     label: group.kind == FilterKind.or ? 'Or' : 'And',
-                    onTap: () => save(_replace(root, path,
-                        Filter(kind: group.kind == FilterKind.or ? FilterKind.and : FilterKind.or, children: group.children))),
+                    open: false,
+                    size: ControlSize.xs,
+                    color: context.colors.textSecondary,
+                    intent: Run(() => save(_replace(root, path,
+                        Filter(kind: group.kind == FilterKind.or ? FilterKind.and : FilterKind.or, children: group.children)))),
                   ),
                 )
               : Text(group.kind == FilterKind.or ? 'Or' : 'And',
@@ -425,11 +431,17 @@ class _AdvancedFilter extends StatelessWidget {
 
         body = Row(children: [
           Builder(
-            builder: (b) => ChipBtn(
-              key: ValueKey('adv-prop-${p.join('-')}'),
-              label: propName(store, r.prop),
-              icon: propIconOf(store, r.prop),
-              onTap: () => chooseProp(b),
+            builder: (b) => ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Db.chip),
+              child: Button.quiet(
+                key: ValueKey('adv-prop-${p.join('-')}'),
+                label: propName(store, r.prop),
+                icon: propIconOf(store, r.prop).kit,
+                open: false,
+                size: ControlSize.xs,
+                color: context.colors.textSecondary,
+                intent: Run.open(() => chooseProp(b)),
+              ),
             ),
           ),
           const Gap(Space.xxs),
@@ -497,13 +509,22 @@ class _AdvValue extends StatelessWidget {
     if (textual) return _valueInput(context, store, rule, onChanged);
     final t = propertyRegistry.of(d.kind);
     final label = rule.value.isEmpty ? 'Value' : (t?.format(rule.value, d) ?? '');
-    return Builder(
-      builder: (b) => ChipBtn(
-        label: label,
-        onTap: () => showPanel<void>(b, globalRectOf(b), (ctx) => _valueInput(ctx, store, rule, (c) {
-              onChanged(c);
-              Navigator.of(ctx).maybePop();
-            }), width: 280),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Builder(
+        builder: (b) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Db.chip),
+          child: Button.quiet(
+            label: label,
+            open: false,
+            size: ControlSize.xs,
+            color: context.colors.textSecondary,
+            intent: Run.open(() => showPanel<void>(b, globalRectOf(b), (ctx) => _valueInput(ctx, store, rule, (c) {
+                  onChanged(c);
+                  Navigator.of(ctx).maybePop();
+                }), width: 280)),
+          ),
+        ),
       ),
     );
   }
@@ -592,19 +613,28 @@ class _SortEditor extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: Space.hair),
                 child: Row(children: [
                   Builder(
-                    builder: (b) => ChipBtn(
-                      key: ValueKey('sort-prop-$i'),
-                      label: propName(store, sorts[i].prop),
-                      icon: propIconOf(store, sorts[i].prop),
-                      onTap: () => chooseProp(b, i),
+                    builder: (b) => ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: Db.chip),
+                      child: Button.quiet(
+                        key: ValueKey('sort-prop-$i'),
+                        label: propName(store, sorts[i].prop),
+                        icon: propIconOf(store, sorts[i].prop).kit,
+                        open: false,
+                        size: ControlSize.xs,
+                        color: context.colors.textSecondary,
+                        intent: Run.open(() => chooseProp(b, i)),
+                      ),
                     ),
                   ),
                   const Gap(Space.xs),
                   Builder(
-                    builder: (b) => ChipBtn(
+                    builder: (b) => Button.quiet(
                       key: ValueKey('sort-dir-$i'),
                       label: sorts[i].descending ? 'Descending' : 'Ascending',
-                      onTap: () => chooseDirection(b, i),
+                      open: false,
+                      size: ControlSize.xs,
+                      color: context.colors.textSecondary,
+                      intent: Run.open(() => chooseDirection(b, i)),
                     ),
                   ),
                   const Spacer(),

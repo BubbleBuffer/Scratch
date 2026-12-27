@@ -97,22 +97,6 @@ abstract final class SidebarTree {
   static const ghostOffset = Offset(8, -14);
 }
 
-/// The feedback form: the text's least height, the screenshot's tallest
-/// (compact, wider), and the diagnostics' tallest.
-abstract final class FeedbackForm {
-  /// The text field's lines while empty and at most.
-  static const lines = 4, maxLines = 12;
-
-  static const double shotCompact = 140, shot = 120;
-  static const double diagnostics = 240;
-
-  /// The title and buttons around the middle of the compact sheet.
-  static const double sheetChrome = 134;
-
-  /// The form's popover on a wide screen.
-  static const double width = 560;
-}
-
 /// The conflict toast's lift off the page.
 abstract final class ToastShadow {
   static const lift = [

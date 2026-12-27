@@ -22,17 +22,14 @@ The tooltip's command shortcuts stay in Scratch: the kit's `AppTooltip.commandSh
 
 The fonts stay bundled in Scratch (`app/pubspec.yaml`); the kit names the same families. Everything else in `ui/` is Scratch's own (note previews, embeds, page icons, boards, databases, emoji picker, toasts and the rest).
 
-## Controls (bb-ui 0.38)
+## Controls (bb-ui 0.39)
 
-Buttons and text fields are the kit's `Button` and `Field`, used directly: Scratch has no button or field widget of its own. What stays:
+Buttons and text fields are the kit's `Button` and `Field`, used directly: Scratch has no button or field widget of its own. A button that opens a menu passes `open:` for its chevron, a label above another control is `Labelled`, and a question that shows something first (a certificate's fingerprint) is `showConfirm(body:)`. An action that only opens a panel or dialog is `Run.open`, so its button doesn't show busy meanwhile; one that works after the dialog closes stays `Run`. What stays:
 
-- `SLabelled` (`features/settings/settings_kit.dart`): a label above a control that isn't a text field.
-- `ChipBtn` (`ui/database/widgets.dart`): a quiet value with a chevron that opens a filter or sort menu. The kit's `Button` has no chevron, and `SelectButton` only opens its own list.
-- The trust question for a certificate (`features/sync/certificate_view.dart`): it shows a fingerprint to select, and the kit's confirm box only takes text.
-- The page editor's text editing and surfaces, and the compact inline inputs (`FieldFrame` or `InputBox` around `PlainField`): chat rename, quick capture, the emoji search.
+- The page editor's text editing and surfaces, and the compact inline inputs (`FieldFrame` or `InputBox` around `PlainField`): chat rename, the emoji search.
 - Icons come from `Ico` where the kit has one. `Ix`, `Sx` and `DbIco` keep only what it lacks.
 
-## The other packages (bb-ui 0.38)
+## The other packages (bb-ui 0.39)
 
 - `bb_app`: the log buffer, error hooks and shake rule behind [feedback](feedback.md).
 - `bb_files`: the file and folder dialogs (`core/files.dart`). They have no custom titles.
@@ -43,7 +40,7 @@ Buttons and text fields are the kit's `Button` and `Field`, used directly: Scrat
 No widget writes a number for spacing, sizes, type, strokes, opacity, colour or durations; it reads a token. The [bb_lints](https://github.com/BubbleBuffer/bb-ui/tree/main/packages/bb_lints) analyzer plugin enforces this: `app/analysis_options.yaml` enables it, and CI runs `dart analyze --fatal-infos` in `app/` (not `flutter analyze`, which does not report plugin diagnostics, and without `lib`/`test` arguments, which skip plugins). A raw value is suppressed only on its line with a reason: icon glyph geometry, the QR matrix and the calico art.
 
 - Shared values come from bb_tokens: `Space`, `ControlSize`, `IconSize`, `Stroke`, `Alpha`, `Radii`, `Widths`, `Heights`, `Sizes`, `Motion`, the type roles (`context.type.ui`, `.item`, `.uiSmall`...) and `Weight` (0.9 has two UI weights, `regular` and `strong`, and the display face's `display` and `displayStrong`; token values come from the design repository).
-- Scratch's own values have names in `app/lib/ui/tokens/` (exported by `ui/tokens.dart`; the lint accepts raw values in `*_tokens.dart` files): `shell_tokens` (pile, home, compact dock and tree, sidebar, toasts, search, feedback), `editor_tokens` (block rhythm, handles, columns, headings, block parts, page chrome and header, editor menus), `inline_tokens` (inline marks and chips), `today_tokens`, `calendar_tokens`, `settings_tokens` (the settings family, sync, trash, QR), `agent_tokens`, `panel_tokens`, `picker_tokens`, `board_tokens`, `space_tokens`, `type_tokens`, `glyph_tokens`, `art_tokens` and the colours: `block_color_tokens` (block palette), `color_tokens` (image overlays, cover swatches). The database's are in `ui/database/db_tokens.dart`.
+- Scratch's own values have names in `app/lib/ui/tokens/` (exported by `ui/tokens.dart`; the lint accepts raw values in `*_tokens.dart` files): `shell_tokens` (pile, home, compact dock and tree, sidebar, toasts, search), `editor_tokens` (block rhythm, handles, columns, headings, block parts, page chrome and header, editor menus), `inline_tokens` (inline marks and chips), `today_tokens`, `calendar_tokens`, `settings_tokens` (the settings family, sync, trash, QR), `agent_tokens`, `panel_tokens`, `picker_tokens`, `board_tokens`, `space_tokens`, `type_tokens`, `glyph_tokens`, `art_tokens` and the colours: `block_color_tokens` (block palette), `color_tokens` (image overlays, cover swatches). The database's are in `ui/database/db_tokens.dart`.
 - The shell (`shell/app_shell.dart`) sets the `Density` from the platform (`Density.forPlatform`: touch on Android and iOS, pointer on desktop; `NotesShell.density` overrides it in tests) and a `SizeClassScope` from the window width (`shellSizeClass`: below 768, the old breakpoint, the window counts as compact because the sidebar beside the page pile needs the room; bb_ui's medium and expanded above). bb_ui's own overlays that follow the window (`SelectButton`, `showPickerSheet`, the command palette) use bb_ui's 600 breakpoint, so between 600 and 768 they open as popovers or panels while the shell shows its compact layout. The kit's `BbThemeScope` takes the same density.
 - `context.mobile` is gone. Layout decisions (the compact home and its dock, stack navigation, sheets instead of popovers, full screens instead of panels, stacked rows, gutters) read `context.sizeClass.isCompact`; sizes, hover, long presses, the soft keyboard's toolbar and native text selection read `context.touch` or `context.metrics`. A narrow desktop window gets the compact layout with pointer sizes; a tablet the wide layout with touch sizes. `BlockContext` has `touch` and `compact`.
 - Text-bearing rows and buttons take a minimum height, not a fixed one.

@@ -8,6 +8,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:bb_app/bb_app.dart' show redactionMark;
+import 'package:bb_ui/feedback_sheet.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,11 +17,9 @@ import '../core/models.dart';
 import '../core/vault.dart';
 import '../shell/page_stack.dart';
 import '../state/app_state.dart';
-import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../ui/toast.dart';
 import 'diagnostics_collector.dart';
-import 'feedback_sheet.dart';
 import 'log_buffer.dart';
 import 'report.dart';
 
@@ -91,33 +91,27 @@ class FeedbackController {
 
       final vault = app.vault;
       final sent = cleanReportText(formatDiagnostics(diagnostics), secrets);
-      final saved = await _showSheet<bool>(
+      final saved = await showFeedbackSheet(
         context,
-        (ctx) => FeedbackSheet(
-          screenshot: screenshot,
-          diagnostics: sent,
-          onSend: (text, shot) => _save(
-            context,
-            vault: vault,
-            text: text,
-            screenshot: shot,
-            diagnostics: diagnostics,
-            secrets: secrets,
-          ),
+        screenshot: screenshot,
+        details: sent,
+        mark: redactionMark,
+        failure: 'Could not save feedback',
+        onSend: (message) => _save(
+          vault: vault,
+          text: message.text,
+          screenshot: message.screenshot,
+          diagnostics: diagnostics,
+          secrets: secrets,
         ),
       );
-      if (saved == true && context.mounted) {
+      if (saved && context.mounted) {
         showToast(context, 'Feedback saved — thanks');
       }
     } finally {
       _isOpen = false;
     }
   }
-
-  Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) =>
-      context.sizeClass.isCompact
-      ? showSheet<T>(context, builder)
-      : showModalPanel<T>(context, builder, width: FeedbackForm.width, shrink: true);
 
   /// The app's pixels as PNG, or null when there is no picture to take.
   Future<Uint8List?> _capture(BuildContext context) async {
@@ -138,10 +132,9 @@ class FeedbackController {
     }
   }
 
-  /// Writes the report page. Returns false, with an error toast, when the
-  /// vault refuses; the sheet then stays open with its text.
-  Future<bool> _save(
-    BuildContext context, {
+  /// Writes the report page. Throws when the vault refuses; the sheet then
+  /// stays open with its text.
+  Future<void> _save({
     required Vault vault,
     required String text,
     required Uint8List? screenshot,
@@ -149,40 +142,34 @@ class FeedbackController {
     required List<String> secrets,
   }) async {
     final now = clockNow();
+    final feedbackId = await vault.run((v) => v.feedbackPage(), writes: true);
+    String? screenshotId;
+    if (screenshot != null) {
+      screenshotId = await vault.run(
+        (v) => v.addAttachmentBytes(
+          name: 'feedback-${now.millisecondsSinceEpoch}.png',
+          bytes: screenshot,
+        ),
+        writes: true,
+      );
+    }
+    final report = buildFeedbackReport(
+      now: now,
+      text: text,
+      screenshotId: screenshotId,
+      diagnostics: diagnostics,
+      secrets: secrets,
+    );
+    final pageId = await vault.createPage(
+      parent: feedbackId,
+      title: report.title,
+    );
     try {
-      final feedbackId = await vault.run((v) => v.feedbackPage(), writes: true);
-      String? screenshotId;
-      if (screenshot != null) {
-        screenshotId = await vault.run(
-          (v) => v.addAttachmentBytes(
-            name: 'feedback-${now.millisecondsSinceEpoch}.png',
-            bytes: screenshot,
-          ),
-          writes: true,
-        );
-      }
-      final report = buildFeedbackReport(
-        now: now,
-        text: text,
-        screenshotId: screenshotId,
-        diagnostics: diagnostics,
-        secrets: secrets,
-      );
-      final pageId = await vault.createPage(
-        parent: feedbackId,
-        title: report.title,
-      );
-      try {
-        await vault.apply(pageId, _reportOps(report.blocks));
-      } catch (_) {
-        // The page must not stay behind empty: a retry would add a second one.
-        unawaited(vault.deletePage(pageId).catchError((_) {}));
-        rethrow;
-      }
-      return true;
+      await vault.apply(pageId, _reportOps(report.blocks));
     } catch (_) {
-      if (context.mounted) showErrorToast(context, 'Could not save feedback');
-      return false;
+      // The page must not stay behind empty: a retry would add a second one.
+      unawaited(vault.deletePage(pageId).catchError((_) {}));
+      rethrow;
     }
   }
 

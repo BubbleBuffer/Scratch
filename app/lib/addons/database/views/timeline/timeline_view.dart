@@ -195,7 +195,7 @@ class _TimelineViewState extends State<TimelineView> {
             key: const ValueKey('timeline-pick-date'),
             label: 'Choose a date property',
             icon: Ico.calendar,
-            intent: Run(() { pickDateProp(b, globalRectOf(b), a); }),
+            intent: Run.open(() => pickDateProp(b, globalRectOf(b), a)),
           ),
         ),
       );
@@ -256,33 +256,13 @@ class _TimelineViewState extends State<TimelineView> {
                 ),
                 const Spacer(),
                 Builder(
-                  builder: (b) => Hover(
+                  builder: (b) => Button.quiet(
                     key: const ValueKey('timeline-zoom'),
-                    onTap: () => _pickZoom(b, globalRectOf(b), a),
-                    radius: Radii.md,
-                    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: ControlSize.xs.height),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _zoomLabel(a.view.cfg.zoom),
-                            style: ts(
-                              context.type.ui,
-                              c.textTertiary,
-                              weight: Weight.regular,
-                            ),
-                          ),
-                          const Gap(Space.hair),
-                          Icon20(
-                            Ico.chevronDown,
-                            size: IconSize.xs,
-                            color: c.iconTertiary,
-                          ),
-                        ],
-                      ),
-                    ),
+                    label: _zoomLabel(a.view.cfg.zoom),
+                    open: false,
+                    size: ControlSize.xs,
+                    color: c.textTertiary,
+                    intent: Run.open(() => _pickZoom(b, globalRectOf(b), a)),
                   ),
                 ),
                 Button.icon(

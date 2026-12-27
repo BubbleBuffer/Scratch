@@ -74,9 +74,9 @@ Future<void> _openPhone(WidgetTester tester, {required bool dark}) async {
 Future<void> _expandDiagnostics(WidgetTester tester) async {
   await tapAndSettle(
     tester,
-    find.byKey(const ValueKey('feedback-diagnostics-toggle')),
+    find.byKey(const ValueKey('feedback-details-toggle')),
   );
-  expect(find.byKey(const ValueKey('feedback-diagnostics')), findsOneWidget);
+  expect(find.byKey(const ValueKey('feedback-details')), findsOneWidget);
 }
 
 /// Compares the whole app, with the sheet on top, to app/screenshots/feedback/.

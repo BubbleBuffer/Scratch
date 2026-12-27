@@ -473,7 +473,7 @@ class DatabaseViewState extends State<DatabaseView> {
             key: const ValueKey('db-filter'),
             semanticLabel: 'Filter',
             color: hasFilter ? c.accent : c.iconTertiary,
-            intent: Run(() { filterButton(b, store); })),
+            intent: Run.open(() => filterButton(b, store))),
       ),
       const Gap(Space.hair),
       Builder(
@@ -481,7 +481,7 @@ class DatabaseViewState extends State<DatabaseView> {
             key: const ValueKey('db-sort'),
             semanticLabel: 'Sort',
             color: hasSort ? c.accent : c.iconTertiary,
-            intent: Run(() { sortButton(b, store); })),
+            intent: Run.open(() => sortButton(b, store))),
       ),
       const Gap(Space.hair),
       if (_searching)
@@ -521,7 +521,7 @@ class DatabaseViewState extends State<DatabaseView> {
       const Gap(Space.hair),
       Builder(
         builder: (b) => Button.icon(Ico.slidersHorizontal,
-            key: const ValueKey('db-settings'), semanticLabel: 'View settings', color: c.iconTertiary, intent: Run(() { showViewSettings(b, ctl); })),
+            key: const ValueKey('db-settings'), semanticLabel: 'View settings', color: c.iconTertiary, intent: Run.open(() => showViewSettings(b, ctl))),
       ),
       const Gap(Space.sm),
       _newButton(context),
@@ -598,12 +598,18 @@ class DatabaseViewState extends State<DatabaseView> {
           child: Row(children: [
             if (v.sorts.isNotEmpty)
               Builder(
-                builder: (b) => ChipBtn(
-                  key: const ValueKey('bar-sort'),
-                  label: v.sorts.length == 1 ? propName(store, v.sorts.first.prop) : '${v.sorts.length} sorts',
-                  icon: DbIco.sort,
-                  active: true,
-                  onTap: () => showSortEditor(b, globalRectOf(b), store),
+                builder: (b) => ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: Db.chip),
+                  child: Button.quiet(
+                    key: const ValueKey('bar-sort'),
+                    label: v.sorts.length == 1 ? propName(store, v.sorts.first.prop) : '${v.sorts.length} sorts',
+                    icon: Ico.sort,
+                    open: false,
+                    selected: true,
+                    size: ControlSize.xs,
+                    color: c.accent,
+                    intent: Run.open(() => showSortEditor(b, globalRectOf(b), store)),
+                  ),
                 ),
               ),
             if (v.sorts.isNotEmpty && n > 0)
@@ -615,12 +621,18 @@ class DatabaseViewState extends State<DatabaseView> {
                   child: KeyedSubtree(
                     key: ruleChipKey(store, i),
                     child: Builder(
-                      builder: (b) => ChipBtn(
-                        key: ValueKey('bar-rule-$i'),
-                        label: _ruleLabel(rules[i]),
-                        icon: propIconOf(store, rules[i].prop),
-                        active: true,
-                        onTap: () => showRuleEditor(b, globalRectOf(b), store, i),
+                      builder: (b) => ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: Db.chip),
+                        child: Button.quiet(
+                          key: ValueKey('bar-rule-$i'),
+                          label: _ruleLabel(rules[i]),
+                          icon: propIconOf(store, rules[i].prop).kit,
+                          open: false,
+                          selected: true,
+                          size: ControlSize.xs,
+                          color: c.accent,
+                          intent: Run.open(() => showRuleEditor(b, globalRectOf(b), store, i)),
+                        ),
                       ),
                     ),
                   ),
@@ -629,12 +641,15 @@ class DatabaseViewState extends State<DatabaseView> {
               KeyedSubtree(
                 key: ruleChipKey(store, -1),
                 child: Builder(
-                  builder: (b) => ChipBtn(
+                  builder: (b) => Button.quiet(
                     key: const ValueKey('bar-advanced'),
                     label: n == 1 ? '1 rule' : '$n rules',
-                    icon: DbIco.filter,
-                    active: true,
-                    onTap: () => showAdvancedFilter(b, globalRectOf(b), store),
+                    icon: Ico.funnel,
+                    open: false,
+                    selected: true,
+                    size: ControlSize.xs,
+                    color: c.accent,
+                    intent: Run.open(() => showAdvancedFilter(b, globalRectOf(b), store)),
                   ),
                 ),
               ),
@@ -643,7 +658,7 @@ class DatabaseViewState extends State<DatabaseView> {
                 key: const ValueKey('bar-add-filter'),
                 label: 'Add filter',
                 color: c.textSecondary,
-                intent: Run(() { filterButton(b, store); }),
+                intent: Run.open(() => filterButton(b, store)),
               ),
             ),
           ]),
@@ -718,7 +733,7 @@ class DatabaseViewState extends State<DatabaseView> {
               glyph: IconSize.lg,
               semanticLabel: 'Filter',
               color: Filters.count(v?.filter) > 0 ? c.accent : c.iconSecondary,
-              intent: Run(() { filterButton(b, store); })),
+              intent: Run.open(() => filterButton(b, store))),
         ),
         Builder(
           builder: (b) => Button.icon(Ico.slidersHorizontal,
@@ -727,7 +742,7 @@ class DatabaseViewState extends State<DatabaseView> {
               glyph: IconSize.lg,
               semanticLabel: 'View settings',
               color: c.iconSecondary,
-              intent: Run(() { showViewSettings(b, ctl); })),
+              intent: Run.open(() => showViewSettings(b, ctl))),
         ),
       ]),
     );
