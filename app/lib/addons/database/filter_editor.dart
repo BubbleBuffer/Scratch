@@ -509,18 +509,21 @@ class _AdvValue extends StatelessWidget {
     if (textual) return _valueInput(context, store, rule, onChanged);
     final t = propertyRegistry.of(d.kind);
     final label = rule.value.isEmpty ? 'Value' : (t?.format(rule.value, d) ?? '');
-    return Builder(
-      builder: (b) => ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: Db.chip),
-        child: Button.quiet(
-          label: label,
-          open: false,
-          size: ControlSize.xs,
-          color: context.colors.textSecondary,
-          intent: Run.open(() => showPanel<void>(b, globalRectOf(b), (ctx) => _valueInput(ctx, store, rule, (c) {
-                onChanged(c);
-                Navigator.of(ctx).maybePop();
-              }), width: 280)),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Builder(
+        builder: (b) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Db.chip),
+          child: Button.quiet(
+            label: label,
+            open: false,
+            size: ControlSize.xs,
+            color: context.colors.textSecondary,
+            intent: Run.open(() => showPanel<void>(b, globalRectOf(b), (ctx) => _valueInput(ctx, store, rule, (c) {
+                  onChanged(c);
+                  Navigator.of(ctx).maybePop();
+                }), width: 280)),
+          ),
         ),
       ),
     );
