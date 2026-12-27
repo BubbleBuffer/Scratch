@@ -134,10 +134,6 @@ class _TrustCertificateIntent extends Intent {
   const _TrustCertificateIntent();
 }
 
-class _ConfirmTrustCertIntent extends Intent {
-  const _ConfirmTrustCertIntent();
-}
-
 class _CopyFingerprintIntent extends Intent {
   const _CopyFingerprintIntent();
 }
@@ -213,64 +209,14 @@ Future<bool> confirmTrustCertificate(
   required String host,
   required String fingerprint,
   String issuer = '',
-}) async {
-  final r = await showModalPanel<bool>(
-    context,
-    (ctx) => _TrustConfirm(
-      host: host,
-      fingerprint: formatFingerprint(fingerprint),
-      issuer: issuer,
-      onDone: (v) => Navigator.of(ctx).pop(v),
-    ),
-    width: Widths.notice,
-    shrink: true,
-  );
-  return r ?? false;
-}
-
-class _TrustConfirm extends StatelessWidget {
-  const _TrustConfirm({required this.host, required this.fingerprint, this.issuer = '', required this.onDone});
-  final String host, fingerprint;
-
-  /// The leaf's issuer (RFC 4514); its CN names the CA in the text.
-  final String issuer;
-  final ValueChanged<bool> onDone;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ty = context.type;
-    return Actions(
-      actions: {
-        _ConfirmTrustCertIntent: IntentAction<_ConfirmTrustCertIntent>((_, _) => onDone(true)),
-      },
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
-        child: Column(
-          key: const ValueKey('cert-trust-confirm'),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Trust this certificate?', textAlign: TextAlign.center, style: tsDisplay(context.type.h3, c.textPrimary, weight: Weight.display)),
-            const Gap(Space.xs),
-            Text(
-              trustConfirmText(host, issuer),
-              key: const ValueKey('cert-confirm-text'),
-              textAlign: TextAlign.center,
-              style: ts(ty.uiSmall, c.textSecondary, weight: Weight.regular),
-            ),
-            const Gap(Space.md),
-            FingerprintBox(fingerprint, textKey: const ValueKey('cert-confirm-fingerprint'), copy: false),
-            const Gap(Space.lg),
-            Button.destructive(key: const ValueKey('confirm-ok'), label: 'Trust', intent: const _ConfirmTrustCertIntent(), expand: true),
-            const Gap(Space.sm),
-            const Button.secondary(key: ValueKey('confirm-cancel'), label: 'Cancel', intent: DismissIntent(), expand: true),
-          ],
-        ),
-      ),
+}) => showConfirm(
+      context,
+      title: 'Trust this certificate?',
+      message: trustConfirmText(host, issuer),
+      body: FingerprintBox(formatFingerprint(fingerprint), textKey: const ValueKey('cert-confirm-fingerprint'), copy: false),
+      confirmLabel: 'Trust',
+      danger: true,
     );
-  }
-}
 
 /// "Stop trusting the certificate for [host]?" True when confirmed.
 Future<bool> confirmRevokeCertificate(BuildContext context, String host) => showConfirm(

@@ -547,7 +547,7 @@ class _ConflictRowsState extends State<ConflictRows> with _PageTitles {
     final title = titleOf(p);
     final summary = _summary(sync, first);
     final when = relativeTime(first.timeMs.toInt());
-    void open() => showConflicts(context, p, title: title);
+    Future<void> open() => showConflicts(context, p, title: title);
     switch (widget.look) {
       case ConflictRowsLook.list:
         return Hover(
@@ -562,7 +562,7 @@ class _ConflictRowsState extends State<ConflictRows> with _PageTitles {
             trailing: [
               Text(when, style: sHint(context)),
               const Gap(Space.sm),
-              Button.secondary(label: 'Review', intent: Run(open)),
+              Button.secondary(label: 'Review', intent: Run.open(open)),
             ],
           ),
         );

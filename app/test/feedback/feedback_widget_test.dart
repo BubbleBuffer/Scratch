@@ -8,11 +8,11 @@
 // method-channel default cannot describe a Linux device (its data is typed as
 // the base class, which the collector casts to LinuxDeviceInfo).
 
+import 'package:bb_ui/feedback_sheet.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notes_app/feedback/feedback_sheet.dart';
 import 'package:notes_app/ui/icon_x.dart';
 import 'package:notes_app/ui/ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -81,7 +81,7 @@ void main() {
     expect(find.byKey(const ValueKey('feedback-screenshot')), findsOneWidget);
 
     // The diagnostics show what will be sent, and the redaction holds.
-    await tester.tap(find.byKey(const ValueKey('feedback-diagnostics-toggle')));
+    await tester.tap(find.byKey(const ValueKey('feedback-details-toggle')));
     await settle(tester);
     expect(find.textContaining('app version: 0.1.0'), findsOneWidget);
     expect(find.textContaining('page count:'), findsOneWidget);

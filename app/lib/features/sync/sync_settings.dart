@@ -655,7 +655,7 @@ class _PairedDevicesState extends State<PairedDevices> {
       fill: first,
       outline: !first,
       icon: Ico.plus,
-      intent: Run(() { showAddDevice(context); }),
+      intent: Run.open(() => showAddDevice(context)),
     );
     if (sync.devices.isEmpty) {
       return SEmpty(

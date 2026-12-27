@@ -533,7 +533,7 @@ class GeneralBody extends StatelessWidget {
                 label: 'Write feedback',
                 key: const ValueKey('send-feedback'),
                 icon: Ico.messageAlert,
-                intent: Run(() { FeedbackHost.of(context).open(context); }),
+                intent: Run(() => FeedbackHost.of(context).open(context)),
               ),
             ),
             if (phone)

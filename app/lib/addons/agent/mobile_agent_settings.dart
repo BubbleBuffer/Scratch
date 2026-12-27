@@ -84,7 +84,7 @@ class MobileAgentSettings extends StatelessWidget {
                       Button.secondary(
                         label: 'Open Sync and devices',
                         key: const ValueKey('agent-open-sync'),
-                        intent: Run(() =>
+                        intent: Run.open(() =>
                             openSettingsSection(context, SettingsSection.sync)),
                       ),
                     ],

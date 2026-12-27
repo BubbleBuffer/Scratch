@@ -22,17 +22,14 @@ The tooltip's command shortcuts stay in Scratch: the kit's `AppTooltip.commandSh
 
 The fonts stay bundled in Scratch (`app/pubspec.yaml`); the kit names the same families. Everything else in `ui/` is Scratch's own (note previews, embeds, page icons, boards, databases, emoji picker, toasts and the rest).
 
-## Controls (bb-ui 0.38)
+## Controls (bb-ui 0.39)
 
-Buttons and text fields are the kit's `Button` and `Field`, used directly: Scratch has no button or field widget of its own. What stays:
+Buttons and text fields are the kit's `Button` and `Field`, used directly: Scratch has no button or field widget of its own. A button that opens a menu passes `open:` for its chevron, a label above another control is `Labelled`, and a question that shows something first (a certificate's fingerprint) is `showConfirm(body:)`. An action that only opens a panel or dialog is `Run.open`, so its button doesn't show busy meanwhile; one that works after the dialog closes stays `Run`. What stays:
 
-- `SLabelled` (`features/settings/settings_kit.dart`): a label above a control that isn't a text field.
-- `ChipBtn` (`ui/database/widgets.dart`): a quiet value with a chevron that opens a filter or sort menu. The kit's `Button` has no chevron, and `SelectButton` only opens its own list.
-- The trust question for a certificate (`features/sync/certificate_view.dart`): it shows a fingerprint to select, and the kit's confirm box only takes text.
-- The page editor's text editing and surfaces, and the compact inline inputs (`FieldFrame` or `InputBox` around `PlainField`): chat rename, quick capture, the emoji search.
+- The page editor's text editing and surfaces, and the compact inline inputs (`FieldFrame` or `InputBox` around `PlainField`): chat rename, the emoji search.
 - Icons come from `Ico` where the kit has one. `Ix`, `Sx` and `DbIco` keep only what it lacks.
 
-## The other packages (bb-ui 0.38)
+## The other packages (bb-ui 0.39)
 
 - `bb_app`: the log buffer, error hooks and shake rule behind [feedback](feedback.md).
 - `bb_files`: the file and folder dialogs (`core/files.dart`). They have no custom titles.

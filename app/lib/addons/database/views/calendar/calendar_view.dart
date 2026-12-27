@@ -162,7 +162,7 @@ class _CalendarViewState extends State<CalendarView> {
             key: const ValueKey('calendar-pick-date'),
             label: 'Choose a date property',
             icon: Ico.calendar,
-            intent: Run(() { pickDateProp(b, globalRectOf(b), a); }),
+            intent: Run.open(() => pickDateProp(b, globalRectOf(b), a)),
           ),
         ),
       );

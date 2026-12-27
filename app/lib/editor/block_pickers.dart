@@ -48,9 +48,9 @@ Future<String?> pickAttachment(BuildContext context, Rect? anchor, {required boo
       button: image ? 'Upload image' : 'Upload file',
       hint: 'Copies the file into this vault.',
       onChoose: () async {
-        final file = await appFiles.pick(kinds: [if (image) FileKind.images], confirm: 'Upload');
-        if (file == null) return null;
         try {
+          final file = await appFiles.pick(kinds: [if (image) FileKind.images], confirm: 'Upload');
+          if (file == null) return null;
           final id = await addPickedAttachment(vault, file);
           if (ctx.mounted) Navigator.of(ctx).pop(id);
           return null;

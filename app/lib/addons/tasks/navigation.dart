@@ -35,12 +35,7 @@ Future<String?> showTaskComposer(
   if (context.sizeClass.isCompact) {
     id = await showSheet<String>(
       context,
-      (routeContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(routeContext).bottom,
-        ),
-        child: SheetSurface(children: [content(routeContext)]),
-      ),
+      (routeContext) => SheetSurface(children: [content(routeContext)]),
     );
   } else {
     id = await showModalPanel<String>(

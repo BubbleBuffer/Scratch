@@ -828,27 +828,6 @@ class _ChoiceCard<T> extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Fields.
 
-/// A label above a control that is not a text field (a segmented control, a
-/// select) and an optional hint below it, set like the kit's [Field].
-class SLabelled extends StatelessWidget {
-  const SLabelled({super.key, required this.label, required this.child, this.hint});
-  final String label;
-  final Widget child;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final small = context.type.uiSmall;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(label, style: ts(small, c.textPrimary, weight: Weight.strong)),
-      const Gap(Space.xs),
-      child,
-      if (hint != null) ...[const Gap(Space.xs), Text(hint!, style: ts(small, c.textSecondary, weight: Weight.regular))],
-    ]);
-  }
-}
-
 /// A bordered box for adding or editing an item: title, fields, buttons.
 class SEditor extends StatelessWidget {
   const SEditor({super.key, required this.title, required this.children, required this.actions, this.desc});
