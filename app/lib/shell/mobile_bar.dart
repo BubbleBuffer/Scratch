@@ -154,7 +154,7 @@ class MobileShellBar extends StatelessWidget {
               semanticLabel: 'Open sidebar',
             ),
             if (showBack)
-              IconBtn(
+              Button.icon(
                 Ico.chevronLeft,
                 key: const ValueKey('back'),
                 intent: const _MobileBackIntent(),
@@ -166,7 +166,7 @@ class MobileShellBar extends StatelessWidget {
             const Gap(Space.xs),
             Expanded(child: center),
             ...extraRight,
-            IconBtn(
+            Button.icon(
               Ico.search,
               key: const ValueKey('mobile-search-btn'),
               intent: const _OpenMobileSearchIntent(),

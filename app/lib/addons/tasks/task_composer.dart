@@ -112,7 +112,7 @@ class _TaskComposerState extends State<TaskComposer> {
                     style: tsDisplay(context.type.h3, context.colors.textPrimary),
                   ),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.close,
                   semanticLabel: 'Close new task',
                   intent: const DismissIntent(),
@@ -126,7 +126,7 @@ class _TaskComposerState extends State<TaskComposer> {
                 style: ts(context.type.ui, context.colors.textSecondary),
               ),
               if (_error != null)
-                TextBtn('Try again', intent: const _RetryLoadCalendarsIntent()),
+                Button.quiet(label: 'Try again', intent: const _RetryLoadCalendarsIntent()),
             ] else
               TaskFields(
                 initial: TaskData(
@@ -326,8 +326,8 @@ class _TaskFieldsState extends State<TaskFields> {
     _scheduleSave();
   }
 
-  Widget _label(String name, Widget field) => Padding(
-    padding: const EdgeInsets.only(bottom: Space.md),
+  Widget _label(String name, Widget field, {double gap = Space.md}) => Padding(
+    padding: EdgeInsets.only(bottom: gap),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -351,7 +351,7 @@ class _TaskFieldsState extends State<TaskFields> {
     },
     child: Semantics(
       label: label,
-      child: SettingsField(
+      child: Field(
         controller: controller,
         placeholder: placeholder,
         fieldKey: ValueKey('task-${label.toLowerCase().replaceAll(' ', '-')}'),
@@ -455,8 +455,8 @@ class _TaskFieldsState extends State<TaskFields> {
                     intent: (value) => _SetTaskStatusIntent(value),
                   ),
                   const Spacer(),
-                  TextBtn(
-                    _checkbox ? 'Hide checkbox' : 'Show checkbox',
+                  Button.quiet(
+                    label: _checkbox ? 'Hide checkbox' : 'Show checkbox',
                     intent: const _ToggleTaskCheckboxIntent(),
                   ),
                 ],
@@ -469,15 +469,17 @@ class _TaskFieldsState extends State<TaskFields> {
                     child: _field('Date', _date, placeholder: 'YYYY-MM-DD'),
                   ),
                   if (!widget.composer)
-                    TextBtn(
-                      'Clear',
+                    Button.quiet(
+                      label: 'Clear',
                       intent: const _ClearTaskDateIntent(),
                     ),
                 ],
               ),
+              gap: context.touch ? 0 : Space.md,
             ),
             Padding(
-              padding: const EdgeInsets.only(bottom: Space.md),
+              // By touch the checkbox brings its own room above and below.
+              padding: EdgeInsets.only(bottom: context.touch ? 0 : Space.md),
               child: Row(
                 children: [
                   StacksCheckbox(
@@ -569,20 +571,19 @@ class _TaskFieldsState extends State<TaskFields> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (widget.composer) ...[
-                  TextBtn(
-                    'Open full',
+                  Button.quiet(
+                    label: 'Open full',
                     intent: const _SaveTaskIntent(openFull: true),
                   ),
                   const Gap(Space.md),
                 ],
-                DialogButton(
+                Button.primary(
                   label: _busy
                       ? 'Saving…'
                       : widget.composer
                       ? 'Create task'
                       : 'Save task',
                   intent: const _SaveTaskIntent(openFull: false),
-                  filled: true,
                 ),
               ],
             ),

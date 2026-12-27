@@ -156,7 +156,7 @@ class _TodayCaptureState extends State<TodayCapture> {
                   ),
             child: Text(
               'Open',
-              style: ts(context.type.ui, c.accentText, weight: Weight.strong).copyWith(decoration: TextDecoration.underline),
+              style: ts(context.type.ui, c.accentInk, weight: Weight.strong).copyWith(decoration: TextDecoration.underline),
             ),
           ),
         ),
@@ -211,12 +211,12 @@ class _TodayCaptureState extends State<TodayCapture> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon20(Ico.plus, size: IconSize.md, color: c.accentInk),
+                  Icon20(Ico.plus, size: IconSize.md, color: c.onAccent),
                   if (!widget.mobile) ...[
                     const Gap(Space.xs),
                     Text(
                       _saving ? 'Adding…' : 'Add',
-                      style: ts(context.type.ui, c.accentInk, weight: Weight.strong),
+                      style: ts(context.type.ui, c.onAccent, weight: Weight.strong),
                     ),
                   ],
                 ],
@@ -247,7 +247,7 @@ class _TodayCaptureState extends State<TodayCapture> {
         color: c.bgPrimary,
         borderRadius: Radii.panel,
         border: Border.all(color: c.border),
-        boxShadow: c.shadowSmall,
+        boxShadow: c.shadow,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -292,7 +292,7 @@ class WeekStrip extends StatelessWidget {
         child: Row(
           key: const ValueKey('week-strip'),
           children: [
-            IconBtn(
+            Button.icon(
               Ico.chevronLeft,
               key: const ValueKey('week-previous'),
               intent: const _ShiftWeekIntent(-1),
@@ -390,7 +390,7 @@ class WeekStrip extends StatelessWidget {
                 ),
               ),
             ),
-            IconBtn(
+            Button.icon(
               Ico.chevronRight,
               key: const ValueKey('week-next'),
               intent: const _ShiftWeekIntent(1),
@@ -937,10 +937,10 @@ class _AgendaDayState extends State<AgendaDay>
                           offset: Offset(nowX > width - DayTimeline.nowFlipZone ? -DayTimeline.nowFlip : DayTimeline.nowLabelGap, -DayTimeline.nowLift),
                           child: Text(
                             'now ${_time(nowMs)}',
-                            style: ts(context.type.uiSmall, c.accentText, weight: Weight.strong),
+                            style: ts(context.type.uiSmall, c.accentInk, weight: Weight.strong),
                           ),
                         ),
-                        Container(width: Stroke.bold, height: DayTimeline.nowLine, color: c.accentText),
+                        Container(width: Stroke.bold, height: DayTimeline.nowLine, color: c.accentInk),
                       ],
                     ),
                   ),
@@ -1012,7 +1012,7 @@ class _AgendaDayState extends State<AgendaDay>
                   Positioned(
                     left: nowX - Sizes.focusGap,
                     top: DayTimeline.nodeTop,
-                    child: _dot(c.accentText, DayTimeline.nowDot),
+                    child: _dot(c.accentInk, DayTimeline.nowDot),
                   ),
               ],
             ),
@@ -1041,8 +1041,8 @@ class _AgendaDayState extends State<AgendaDay>
   );
   Widget _more(String group, int remaining) => Align(
     alignment: Alignment.centerLeft,
-    child: TextBtn(
-      'Show $remaining more',
+    child: Button.quiet(
+      label: 'Show $remaining more',
       key: ValueKey('agenda-more-$group'),
       intent: _ShowMoreAgendaIntent(group),
       color: context.colors.textSecondary,
@@ -1107,11 +1107,11 @@ class _AgendaDayState extends State<AgendaDay>
               style: tsDisplay(context.type.h2, c.textPrimary, weight: Weight.display),
             ),
             if (!store.isToday)
-              TextBtn(
-                'Back to today',
+              Button.quiet(
+                label: 'Back to today',
                 key: const ValueKey('back-today'),
                 intent: const _BackToTodayIntent(),
-                color: c.accentText,
+                color: c.accentInk,
               ),
           ],
         ),
@@ -1126,7 +1126,7 @@ class _AgendaDayState extends State<AgendaDay>
                   style: ts(context.type.ui, c.textSecondary),
                 ),
               ),
-              const TextBtn('Retry', intent: _ReloadAgendaIntent()),
+              const Button.quiet(label: 'Retry', intent: _ReloadAgendaIntent()),
             ],
           ),
         if (allDay.isNotEmpty) ...[
@@ -1311,7 +1311,7 @@ class _AgendaDayState extends State<AgendaDay>
                 color: c.bgPrimary,
                 border: Border.all(color: c.border),
                 borderRadius: Radii.panel,
-                boxShadow: c.shadowSmall,
+                boxShadow: c.shadow,
               ),
               child: content,
             ),

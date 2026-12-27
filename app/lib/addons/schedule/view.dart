@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/tool_sets.dart';
 import '../../services/legacy_host.dart' show openPage, pickPage;
 import '../../ui/app_name.dart';
-import '../../ui/database/widgets.dart' show ChipBtn, MenuField, Pill;
+import '../../ui/database/widgets.dart' show Pill;
 import '../../ui/ui.dart';
 import 'backend.dart';
 import 'controller.dart';
@@ -275,11 +275,12 @@ class _WhenSection extends StatelessWidget {
           runSpacing: Space.sm,
           children: [
             for (final f in ScheduleFreq.values)
-              ChipBtn(
+              Button.quiet(
                 key: ValueKey('schedule-freq-${f.name}'),
                 label: _freqLabels[f]!,
-                active: freq == f,
-                onTap: () => c.setFreq(f),
+                selected: freq == f,
+                color: freq == f ? colors.accent : colors.textSecondary,
+                intent: Run(() => c.setFreq(f)),
               ),
           ],
         ),
@@ -294,11 +295,12 @@ class _WhenSection extends StatelessWidget {
             runSpacing: Space.xs,
             children: [
               for (var i = 0; i < weekdayCodes.length; i++)
-                ChipBtn(
+                Button.quiet(
                   key: ValueKey('schedule-day-${weekdayCodes[i]}'),
                   label: weekdayNames[i].substring(0, 3),
-                  active: weekDays.contains(weekdayCodes[i]),
-                  onTap: () {
+                  selected: weekDays.contains(weekdayCodes[i]),
+                  color: weekDays.contains(weekdayCodes[i]) ? colors.accent : colors.textSecondary,
+                  intent: Run(() {
                     final days = [...weekDays];
                     final code = weekdayCodes[i];
                     if (days.contains(code)) {
@@ -307,56 +309,51 @@ class _WhenSection extends StatelessWidget {
                       days.add(code);
                     }
                     c.setWeekdays(days);
-                  },
+                  }),
                 ),
             ],
           ),
         ],
         if (freq == ScheduleFreq.monthly) ...[
           const Gap(Space.md),
-          _LabelledField(
+          Field(
+            key: const ValueKey('schedule-monthday'),
             label: 'Day of month',
-            child: MenuField(
-              key: const ValueKey('schedule-monthday'),
-              controller: monthDay,
-              placeholder: '1 to 31',
-              numeric: true,
-              onSubmitted: c.setMonthDay,
-            ),
+            controller: monthDay,
+            placeholder: '1 to 31',
+            error: c.monthDayError,
+            keyboardType: TextInputType.number,
+            onSubmitted: c.setMonthDay,
           ),
-          if (c.monthDayError != null) _ErrorText(c.monthDayError!),
         ],
         const Gap(Space.md),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _LabelledField(
+              child: Field(
+                key: const ValueKey('schedule-time'),
                 label: 'Time',
-                child: MenuField(
-                  key: const ValueKey('schedule-time'),
-                  controller: time,
-                  placeholder: 'HH:MM',
-                  onChanged: c.setTime,
-                  onSubmitted: c.setTime,
-                ),
+                controller: time,
+                placeholder: 'HH:MM',
+                error: c.timeError,
+                onChanged: c.setTime,
+                onSubmitted: c.setTime,
               ),
             ),
             const Gap(Space.md),
             Expanded(
               flex: 2,
-              child: _LabelledField(
+              child: Field(
+                key: const ValueKey('schedule-zone'),
                 label: 'Time zone',
-                child: MenuField(
-                  key: const ValueKey('schedule-zone'),
-                  controller: zone,
-                  placeholder: 'Europe/Berlin',
-                  onSubmitted: c.setTimeZone,
-                ),
+                controller: zone,
+                placeholder: 'Europe/Berlin',
+                onSubmitted: c.setTimeZone,
               ),
             ),
           ],
         ),
-        if (c.timeError != null) _ErrorText(c.timeError!),
         const Gap(Space.md),
         Text(
           'If missed',
@@ -367,42 +364,25 @@ class _WhenSection extends StatelessWidget {
           spacing: Space.sm,
           runSpacing: Space.sm,
           children: [
-            ChipBtn(
+            Button.quiet(
               key: const ValueKey('schedule-missed-latest'),
               label: 'Run the latest once',
-              active: trigger.missed == missedLatest,
-              onTap: () => c.setMissed(missedLatest),
+              selected: trigger.missed == missedLatest,
+              color: trigger.missed == missedLatest ? colors.accent : colors.textSecondary,
+              intent: Run(() => c.setMissed(missedLatest)),
             ),
-            ChipBtn(
+            Button.quiet(
               key: const ValueKey('schedule-missed-skip'),
               label: 'Skip',
-              active: trigger.missed == missedSkip,
-              onTap: () => c.setMissed(missedSkip),
+              selected: trigger.missed == missedSkip,
+              color: trigger.missed == missedSkip ? colors.accent : colors.textSecondary,
+              intent: Run(() => c.setMissed(missedSkip)),
             ),
           ],
         ),
       ],
     );
   }
-}
-
-class _LabelledField extends StatelessWidget {
-  const _LabelledField({required this.label, required this.child});
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        label,
-        style: ts(context.type.ui, context.colors.textSecondary, weight: Weight.strong),
-      ),
-      const Gap(Space.xs),
-      child,
-    ],
-  );
 }
 
 class _ErrorText extends StatelessWidget {
@@ -622,14 +602,12 @@ class _StepSection extends StatelessWidget {
           },
         ),
         const Gap(Space.xxs),
-        _LabelledField(
+        Field(
+          key: const ValueKey('schedule-step-title'),
           label: 'Title of the new note',
-          child: MenuField(
-            key: const ValueKey('schedule-step-title'),
-            controller: titleField,
-            placeholder: 'Week {{week}} {{year}}',
-            onChanged: c.setStepTitle,
-          ),
+          controller: titleField,
+          placeholder: 'Week {{week}} {{year}}',
+          onChanged: c.setStepTitle,
         ),
         if (preview != null && preview.ok && preview.renderedTitle.isNotEmpty)
           Padding(
@@ -904,8 +882,8 @@ class _LastRunText extends StatelessWidget {
                 (intent, ctx) => openPage(ctx, intent.pageId, ''),
               ),
             },
-            child: TextBtn(
-              'Open note',
+            child: Button.quiet(
+              label: 'Open note',
               key: const ValueKey('schedule-open-last'),
               intent: _OpenLastRunNoteIntent(page),
             ),
@@ -929,7 +907,7 @@ List<Widget> _actionButtons(
   final paused = health == ScheduleHealth.paused;
   if (health == ScheduleHealth.needsAcceptance) {
     return [
-      PrimaryButton(
+      Button.primary(
         key: const ValueKey('schedule-accept'),
         label: 'Accept',
         size: height,
@@ -940,13 +918,13 @@ List<Widget> _actionButtons(
   if (health == ScheduleHealth.ok || paused) {
     // The controller ignores a second action while one is running (busy).
     return [
-      SecondaryButton(
+      Button.secondary(
         key: const ValueKey('schedule-pause'),
         label: paused ? 'Resume' : 'Pause',
         size: height,
         intent: const _TogglePauseScheduleIntent(),
       ),
-      SecondaryButton(
+      Button.secondary(
         key: const ValueKey('schedule-run-now'),
         label: 'Run now',
         size: height,

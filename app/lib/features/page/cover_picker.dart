@@ -5,10 +5,10 @@
 
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
+import 'package:bb_files/bb_files.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import '../../editor/block_pickers.dart' show addPickedAttachment;
 import '../../state/app_state.dart';
 import '../../ui/ui.dart';
@@ -59,10 +59,6 @@ class _ChooseCoverIntent extends Intent {
   const _ChooseCoverIntent();
 }
 
-class _UploadCoverIntent extends Intent {
-  const _UploadCoverIntent();
-}
-
 class _RemoveCoverIntent extends Intent {
   const _RemoveCoverIntent();
 }
@@ -106,11 +102,11 @@ class _CoverPickerState extends State<_CoverPicker> {
   Future<void> _choose() async {
     if (_busy) return;
     final vault = context.app.vault;
-    final files = await FileDialogs.instance.pickFiles(title: 'Upload cover', images: true);
-    if (files.isEmpty || !mounted) return;
+    final file = await appFiles.pick(kinds: const [FileKind.images], confirm: 'Upload');
+    if (file == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final id = await addPickedAttachment(vault, files.first);
+      final id = await addPickedAttachment(vault, file);
       if (mounted) widget.onDone(id);
     } catch (_) {
       if (mounted) {
@@ -147,26 +143,12 @@ class _CoverPickerState extends State<_CoverPicker> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ty = context.type;
-    final dialogs = FileDialogs.instance.available;
-    final pathField = Container(
-      height: ControlSize.md.height,
-      padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-      alignment: Alignment.centerLeft,
-      decoration: BlockDecoration(
-        color: c.bgHover,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: c.border),
-      ),
-      child: PlainField(
-        key: const ValueKey('cover-path'),
-        controller: _path,
-        focusNode: _focus,
-        autofocus: !dialogs,
-        style: ts(ty.ui, c.textPrimary, weight: Weight.regular),
-        placeholder: dialogs ? 'Or paste a path to an image…' : 'Path to an image file…',
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _upload(),
-      ),
+    final pathField = Field(
+      fieldKey: const ValueKey('cover-path'),
+      controller: _path,
+      focusNode: _focus,
+      placeholder: 'Or paste a path to an image…',
+      onSubmitted: (_) => _upload(),
     );
     Widget tab(int i, String label) => Hover(
           key: ValueKey('cover-tab-$i'),
@@ -209,15 +191,19 @@ class _CoverPickerState extends State<_CoverPicker> {
         : Padding(
             padding: const EdgeInsets.all(Space.md),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              if (dialogs) ...[
-                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _ChooseCoverIntent()))),
-                const Gap(Space.md),
-                pathField,
-              ] else ...[
-                pathField,
-                const Gap(Space.md),
-                Center(child: SizedBox(width: CoverPickerSize.upload, child: PrimaryButton(key: const ValueKey('cover-upload'), label: 'Upload file', intent: const _UploadCoverIntent()))),
-              ],
+              Center(
+                child: SizedBox(
+                  width: CoverPickerSize.upload,
+                  child: Button.primary(
+                    key: const ValueKey('cover-upload'),
+                    label: 'Upload file',
+                    intent: const _ChooseCoverIntent(),
+                    expand: true,
+                  ),
+                ),
+              ),
+              const Gap(Space.md),
+              pathField,
               const Gap(Space.sm),
               Text(_error ?? 'Images wider than 1500 pixels work best.',
                   textAlign: TextAlign.center,
@@ -227,7 +213,6 @@ class _CoverPickerState extends State<_CoverPicker> {
     return Actions(
       actions: {
         _ChooseCoverIntent: IntentAction<_ChooseCoverIntent>((_, _) => _choose()),
-        _UploadCoverIntent: IntentAction<_UploadCoverIntent>((_, _) => _upload()),
         _RemoveCoverIntent: IntentAction<_RemoveCoverIntent>((_, _) => widget.onDone('')),
       },
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -239,7 +224,7 @@ class _CoverPickerState extends State<_CoverPicker> {
             tab(1, 'Upload'),
             const Spacer(),
             if (widget.hasCover)
-              TextBtn('Remove', key: const ValueKey('cover-picker-remove'), intent: const _RemoveCoverIntent(), color: c.textSecondary),
+              Button.quiet(label: 'Remove', key: const ValueKey('cover-picker-remove'), intent: const _RemoveCoverIntent(), color: c.textSecondary),
           ]),
         ),
         content,

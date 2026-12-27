@@ -31,7 +31,6 @@ class FeedbackSheet extends StatefulWidget {
 
 class _FeedbackSheetState extends State<FeedbackSheet> {
   final _text = TextEditingController();
-  final _focus = FocusNode();
   late Uint8List? _screenshot = widget.screenshot;
   bool _detailsOpen = false;
   bool _sending = false;
@@ -44,7 +43,6 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
   @override
   void dispose() {
     _text.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
@@ -76,43 +74,13 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: FeedbackForm.text),
-          child: FieldFrame(
-            child: Stack(
-              children: [
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _text,
-                  builder: (context, value, _) => value.text.isEmpty
-                      ? IgnorePointer(
-                          child: Text(
-                            'What happened?',
-                            style: ts(ty.body, c.textTertiary),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                SelectionToolbarHost(builder: (context, onSelectionChanged, showHandles) => EditableText(
-                  key: const ValueKey('feedback-text'),
-                  controller: _text,
-                  focusNode: _focus,
-                  style: ts(ty.body, c.textPrimary),
-                  cursorColor: c.textPrimary,
-                  backgroundCursorColor: c.textTertiary,
-                  selectionColor: c.textSelection,
-                  cursorWidth: Stroke.regular,
-                  autofocus: !context.touch,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  selectionControls: selectionControlsFor(context),
-                  contextMenuBuilder: contextMenuFor(context),
-                  showSelectionHandles: showHandles,
-                  onSelectionChanged: onSelectionChanged,
-                  maxLines: null,
-                )),
-              ],
-            ),
-          ),
+        Field(
+          fieldKey: const ValueKey('feedback-text'),
+          controller: _text,
+          placeholder: 'What happened?',
+          minLines: FeedbackForm.lines,
+          maxLines: FeedbackForm.maxLines,
+          autofocus: !context.touch,
         ),
         if (_screenshot case final shot?) ...[
           const Gap(Space.md),
@@ -165,17 +133,19 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
       child: const Row(
         children: [
           Expanded(
-            child: SecondaryButton(
+            child: Button.secondary(
               key: ValueKey('feedback-cancel'),
               label: 'Cancel',
+              expand: true,
               intent: DismissIntent(),
             ),
           ),
           Gap(Space.sm),
           Expanded(
-            child: PrimaryButton(
+            child: Button.primary(
               key: ValueKey('feedback-send'),
               label: 'Send',
+              expand: true,
               intent: _SendFeedbackIntent(),
             ),
           ),
@@ -265,17 +235,13 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
           Positioned(
             top: Space.xxs,
             right: Space.xxs,
-            child: Hover(
-              key: const ValueKey('feedback-remove-screenshot'),
-              onTap: () => setState(() => _screenshot = null),
-              borderRadius: Radii.ctl,
-              background: c.bgPrimary,
-              child: SizedBox(
-                width: ControlSize.sm.height,
-                height: ControlSize.sm.height,
-                child: Center(
-                  child: Icon20(Ico.close, size: IconSize.sm, color: c.iconPrimary),
-                ),
+            child: DecoratedBox(
+              decoration: BlockDecoration(color: c.bgPrimary, borderRadius: Radii.ctl),
+              child: Button.icon(
+                Ico.close,
+                key: const ValueKey('feedback-remove-screenshot'),
+                semanticLabel: 'Remove screenshot',
+                intent: Run(() => setState(() => _screenshot = null)),
               ),
             ),
           ),

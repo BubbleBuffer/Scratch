@@ -339,8 +339,8 @@ class _Boot extends StatelessWidget {
                     (_, _) => useDefault(),
                   ),
                 },
-                child: const TextBtn(
-                  'Open the default vault instead',
+                child: const Button.quiet(
+                  label: 'Open the default vault instead',
                   intent: _UseDefaultVaultIntent(),
                 ),
               ),

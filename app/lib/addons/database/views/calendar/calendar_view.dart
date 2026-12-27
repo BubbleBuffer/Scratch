@@ -158,11 +158,11 @@ class _CalendarViewState extends State<CalendarView> {
       return Padding(
         padding: EdgeInsets.fromLTRB(a.gutter, Space.xl, a.gutter, Space.xl),
         child: Builder(
-          builder: (b) => ChipBtn(
+          builder: (b) => Button.quiet(
             key: const ValueKey('calendar-pick-date'),
             label: 'Choose a date property',
-            icon: DbIco.date,
-            onTap: () => pickDateProp(b, globalRectOf(b), a),
+            icon: Ico.calendar,
+            intent: Run(() { pickDateProp(b, globalRectOf(b), a); }),
           ),
         ),
       );
@@ -189,7 +189,7 @@ class _CalendarViewState extends State<CalendarView> {
               ),
             ),
             const Spacer(),
-            IconBtn(
+            Button.icon(
               Ico.chevronLeft,
               key: const ValueKey('calendar-prev'),
               size: context.touch ? ControlSize.lg : ControlSize.xs,
@@ -198,14 +198,14 @@ class _CalendarViewState extends State<CalendarView> {
               semanticLabel: 'Previous month',
               intent: const _ShiftCalendarMonthIntent(-1),
             ),
-            TextBtn(
-              'Today',
+            Button.quiet(
+              label: 'Today',
               key: const ValueKey('calendar-today'),
               size: m ? ControlSize.lg : ControlSize.xs,
               color: c.textSecondary,
               intent: const _CalendarTodayIntent(),
             ),
-            IconBtn(
+            Button.icon(
               Ico.chevronRight,
               key: const ValueKey('calendar-next'),
               size: context.touch ? ControlSize.lg : ControlSize.xs,
@@ -723,7 +723,7 @@ class _DayCellState extends State<_DayCell> {
                 Positioned(
                   left: Space.xxs,
                   top: Space.xxs,
-                  child: IconBtn(
+                  child: Button.icon(
                     Ico.plus,
                     key: ValueKey('day-add-$d'),
                     size: ControlSize.xs,

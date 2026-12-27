@@ -76,9 +76,9 @@ class UpdatesBody extends StatelessWidget {
     final r = u.release;
     Widget? action;
     if (u.phase == UpdatePhase.available) {
-      action = SButton('Download', key: const ValueKey('updates-download'), kind: SButtonKind.primary, onTap: u.download);
+      action = Button.primary(label: 'Download', key: const ValueKey('updates-download'), intent: Run(u.download));
     } else if (u.phase == UpdatePhase.ready) {
-      action = SButton('Restart to update', key: const ValueKey('updates-install'), kind: SButtonKind.primary, onTap: u.install);
+      action = Button.primary(label: 'Restart to update', key: const ValueKey('updates-install'), intent: Run(u.install));
     }
     return SSection(
       title: 'Updates',
@@ -116,10 +116,10 @@ class UpdatesBody extends StatelessWidget {
         SRow(
           label: 'Status',
           desc: updateStatusText(u),
-          control: SButton(
-            'Check now',
+          control: Button.secondary(
+            label: 'Check now',
             key: const ValueKey('updates-check-now'),
-            onTap: u.enabled && !u.busy ? u.check : null,
+            intent: Run(u.enabled && !u.busy ? u.check : null),
           ),
         ),
         if (r != null && action != null)
@@ -128,7 +128,7 @@ class UpdatesBody extends StatelessWidget {
             desc: 'Published ${r.publishedAt.length >= 10 ? r.publishedAt.substring(0, 10) : r.publishedAt}.',
             control: Row(mainAxisSize: MainAxisSize.min, children: [
               if (r.notesUrl.isNotEmpty) ...[
-                SButton('Release notes', key: const ValueKey('updates-notes'), kind: SButtonKind.quiet, onTap: () => _openNotes(r.notesUrl)),
+                Button.quiet(label: 'Release notes', key: const ValueKey('updates-notes'), intent: Run(() => _openNotes(r.notesUrl))),
                 const Gap(Space.sm),
               ],
               action,
@@ -165,7 +165,7 @@ class UpdateRailRow extends StatelessWidget {
               key: const ValueKey('update-ready-row'),
               onTap: () => showUpdateReady(context, u),
               borderRadius: Radii.ctl,
-              hoverColor: c.rail2.withValues(alpha: Alpha.muted),
+              hoverColor: c.darkRail2.withValues(alpha: Alpha.muted),
               padding: const EdgeInsets.symmetric(horizontal: Space.sm),
               child: SizedBox(
                 height: Layout.sidebarRowHeight - 2,
@@ -177,7 +177,7 @@ class UpdateRailRow extends StatelessWidget {
                   ),
                   const Gap(Space.md),
                   Expanded(
-                    child: Text('Update ready', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.ui, c.railInk, weight: Weight.regular)),
+                    child: Text('Update ready', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(context.type.ui, c.darkRailInk, weight: Weight.regular)),
                   ),
                 ]),
               ),
@@ -246,7 +246,7 @@ class _UpdateReadyBox extends StatelessWidget {
               if (r != null && r.notesUrl.isNotEmpty) ...[
                 const Gap(Space.sm),
                 Center(
-                  child: TextBtn('Release notes', key: const ValueKey('update-ready-notes'), intent: _OpenReleaseNotesIntent(r.notesUrl)),
+                  child: Button.quiet(label: 'Release notes', key: const ValueKey('update-ready-notes'), intent: _OpenReleaseNotesIntent(r.notesUrl)),
                 ),
               ],
               if (u.problem != null && u.phase == UpdatePhase.available) ...[
@@ -254,14 +254,14 @@ class _UpdateReadyBox extends StatelessWidget {
                 Text(u.problem!, textAlign: TextAlign.center, style: ts(ty.uiSmall, c.inlineCodeText, weight: Weight.regular)),
               ],
               const Gap(Space.lg),
-              DialogButton(
+              Button.primary(
                 key: const ValueKey('update-ready-install'),
                 label: u.phase == UpdatePhase.installing ? 'Starting…' : 'Restart to update',
-                filled: true,
                 intent: const _InstallUpdateIntent(),
+                expand: true,
               ),
               const Gap(Space.sm),
-              const DialogButton(key: ValueKey('update-ready-later'), label: 'Later', intent: DismissIntent()),
+              const Button.secondary(key: ValueKey('update-ready-later'), label: 'Later', intent: DismissIntent(), expand: true),
             ]),
           ),
         );

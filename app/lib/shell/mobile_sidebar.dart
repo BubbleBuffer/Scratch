@@ -185,7 +185,7 @@ class _MobileSidebarScreenState extends State<_MobileSidebarScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: Space.xs),
                   child: Row(
                     children: [
-                      const IconBtn(
+                      const Button.icon(
                         Ico.close,
                         key: ValueKey('mobile-sidebar-close'),
                         intent: DismissIntent(),
@@ -207,7 +207,7 @@ class _MobileSidebarScreenState extends State<_MobileSidebarScreen> {
                       const Gap(Space.sm),
                       const SyncIndicator(showLabel: false),
                       const Spacer(),
-                      IconBtn(
+                      Button.icon(
                         Ico.settings,
                         key: const ValueKey('pages-settings'),
                         intent: const _SidebarSettingsIntent(),
@@ -385,7 +385,7 @@ class _MobileSidebarScreenState extends State<_MobileSidebarScreen> {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: PrimaryButton(
+                      child: Button.primary(
                         key: ValueKey('new-page'),
                         label: 'New page',
                         icon: Ico.plus,
@@ -406,7 +406,7 @@ class _MobileSidebarScreenState extends State<_MobileSidebarScreen> {
                       semanticLabel: feedbackButtonLabel,
                       tooltip: 'Send feedback',
                     ),
-                    const IconBtn(
+                    const Button.icon(
                       Ico.trash,
                       key: ValueKey('pages-trash'),
                       size: ControlSize.xl,
@@ -517,7 +517,7 @@ class _MobileTreeTile extends StatelessWidget {
               PageIcon(
                 icon: p.icon,
                 size: IconSize.md.px,
-                color: selected ? c.accentText : c.iconSecondary,
+                color: selected ? c.accentInk : c.iconSecondary,
               ),
               const Gap(Space.sm),
               Expanded(
@@ -526,7 +526,7 @@ class _MobileTreeTile extends StatelessWidget {
                   title: p.title,
                   style: ts(
                     context.type.body,
-                    selected ? c.accentText : c.textPrimary,
+                    selected ? c.accentInk : c.textPrimary,
                     weight: selected ? Weight.strong : Weight.regular,
                   ),
                 ),
@@ -582,7 +582,7 @@ class _MobileRecentTile extends StatelessWidget {
               PageIcon(
                 icon: meta.icon,
                 size: IconSize.md.px,
-                color: selected ? c.accentText : c.iconSecondary,
+                color: selected ? c.accentInk : c.iconSecondary,
               ),
               const Gap(Space.sm),
               Expanded(
@@ -591,7 +591,7 @@ class _MobileRecentTile extends StatelessWidget {
                   title: meta.title,
                   style: ts(
                     context.type.body,
-                    selected ? c.accentText : c.textPrimary,
+                    selected ? c.accentInk : c.textPrimary,
                     weight: selected ? Weight.strong : Weight.regular,
                   ),
                 ),

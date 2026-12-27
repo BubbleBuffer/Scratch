@@ -149,14 +149,14 @@ class _HostRelayDetailsState extends State<HostRelayDetails> {
 
   Widget? _nameTrailing(AppColors c) {
     if (_renaming || widget.onRename == null) return null;
-    return SButton(
-      'Rename',
+    return Button.secondary(
+      label: 'Rename',
       key: const ValueKey('host-relay-rename'),
-      onTap: () => setState(() {
+      intent: Run(() => setState(() {
         _renaming = true;
         _renameError = null;
         _rename.text = widget.name;
-      }),
+      })),
     );
   }
 
@@ -166,7 +166,7 @@ class _HostRelayDetailsState extends State<HostRelayDetails> {
       Row(
         children: [
           Expanded(
-            child: STextField(
+            child: Field(
               fieldKey: const ValueKey('host-relay-rename-field'),
               controller: _rename,
               autofocus: true,
@@ -174,21 +174,19 @@ class _HostRelayDetailsState extends State<HostRelayDetails> {
             ),
           ),
           const Gap(Space.sm),
-          SButton(
-            'Cancel',
+          Button.quiet(
+            label: 'Cancel',
             key: const ValueKey('host-relay-rename-cancel'),
-            kind: SButtonKind.quiet,
-            onTap: () => setState(() {
+            intent: Run(() => setState(() {
               _renaming = false;
               _renameError = null;
-            }),
+            })),
           ),
           const Gap(Space.xxs),
-          SButton(
-            'Save',
+          Button.primary(
+            label: 'Save',
             key: const ValueKey('host-relay-rename-save'),
-            kind: SButtonKind.primary,
-            onTap: _saving ? null : _saveName,
+            intent: Run(_saving ? null : _saveName),
           ),
         ],
       ),
@@ -271,10 +269,10 @@ class _HostRelayDetailsState extends State<HostRelayDetails> {
               key: const ValueKey('host-relay-tools'),
               label: 'What it shares',
               desc: hostRelayToolsLine(store),
-              control: SButton(
-                'Edit MCP servers',
+              control: Button.secondary(
+                label: 'Edit MCP servers',
                 key: const ValueKey('host-relay-mcp-link'),
-                onTap: () => showMcpServers(context),
+                intent: Run(() { showMcpServers(context); }),
               ),
             ),
           ),

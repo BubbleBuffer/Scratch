@@ -110,7 +110,7 @@ class SyncStatusCard extends StatelessWidget {
           if (ok != null) 'last synced ${relativeTime(ok.toInt()).toLowerCase()}',
         ].join(' · '),
         ok: good,
-        action: SButton('Sync now', key: const ValueKey('sync-now-button'), icon: Sx.sync, onTap: sync.syncNow),
+        action: Button.secondary(label: 'Sync now', key: const ValueKey('sync-now-button'), icon: Ico.refresh, intent: Run(sync.syncNow)),
       ),
       if (sync.untrustedCertificate)
         const Padding(
@@ -138,11 +138,10 @@ class HubConnectionRow extends StatelessWidget {
       label: 'Hub connection',
       desc: 'Connected to ${sync.hubUrl}.',
       help: 'Disconnect to sync with another hub. Your pages stay on this device.',
-      control: SButton(
-        'Disconnect',
+      control: Button.danger(
+        label: 'Disconnect',
         key: const ValueKey('disconnect-button'),
-        kind: SButtonKind.danger,
-        onTap: () => disconnectFromHub(sync, s),
+        intent: Run(() => disconnectFromHub(sync, s)),
       ),
     );
   }
@@ -245,20 +244,20 @@ class _HubSignInSettingsState extends State<HubSignInSettings> {
             desc:
                 'Signed in to ${Uri.tryParse(s.clientUrl!)?.host ?? s.clientUrl} as ${s.clientAccount ?? s.clientDeviceLabel}',
             help: 'Sign out to switch hubs or accounts. Your pages stay on this device.',
-            control: SButton(
-              _signingOut ? 'Signing out…' : 'Sign out',
+            control: Button.secondary(
+              label: _signingOut ? 'Signing out…' : 'Sign out',
               key: const ValueKey('hub-sign-out'),
-              onTap: _signingOut ? null : _signOut,
+              intent: Run(_signingOut ? null : _signOut),
             ),
           )
         else if (_waiting)
           SRow(
             label: 'Waiting for the browser…',
             desc: 'Finish signing in there. This page updates when you are done.',
-            control: SButton(
-              'Cancel',
+            control: Button.secondary(
+              label: 'Cancel',
               key: const ValueKey('hub-sign-in-cancel'),
-              onTap: _cancel,
+              intent: Run(_cancel),
             ),
           )
         else
@@ -270,7 +269,7 @@ class _HubSignInSettingsState extends State<HubSignInSettings> {
             stack: true,
             control: Row(children: [
               Expanded(
-                child: STextField(
+                child: Field(
                   fieldKey: const ValueKey('hub-sign-in-url'),
                   controller: _url,
                   placeholder: 'https://notes.example.com',
@@ -281,7 +280,7 @@ class _HubSignInSettingsState extends State<HubSignInSettings> {
                 ),
               ),
               const Gap(Space.sm),
-              SButton('Sign in', key: const ValueKey('hub-sign-in'), kind: SButtonKind.primary, onTap: _signIn),
+              Button.primary(label: 'Sign in', key: const ValueKey('hub-sign-in'), intent: Run(_signIn)),
             ]),
           ),
         if (_error != null)
@@ -428,23 +427,22 @@ class _ConnectSettingsState extends State<ConnectSettings> {
               : 'On the computer that runs the hub, open Settings › Sync and devices › Add a device, then paste the pairing code here.',
           stack: true,
           control: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            STextField(
+            Field(
               fieldKey: const ValueKey('connect-hub-field'),
               controller: _hub,
               mono: true,
               placeholder: 'notes://pair?… or http://100.101.102.103:47100',
               onChanged: _hubChanged,
             ),
-            SField(
+            const Gap(Space.md),
+            Field(
               label: 'Token',
               hint: 'Pasting a pairing code fills both fields.',
-              child: STextField(
-                fieldKey: const ValueKey('connect-token-field'),
-                controller: _token,
-                mono: true,
-                placeholder: 'Filled in by the pairing code',
-                onSubmitted: (_) => _connect(),
-              ),
+              fieldKey: const ValueKey('connect-token-field'),
+              controller: _token,
+              mono: true,
+              placeholder: 'Filled in by the pairing code',
+              onSubmitted: (_) => _connect(),
             ),
             if (_error != null)
               Padding(
@@ -456,10 +454,10 @@ class _ConnectSettingsState extends State<ConnectSettings> {
             const Gap(Space.md),
             Align(
               alignment: Alignment.centerLeft,
-              child: SButton(
-                _busy ? 'Connecting…' : 'Connect',
+              child: Button.secondary(
+                label: _busy ? 'Connecting…' : 'Connect',
                 key: const ValueKey('connect-button'),
-                onTap: _busy ? null : _connect,
+                intent: Run(_busy ? null : _connect),
               ),
             ),
           ]),
@@ -501,10 +499,10 @@ class AttachmentSettings extends StatelessWidget {
             : sync.connected
                 ? 'Get every file once, to have them offline.'
                 : 'Connect to a hub first.',
-        control: SButton(
-          'Download',
+        control: Button.secondary(
+          label: 'Download',
           key: const ValueKey('download-attachments'),
-          onTap: sync.connected && progress == null ? () => sync.fetchAllAttachments() : null,
+          intent: Run(sync.connected && progress == null ? () => sync.fetchAllAttachments() : null),
         ),
       ),
     ]);
@@ -602,7 +600,7 @@ class _HubSettingsState extends State<HubSettings> {
               stack: true,
               control: Row(children: [
                 Expanded(
-                  child: STextField(
+                  child: Field(
                     fieldKey: const ValueKey('hub-address-field'),
                     controller: _addr,
                     mono: true,
@@ -610,7 +608,7 @@ class _HubSettingsState extends State<HubSettings> {
                   ),
                 ),
                 const Gap(Space.sm),
-                SButton('Apply', key: const ValueKey('hub-address-apply'), onTap: () => setHubAddress(sync, s, _addr.text.trim())),
+                Button.secondary(label: 'Apply', key: const ValueKey('hub-address-apply'), intent: Run(() => setHubAddress(sync, s, _addr.text.trim()))),
               ]),
             ),
           ],
@@ -647,12 +645,16 @@ class _PairedDevicesState extends State<PairedDevices> {
   @override
   Widget build(BuildContext context) {
     final sync = context.watch<SyncStore>();
-    final add = SButton(
-      'Add a device',
+    // The one thing to do here while there is no device yet.
+    final first = sync.devices.isEmpty;
+    final add = Button(
+      label: 'Add a device',
       key: const ValueKey('devices-add'),
-      kind: sync.devices.isEmpty ? SButtonKind.primary : SButtonKind.normal,
-      icon: Sx.plus,
-      onTap: () => showAddDevice(context),
+      tone: first ? ButtonTone.accent : ButtonTone.neutral,
+      fill: first,
+      outline: !first,
+      icon: Ico.plus,
+      intent: Run(() { showAddDevice(context); }),
     );
     if (sync.devices.isEmpty) {
       return SEmpty(
@@ -679,11 +681,10 @@ class _PairedDevicesState extends State<PairedDevices> {
                   ? 'Paired ${relativeTime(d.createdMs.toInt()).toLowerCase()}, not connected yet'
                   : 'Device ${d.device!.substring(0, d.device!.length.clamp(0, 8))} · paired ${relativeTime(d.createdMs.toInt()).toLowerCase()}',
               trailing: [
-                SButton(
-                  'Unpair',
+                Button.danger(
+                  label: 'Unpair',
                   key: ValueKey('unpair-${d.label}'),
-                  kind: SButtonKind.danger,
-                  onTap: () => _unpair(d.label),
+                  intent: Run(() => _unpair(d.label)),
                 ),
               ],
             ),
@@ -797,11 +798,10 @@ class TrustedCertificatesSettings extends StatelessWidget {
                       ),
                     ),
                     const Gap(Space.sm),
-                    SButton(
-                      'Revoke',
+                    Button.danger(
+                      label: 'Revoke',
                       key: ValueKey('cert-pin-revoke-$origin'),
-                      kind: SButtonKind.danger,
-                      onTap: () => _revoke(context, origin),
+                      intent: Run(() => _revoke(context, origin)),
                     ),
                   ]),
                 ),
@@ -920,7 +920,7 @@ class _AddDeviceViewState extends State<AddDeviceView> {
       children.addAll([
         Text('Name the device, then scan the code with it or copy the pairing code to it.', style: body),
         const Gap(Space.lg),
-        SettingsField(
+        Field(
           fieldKey: const ValueKey('device-name-field'),
           controller: _name,
           placeholder: 'Phone',
@@ -932,7 +932,7 @@ class _AddDeviceViewState extends State<AddDeviceView> {
           Text(_error!, style: ts(context.type.ui, c.inlineCodeText, weight: Weight.regular)),
         ],
         const Gap(Space.lg),
-        const Row(children: [PrimaryButton(key: ValueKey('create-pairing'), label: 'Create pairing code', intent: _CreatePairingIntent())]),
+        const Row(children: [Button.primary(key: ValueKey('create-pairing'), label: 'Create pairing code', intent: _CreatePairingIntent())]),
       ]);
     } else {
       final url = _url ?? 'http://127.0.0.1:47100';
@@ -984,7 +984,7 @@ class _AddDeviceViewState extends State<AddDeviceView> {
         CopyableText(code, textKey: const ValueKey('pair-code')),
         const Gap(Space.xl),
         const Row(children: [
-          PrimaryButton(key: ValueKey('pair-done'), label: 'Done', intent: DismissIntent()),
+          Button.primary(key: ValueKey('pair-done'), label: 'Done', intent: DismissIntent()),
         ]),
       ]);
     }

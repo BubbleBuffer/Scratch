@@ -13,7 +13,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import '../../feedback/feedback_host.dart';
 import '../../state/app_state.dart';
 import '../../state/reminder_store.dart';
@@ -221,7 +221,7 @@ class MobileSettingsScaffold extends StatelessWidget {
                         ),
                       ])
                     : Row(children: [
-                        IconBtn(Ico.chevronLeft,
+                        Button.icon(Ico.chevronLeft,
                             key: const ValueKey('back'),
                             intent: const DismissIntent(),
                             size: ControlSize.xl,
@@ -529,11 +529,11 @@ class GeneralBody extends StatelessWidget {
                   'Write what happened. A screenshot and the app’s diagnostics go with it.',
               help: 'Whenever something breaks, looks wrong or confuses you.',
               stack: m,
-              control: SButton(
-                'Write feedback',
+              control: Button.secondary(
+                label: 'Write feedback',
                 key: const ValueKey('send-feedback'),
-                icon: Sx.feedback,
-                onTap: () => FeedbackHost.of(context).open(context),
+                icon: Ico.messageAlert,
+                intent: Run(() { FeedbackHost.of(context).open(context); }),
               ),
             ),
             if (phone)
@@ -683,7 +683,7 @@ class _VaultBodyState extends State<VaultBody> {
 
   /// Picks the folder in the system dialog and uses it.
   Future<void> _choose(AppSettings s) async {
-    final dir = await FileDialogs.instance.pickFolder(title: 'Open a vault folder');
+    final dir = await appFiles.pickFolder!(confirm: 'Open');
     if (dir == null || !mounted) return;
     _path.text = dir;
     _use(s);
@@ -750,7 +750,7 @@ class _VaultBodyState extends State<VaultBody> {
                     stack: true,
                     control: Row(children: [
                       Expanded(
-                        child: STextField(
+                        child: Field(
                           fieldKey: const ValueKey('vault-path-field'),
                           controller: _path,
                           mono: true,
@@ -758,12 +758,12 @@ class _VaultBodyState extends State<VaultBody> {
                           onSubmitted: (_) => _use(s),
                         ),
                       ),
-                      if (FileDialogs.instance.folders) ...[
+                      if (appFiles.pickFolder != null) ...[
                         const Gap(Space.sm),
-                        SButton('Choose…', key: const ValueKey('vault-choose'), onTap: () => _choose(s)),
+                        Button.secondary(label: 'Choose…', key: const ValueKey('vault-choose'), intent: Run(() => _choose(s))),
                       ],
                       const Gap(Space.sm),
-                      SButton('Use folder', key: const ValueKey('vault-use'), onTap: () => _use(s)),
+                      Button.secondary(label: 'Use folder', key: const ValueKey('vault-use'), intent: Run(() => _use(s))),
                     ]),
                     below: _error == null
                         ? null
@@ -773,10 +773,10 @@ class _VaultBodyState extends State<VaultBody> {
                     SRow(
                       label: 'Default location',
                       desc: 'Go back to the folder $appName picked when it was installed.',
-                      control: SButton(
-                        'Use the default location',
+                      control: Button.secondary(
+                        label: 'Use the default location',
                         key: const ValueKey('vault-use-default'),
-                        onTap: () => s.update((s) => s.vaultPath = null),
+                        intent: Run(() => s.update((s) => s.vaultPath = null)),
                       ),
                     ),
                 ],

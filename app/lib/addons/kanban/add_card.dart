@@ -1,7 +1,6 @@
 // The "add a card" panel: type a title for a new note, or pick a note that
 // already exists.
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../ui/database/widgets.dart' show showPanel;
@@ -51,7 +50,6 @@ class _AddCardPanelState extends State<_AddCardPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Actions(
       actions: {
         _AddExistingNoteIntent: IntentAction<_AddExistingNoteIntent>(
@@ -64,17 +62,13 @@ class _AddCardPanelState extends State<_AddCardPanel> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.xxs, Space.xxs, Space.xxs, Space.xxs),
-            child: InputBox(
-              child: PlainField(
-                key: const ValueKey('kanban-card-title'),
-                controller: _title,
-                focusNode: _focus,
-                style: ts(context.type.ui, c.textPrimary),
-                placeholder: 'New card title',
-                autofocus: true,
-                textInputAction: TextInputAction.done,
-                onSubmitted: _create,
-              ),
+            child: Field(
+              fieldKey: const ValueKey('kanban-card-title'),
+              controller: _title,
+              focusNode: _focus,
+              placeholder: 'New card title',
+              autofocus: true,
+              onSubmitted: _create,
             ),
           ),
           const MenuItem(

@@ -67,8 +67,8 @@ class _RowCardState extends State<RowCard> {
       background: bg,
       hoverBackground: Color.alphaBlend(c.bgHover, bg),
       border: Border.all(color: c.border),
-      shadow: widget.lifted ? c.seamHover : c.seam,
-      hoverShadow: c.seamHover,
+      shadow: widget.lifted ? c.shadowHover : c.shadow,
+      hoverShadow: c.shadowHover,
       child: SizedBox(
         width: widget.width,
         child: BlockClip(

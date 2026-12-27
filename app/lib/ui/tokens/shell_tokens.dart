@@ -100,7 +100,10 @@ abstract final class SidebarTree {
 /// The feedback form: the text's least height, the screenshot's tallest
 /// (compact, wider), and the diagnostics' tallest.
 abstract final class FeedbackForm {
-  static const double text = 96, shotCompact = 140, shot = 120;
+  /// The text field's lines while empty and at most.
+  static const lines = 4, maxLines = 12;
+
+  static const double shotCompact = 140, shot = 120;
   static const double diagnostics = 240;
 
   /// The title and buttons around the middle of the compact sheet.

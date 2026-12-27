@@ -107,7 +107,6 @@ class _MoveToListState extends State<MoveToList> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final ty = context.type;
     // In a sheet on a compact screen, in a popover otherwise.
     final m = context.sizeClass.isCompact;
     final empty = _ctl.text.trim().isEmpty;
@@ -122,23 +121,19 @@ class _MoveToListState extends State<MoveToList> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: EdgeInsets.fromLTRB(m ? Layout.gutter : Space.hair, Space.hair, m ? Layout.gutter : Space.hair, Space.xs),
-            child: InputBox(
-              height: context.metrics.field.height,
-              child: PlainField(
-                key: const ValueKey('move-to-field'),
-                controller: _ctl,
-                focusNode: _focus,
-                autofocus: !m,
-                style: ts(ty.ui, c.textPrimary, weight: Weight.regular),
-                placeholder: 'Move page to…',
-                onChanged: (_) {
-                  _debounce?.cancel();
-                  _debounce = Timer(Debounce.testDelay(const Duration(milliseconds: 150)), _search);
-                },
-                onSubmitted: (_) {
-                  if (_hits.isNotEmpty) widget.onPick(MoveTarget(_hits.first.id));
-                },
-              ),
+            child: Field(
+              fieldKey: const ValueKey('move-to-field'),
+              controller: _ctl,
+              focusNode: _focus,
+              autofocus: !m,
+              placeholder: 'Move page to…',
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(Debounce.testDelay(const Duration(milliseconds: 150)), _search);
+              },
+              onSubmitted: (_) {
+                if (_hits.isNotEmpty) widget.onPick(MoveTarget(_hits.first.id));
+              },
             ),
           ),
           if (empty) ...[

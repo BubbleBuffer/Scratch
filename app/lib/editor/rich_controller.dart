@@ -274,13 +274,13 @@ TextSpan markedSpan(
         underlined: link || mention,
         decoration: decos.isEmpty ? null : TextDecoration.combine(decos),
         decorationColor: link
-            ? c.accentText
+            ? c.accentInk
             : (mention ? c.textSecondary.withValues(alpha: Alpha.muted) : null),
         color: code
             ? c.inlineCodeText
             : (color ??
                   (link
-                      ? c.accentText
+                      ? c.accentInk
                       : (date != null ? c.textSecondary : null))),
       );
     }
@@ -419,7 +419,7 @@ TextSpan queryLabelSpan(String label, TextStyle style, AppColors c) {
     children: [
       TextSpan(
         text: count.group(1),
-        style: queryCountStyle(style, c.accentText),
+        style: queryCountStyle(style, c.accentInk),
       ),
       TextSpan(text: count.group(2)),
     ],

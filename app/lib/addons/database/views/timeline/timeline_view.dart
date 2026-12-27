@@ -191,11 +191,11 @@ class _TimelineViewState extends State<TimelineView> {
       return Padding(
         padding: EdgeInsets.fromLTRB(a.gutter, Space.xl, a.gutter, Space.xl),
         child: Builder(
-          builder: (b) => ChipBtn(
+          builder: (b) => Button.quiet(
             key: const ValueKey('timeline-pick-date'),
             label: 'Choose a date property',
-            icon: DbIco.date,
-            onTap: () => pickDateProp(b, globalRectOf(b), a),
+            icon: Ico.calendar,
+            intent: Run(() { pickDateProp(b, globalRectOf(b), a); }),
           ),
         ),
       );
@@ -285,7 +285,7 @@ class _TimelineViewState extends State<TimelineView> {
                     ),
                   ),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.chevronLeft,
                   size: ControlSize.xs,
                   glyph: IconSize.sm,
@@ -293,14 +293,14 @@ class _TimelineViewState extends State<TimelineView> {
                   semanticLabel: 'Earlier',
                   intent: const _PageTimelineIntent(-1),
                 ),
-                TextBtn(
-                  'Today',
+                Button.quiet(
+                  label: 'Today',
                   key: const ValueKey('timeline-today'),
                   size: ControlSize.xs,
                   color: c.textSecondary,
                   intent: const _TimelineTodayIntent(),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.chevronRight,
                   size: ControlSize.xs,
                   glyph: IconSize.sm,
@@ -657,10 +657,10 @@ class _GridPainter extends CustomPainter {
       Offset(t, 0),
       Offset(t, size.height),
       Paint()
-        ..color = colors.accentText
+        ..color = colors.accentInk
         ..strokeWidth = Stroke.hair,
     );
-    canvas.drawCircle(Offset(t, 0), 3, Paint()..color = colors.accentText);
+    canvas.drawCircle(Offset(t, 0), 3, Paint()..color = colors.accentInk);
     canvas.drawLine(
       Offset(offset, size.height - 0.5),
       Offset(offset + viewport, size.height - 0.5),

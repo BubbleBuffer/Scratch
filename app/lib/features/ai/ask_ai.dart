@@ -142,7 +142,7 @@ class _AskAiBoxState extends State<AskAiBox> {
                 style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
             const Gap(Space.sm),
           ],
-          SettingsField(
+          Field(
             fieldKey: const ValueKey('ask-ai-field'),
             controller: _prompt,
             placeholder: 'Write a summary, add a table of tasks, …',
@@ -155,9 +155,9 @@ class _AskAiBoxState extends State<AskAiBox> {
               style: ts(context.type.uiSmall, _error != null ? c.inlineCodeText : c.textTertiary, weight: Weight.regular)),
           const Gap(Space.lg),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextBtn('Cancel', intent: const DismissIntent(), color: c.textSecondary),
+            Button.quiet(label: 'Cancel', intent: const DismissIntent(), color: c.textSecondary),
             const Gap(Space.sm),
-            PrimaryButton(
+            Button.primary(
               key: const ValueKey('ask-ai-send'),
               label: _sending ? 'Asking…' : 'Ask',
               intent: const _AskIntent(),

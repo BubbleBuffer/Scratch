@@ -51,7 +51,6 @@ class TrashPanel extends StatefulWidget {
 
 class _TrashPanelState extends State<TrashPanel> {
   final _ctl = TextEditingController();
-  final _focus = FocusNode();
   List<TrashedPage>? _items;
   late final ChangeFeed _feed = context.app.feed;
   bool _disposed = false;
@@ -69,7 +68,6 @@ class _TrashPanelState extends State<TrashPanel> {
     _disposed = true;
     _feed.removeListener(_onChanges);
     _ctl.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
@@ -139,23 +137,13 @@ class _TrashPanelState extends State<TrashPanel> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, m ? Space.xxs : Space.md, gutter, Space.xs),
-          child: InputBox(
-            height: context.metrics.field.height,
-            child: Row(children: [
-              Icon20(Ico.search, size: m ? IconSize.md : IconSize.xs, color: c.iconTertiary),
-              const Gap(Space.xs),
-              Expanded(
-                child: PlainField(
-                  key: const ValueKey('trash-search'),
-                  controller: _ctl,
-                  focusNode: _focus,
-                  autofocus: !m,
-                  style: ts(m ? ty.body : ty.ui, c.textPrimary, weight: Weight.regular),
-                  placeholder: 'Search pages in Trash',
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ]),
+          child: Field(
+            fieldKey: const ValueKey('trash-search'),
+            controller: _ctl,
+            autofocus: !m,
+            leading: Ico.search,
+            placeholder: 'Search pages in Trash',
+            onChanged: (_) => setState(() {}),
           ),
         ),
         Expanded(
@@ -226,7 +214,7 @@ class _TrashPanelState extends State<TrashPanel> {
               glyph: m ? IconSize.lg : IconSize.sm,
               color: c.iconSecondary,
               semanticLabel: 'Restore'),
-          IconBtn(Ico.trash,
+          Button.icon(Ico.trash,
               key: ValueKey('trash-delete-${p.id}'),
               intent: _PurgeTrashPageIntent(t),
               size: m ? ControlSize.xl : ControlSize.xs,

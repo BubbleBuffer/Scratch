@@ -305,17 +305,16 @@ class _PageStartersState extends State<PageStarters> {
     Widget chip(
       String key,
       String label,
-      DbIco? icon,
+      Ico icon,
       VoidCallback onTap, {
       bool active = false,
-    }) => ChipBtn(
+    }) => Button.quiet(
       key: ValueKey(key),
       label: label,
       icon: icon,
-      active: active,
-      size: ControlSize.sm,
-      radius: Radii.md,
-      onTap: onTap,
+      selected: active,
+      color: active ? c.accent : c.textSecondary,
+      intent: Run(onTap),
     );
     return Padding(
       padding: EdgeInsets.only(left: widget.left, top: Space.hair, bottom: Space.md),
@@ -329,12 +328,12 @@ class _PageStartersState extends State<PageStarters> {
             runSpacing: Space.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              chip('start-blank', 'Blank', DbIco.text, widget.onBlank),
+              chip('start-blank', 'Blank', Ico.text, widget.onBlank),
               for (final t in _templates)
                 chip(
                   'template-pick-${_nameOf(t)}',
                   _nameOf(t),
-                  DbIco.template,
+                  Ico.page,
                   () => _pick(t),
                   active: t.id == _default,
                 ),
@@ -418,30 +417,30 @@ Future<void> showTemplateMenu(
                 style: ts(ctx.type.micro, ctx.colors.textTertiary),
               ),
             if (!isDefault)
-              DbIconBtn(
-                DbIco.pin,
+              Button.icon(
+                Ico.pin,
                 key: ValueKey('template-set-default-$name'),
                 size: ControlSize.xs,
                 glyph: IconSize.xs,
-                label: 'Set as default',
-                onTap: () {
+                semanticLabel: 'Set as default',
+                intent: Run(() {
                   close();
                   setDefault(t.id);
-                },
+                }),
               ),
             const Gap(Space.xxs),
-            DbIconBtn(
-              DbIco.edit,
+            Button.icon(
+              Ico.pencil,
               key: ValueKey(
                 isDefault ? 'template-edit' : 'template-edit-$name',
               ),
               size: ControlSize.xs,
               glyph: IconSize.xs,
-              label: 'Edit template',
-              onTap: () {
+              semanticLabel: 'Edit template',
+              intent: Run(() {
                 close();
                 open(t.id);
-              },
+              }),
             ),
           ],
         ),

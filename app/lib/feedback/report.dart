@@ -4,10 +4,9 @@
 // in unit tests. The caller turns [ReportBlock]s into insert ops.
 //
 // Secrets never leave this file: the caller passes every secret string, and
-// Bearer tokens and token-like URL parameters are always redacted.
+// [cleanReportText] hides those and everything that looks like one.
 
-/// The text that replaces anything secret.
-const redacted = '[redacted]';
+import 'package:bb_app/bb_app.dart';
 
 /// Log lines kept in the report (the newest ones).
 const maxLogLines = 200;
@@ -105,7 +104,8 @@ class FeedbackReport {
 
 /// Builds the report: one paragraph per non-blank line of [text], then the
 /// screenshot (when [screenshotId] is set), then the diagnostics code block.
-/// [secrets] and every token-like string are redacted from all of it.
+/// [cleanReportText] goes over all of it but the screenshot's id: that is the
+/// hash of the picture, which the filter would take for a key.
 FeedbackReport buildFeedbackReport({
   required DateTime now,
   required String text,
@@ -113,7 +113,7 @@ FeedbackReport buildFeedbackReport({
   required Diagnostics diagnostics,
   List<String> secrets = const [],
 }) {
-  String clean(String s) => redact(s, secrets);
+  String clean(String s) => cleanReportText(s, secrets);
   return FeedbackReport(
     title: clean(reportTitle(now, diagnostics.platform)),
     blocks: [
@@ -121,7 +121,7 @@ FeedbackReport buildFeedbackReport({
         if (line.trim().isNotEmpty)
           ReportBlock(kind: 'paragraph', text: clean(line.trimRight())),
       if (screenshotId != null && screenshotId.isNotEmpty)
-        ReportBlock(kind: 'image', target: clean(screenshotId)),
+        ReportBlock(kind: 'image', target: screenshotId),
       ReportBlock(
         kind: 'code',
         text: clean(formatDiagnostics(diagnostics)),
@@ -130,6 +130,11 @@ FeedbackReport buildFeedbackReport({
     ],
   );
 }
+
+/// [text] without [secrets] and token-like strings. Paths stay readable, for
+/// the stack traces.
+String cleanReportText(String text, List<String> secrets) =>
+    redactText(text, secrets: secrets, keepPaths: true);
 
 /// `Feedback yyyy-MM-dd HH:mm <platform>` in local time.
 String reportTitle(DateTime now, String operatingSystem) {
@@ -197,28 +202,6 @@ String reportHubUrl(String? url) {
   final port = uri.hasPort ? ':${uri.port}' : '';
   return '${uri.scheme}://$host$port${uri.path}';
 }
-
-/// Replaces every entry of [secrets], every `Bearer` token and every URL
-/// parameter named token, key, secret or password in [text].
-String redact(String text, Iterable<String> secrets) {
-  var out = text.replaceAllMapped(_urlParam, (m) => '${m[1]}$redacted');
-  out = out.replaceAll(_bearer, 'Bearer $redacted');
-  // Longest first, so a secret that contains a shorter one is removed whole.
-  final literal = [
-    for (final s in secrets)
-      if (s.trim().isNotEmpty) s.trim(),
-  ]..sort((a, b) => b.length.compareTo(a.length));
-  for (final s in literal) {
-    out = out.replaceAll(s, redacted);
-  }
-  return out;
-}
-
-final _urlParam = RegExp(
-  r'([?&](?:token|key|secret|password)=)[^&\s#"<>]*',
-  caseSensitive: false,
-);
-final _bearer = RegExp(r'Bearer\s+[^\s"<>]+', caseSensitive: false);
 
 String _two(int n) => n.toString().padLeft(2, '0');
 

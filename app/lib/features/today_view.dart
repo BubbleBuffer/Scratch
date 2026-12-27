@@ -434,8 +434,8 @@ class _TodayViewState extends State<TodayView> {
                 ),
               ),
               if (tasksEnabled)
-                TextBtn(
-                  'Add task',
+                Button.quiet(
+                  label: 'Add task',
                   key: const ValueKey('today-add-task'),
                   intent: const _AddTaskIntent(),
                   color: c.textSecondary,
@@ -458,8 +458,8 @@ class _TodayViewState extends State<TodayView> {
                     style: ts(context.type.uiSmall, c.textSecondary),
                   ),
                 ),
-                const TextBtn(
-                  'Retry',
+                const Button.quiet(
+                  label: 'Retry',
                   key: ValueKey('today-retry'),
                   intent: _RetryAgendaIntent(),
                 ),
@@ -478,11 +478,11 @@ class _TodayViewState extends State<TodayView> {
                   ),
                 ),
                 if (movableOverdue)
-                  TextBtn(
-                    _movingOverdue ? 'Moving…' : 'Move all to today',
+                  Button.quiet(
+                    label: _movingOverdue ? 'Moving…' : 'Move all to today',
                     key: const ValueKey('today-overdue-move-all'),
                     intent: const _MoveAllOverdueIntent(),
-                    color: c.accentText,
+                    color: c.accentInk,
                   ),
               ],
             ),
@@ -490,21 +490,21 @@ class _TodayViewState extends State<TodayView> {
             if (overdueHidden > 0)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextBtn(
-                  _loadingOverdue ? 'Loading…' : 'Show $overdueHidden more',
+                child: Button.quiet(
+                  label: _loadingOverdue ? 'Loading…' : 'Show $overdueHidden more',
                   key: const ValueKey('today-overdue-more'),
                   intent: const _MoreOverdueIntent(),
-                  color: c.accentText,
+                  color: c.accentInk,
                 ),
               )
             else if (_overdueLimit > 5 && shownOverdue.length > 5)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextBtn(
-                  'Show less',
+                child: Button.quiet(
+                  label: 'Show less',
                   key: const ValueKey('today-overdue-less'),
                   intent: const _LessOverdueIntent(),
-                  color: c.accentText,
+                  color: c.accentInk,
                 ),
               ),
             const Gap(Space.xs),
@@ -538,10 +538,10 @@ class _TodayViewState extends State<TodayView> {
                         onSubmitted: (_) => unawaited(_quickAdd(store)),
                       ),
                     ),
-                    TextBtn(
-                      'Add',
+                    Button.quiet(
+                      label: 'Add',
                       key: const ValueKey('today-inline-add-submit'),
-                      color: c.accentText,
+                      color: c.accentInk,
                       intent: const _QuickAddTaskIntent(),
                     ),
                   ],
@@ -571,21 +571,21 @@ class _TodayViewState extends State<TodayView> {
           if (hidden > 0)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextBtn(
-                'Show $hidden more',
+              child: Button.quiet(
+                label: 'Show $hidden more',
                 key: const ValueKey('today-more'),
                 intent: const _MoreTodayIntent(),
-                color: c.accentText,
+                color: c.accentInk,
               ),
             )
           else if (_limit > 5 && shown > 5)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextBtn(
-                'Show less',
+              child: Button.quiet(
+                label: 'Show less',
                 key: const ValueKey('today-less'),
                 intent: const _LessTodayIntent(),
-                color: c.accentText,
+                color: c.accentInk,
               ),
             ),
           if (widget.note != null) ...[

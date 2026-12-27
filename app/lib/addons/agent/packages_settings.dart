@@ -7,6 +7,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../services/addon_services.dart';
+import '../../ui/ui.dart';
 import 'packages_store.dart';
 
 class PackagesSettings extends StatefulWidget {
@@ -96,26 +97,24 @@ class _PackageRow extends StatelessWidget {
       error: status is PackageFailed ? status.message : null,
       trailing: [
         if (info.state == PackageState.notInstalled)
-          SButton(
-            'Download',
+          Button.primary(
+            label: 'Download',
             key: ValueKey('package-install-$name'),
-            kind: SButtonKind.primary,
-            onTap: busy ? null : () => store.install(name),
+            intent: Run(busy ? null : () => store.install(name)),
           ),
         if (info.state == PackageState.updateAvailable)
-          SButton(
-            'Update',
+          Button.primary(
+            label: 'Update',
             key: ValueKey('package-install-$name'),
-            kind: SButtonKind.primary,
-            onTap: busy ? null : () => store.install(name),
+            intent: Run(busy ? null : () => store.install(name)),
           ),
         if (installed)
-          SButton(
-            'Remove',
+          Button.secondary(
+            label: 'Remove',
             key: ValueKey('package-remove-$name'),
-            onTap: busy || working || blocked != null
+            intent: Run(busy || working || blocked != null
                 ? null
-                : () => store.remove(name),
+                : () => store.remove(name)),
           ),
       ],
     );

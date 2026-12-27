@@ -9,13 +9,13 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:bb_app/bb_app.dart' show ShakeDetector;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../features/settings/settings_store.dart';
 import 'feedback_controller.dart';
-import 'shake_detector.dart';
 
 class FeedbackHost extends StatefulWidget {
   const FeedbackHost({
@@ -71,17 +71,15 @@ class _FeedbackHostState extends State<FeedbackHost> {
       _shakes = null;
       return;
     }
-    final detector = ShakeDetector(
-      onShake: _onShake,
-      isSuppressed: () => _controller.isOpen,
-    );
+    final detector = ShakeDetector();
     // The default 200 ms sampling misses short shakes; the game interval
     // (20 ms) gives the detector samples close enough to see its peaks.
     _shakes = accelerometerEventStream(
       samplingPeriod: SensorInterval.gameInterval,
-    ).listen(
-      (e) => detector.onSample(e.x, e.y, e.z, DateTime.now()),
-    );
+    ).listen((e) {
+      if (_controller.isOpen) return detector.reset();
+      if (detector.add(e.x, e.y, e.z, DateTime.now())) _onShake();
+    });
   }
 
   void _onShake() {

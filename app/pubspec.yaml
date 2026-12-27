@@ -8,15 +8,26 @@ environment:
 
 dependencies:
   app_links: 7.2.2
+  # The log buffer, error hooks and shake rule from bb-ui.
+  bb_app:
+    git:
+      url: https://github.com/BubbleBuffer/bb-ui
+      ref: v0.38.1
+      path: packages/bb_app
+  # The system's file and folder dialogs.
+  bb_files:
+    git:
+      url: https://github.com/BubbleBuffer/bb-ui
+      ref: v0.38.1
+      path: packages/bb_files
   # UI tokens and primitives from bb-ui (wiki/app/agent-kit.md).
   # bb_tokens comes with bb_ui; don't declare it here.
   bb_ui:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.36.0
+      ref: v0.38.1
       path: packages/bb_ui
   device_info_plus: ^13.3.0
-  file_picker: ^13.1.0
   lucide_icons_flutter: 3.1.25
   flutter:
     sdk: flutter
@@ -30,10 +41,17 @@ dependencies:
     path: rust_builder
 
 dev_dependencies:
+  # platform_check, run in CI. The analyzer plugin has its own pin in
+  # analysis_options.yaml.
+  bb_lints:
+    git:
+      url: https://github.com/BubbleBuffer/bb-ui
+      ref: v0.38.1
+      path: packages/bb_lints
   bb_ui_testing:
     git:
       url: https://github.com/BubbleBuffer/bb-ui
-      ref: v0.36.0
+      ref: v0.38.1
       path: packages/bb_ui_testing
   flutter_test:
     sdk: flutter

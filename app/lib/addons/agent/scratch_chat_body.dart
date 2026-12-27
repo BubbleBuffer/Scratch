@@ -372,7 +372,7 @@ class _ScratchChatBodyState extends State<ScratchChatBody>
                         style: ts(context.type.body, c.textSecondary),
                       ),
                       const Gap(Space.lg),
-                      PrimaryButton(
+                      Button.primary(
                         key: const ValueKey('agent-sign-in'),
                         label: 'Sign in',
                         intent: const _OpenSyncSettingsIntent(),

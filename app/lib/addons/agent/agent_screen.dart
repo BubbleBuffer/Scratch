@@ -76,7 +76,7 @@ class _AgentScreenState extends State<AgentScreen> {
                     child: Row(
                       children: [
                         if (context.sizeClass.isCompact)
-                          const IconBtn(
+                          const Button.icon(
                             Ico.chevronLeft,
                             key: ValueKey('back'),
                             size: ControlSize.xl,
@@ -112,7 +112,7 @@ class _AgentScreenState extends State<AgentScreen> {
                                       store.enabled && !store.requiresHubSignIn,
                                 ),
                               },
-                              child: IconBtn(
+                              child: Button.icon(
                                 Ico.compose,
                                 key: const ValueKey('agent-new-chat-mobile'),
                                 size: ControlSize.xl,
@@ -270,7 +270,7 @@ class _SessionListState extends State<_SessionList> {
             onChanged: store.setFilter,
           ),
           const Gap(Space.sm),
-          SecondaryButton(
+          Button.secondary(
             key: const ValueKey('agent-new-chat'),
             label: 'New chat',
             size: ControlSize.lg,
@@ -378,7 +378,7 @@ class _SessionRowState extends State<_SessionRow> {
                 ),
               ),
               if (_hover || widget.menuOpen)
-                IconBtn(
+                Button.icon(
                   Ico.more,
                   key: ValueKey('agent-session-menu-${widget.session.id}'),
                   size: ControlSize.xs,

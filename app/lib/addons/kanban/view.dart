@@ -646,7 +646,7 @@ class _CardShellState extends State<_CardShell> {
                                   (_, _) => _openMenu(),
                                 ),
                           },
-                          child: IconBtn(
+                          child: Button.icon(
                             Ico.more,
                             key: widget.menuKey,
                             size: phone ? ControlSize.xl : ControlSize.sm,
@@ -671,7 +671,7 @@ class _CardShellState extends State<_CardShell> {
           color: c.bgPrimary,
           borderRadius: Radii.panel,
           border: Border.all(color: c.border),
-          boxShadow: widget.lifted ? c.seamHover : c.seam,
+          boxShadow: widget.lifted ? c.shadowHover : c.shadow,
         ),
         child: content,
       ),

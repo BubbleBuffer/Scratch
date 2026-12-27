@@ -2,7 +2,7 @@
 // the settings redesign mockup (design/settings-redesign/settings.css).
 // Pages, sections, rows with an always-visible description, ⓘ help with a
 // "When to change it" note, lock lines for options that depend on another,
-// the square switch, buttons, selects, segmented controls, choice cards,
+// the square switch, selects, segmented controls, choice cards,
 // lists with empty states, notices, the status card, advanced disclosures,
 // copy lines and the collapsible Connectors panels.
 //
@@ -66,7 +66,7 @@ enum Sx {
   warn(Ico.triangleAlert),
   laptop(Ico.laptop),
   phone(Ico.smartphone),
-  feedback(null, LucideIcons.messageSquareWarning),
+  feedback(Ico.messageAlert),
   cloudOff(null, LucideIcons.cloudOff),
   folderSync(null, LucideIcons.folderSync),
   shieldCheck(Ico.shieldCheck),
@@ -466,9 +466,9 @@ class SReason extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = ts(context.type.ui, c.accentText, weight: Weight.strong);
+    final style = ts(context.type.ui, c.accentInk, weight: Weight.strong);
     return Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Padding(padding: const EdgeInsets.only(top: Space.hair), child: SIcon(Sx.lock, size: IconSize.xs, color: c.accentText)),
+      Padding(padding: const EdgeInsets.only(top: Space.hair), child: SIcon(Sx.lock, size: IconSize.xs, color: c.accentInk)),
       const Gap(Space.xs),
       Flexible(
         child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: Space.sm, children: [
@@ -512,9 +512,9 @@ class SLink extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Text(label,
-              style: ts(context.type.ui, c.accentText, weight: Weight.strong).copyWith(
+              style: ts(context.type.ui, c.accentInk, weight: Weight.strong).copyWith(
                 decoration: TextDecoration.underline,
-                decorationColor: c.accentText,
+                decorationColor: c.accentInk,
               )),
         ),
       ),
@@ -600,93 +600,6 @@ class SSwitch extends StatelessWidget {
                 ),
               ]),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Buttons.
-
-enum SButtonKind { normal, primary, quiet, danger }
-
-class SButton extends StatelessWidget {
-  const SButton(this.label, {super.key, required this.onTap, this.kind = SButtonKind.normal, this.icon});
-  final String label;
-  final VoidCallback? onTap;
-  final SButtonKind kind;
-  final Sx? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final off = onTap == null;
-    final fg = switch (kind) {
-      SButtonKind.primary => c.accentInk,
-      SButtonKind.quiet => c.textSecondary,
-      SButtonKind.danger => c.dangerText,
-      SButtonKind.normal => c.textPrimary,
-    };
-    final bg = switch (kind) {
-      SButtonKind.primary => c.accent,
-      SButtonKind.quiet => null,
-      _ => c.bgPrimary,
-    };
-    return Semantics(
-      button: true,
-      enabled: !off,
-      child: Opacity(
-        opacity: off ? Alpha.muted : 1,
-        child: Hover(
-          onTap: onTap,
-          borderRadius: Radii.ctl,
-          background: bg,
-          hoverBackground: kind == SButtonKind.primary ? c.accentHover : c.bgHover,
-          border: kind == SButtonKind.quiet || kind == SButtonKind.primary ? null : Border.all(color: c.borderStrong),
-          lift: 0,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: context.touch ? SettingsSize.controlTouch : SettingsSize.control),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) ...[SIcon(icon!, color: fg), const Gap(Space.xs)],
-                Text(label, style: ts(context.type.ui, fg, weight: Weight.strong)),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class SIconButton extends StatelessWidget {
-  const SIconButton(this.icon, {super.key, required this.onTap, required this.label, this.danger = false});
-  final Sx icon;
-  final VoidCallback? onTap;
-  final String label;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final s = context.touch ? SettingsSize.iconButtonTouch : SettingsSize.iconButton;
-    return Semantics(
-      button: true,
-      label: label,
-      enabled: onTap != null,
-      child: Opacity(
-        opacity: onTap == null ? Alpha.wash : 1,
-        child: Hover(
-          onTap: onTap,
-          borderRadius: Radii.ctl,
-          lift: 0,
-          child: SizedBox(
-            width: s,
-            height: s,
-            child: Center(child: SIcon(icon, color: danger ? c.dangerText : c.textSecondary)),
           ),
         ),
       ),
@@ -915,9 +828,10 @@ class _ChoiceCard<T> extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Fields.
 
-/// A labelled field with an optional hint under it.
-class SField extends StatelessWidget {
-  const SField({super.key, required this.label, required this.child, this.hint});
+/// A label above a control that is not a text field (a segmented control, a
+/// select) and an optional hint below it, set like the kit's [Field].
+class SLabelled extends StatelessWidget {
+  const SLabelled({super.key, required this.label, required this.child, this.hint});
   final String label;
   final Widget child;
   final String? hint;
@@ -925,85 +839,13 @@ class SField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: Space.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(label, style: ts(context.type.ui, c.textPrimary, weight: Weight.display)),
-        const Gap(Space.xxs),
-        child,
-        if (hint != null) ...[const Gap(Space.xxs), Text(hint!, style: sHint(context))],
-      ]),
-    );
-  }
-}
-
-/// A bordered single-line text input.
-class STextField extends StatefulWidget {
-  const STextField({
-    super.key,
-    required this.controller,
-    this.placeholder = '',
-    this.onSubmitted,
-    this.onChanged,
-    this.mono = false,
-    this.fieldKey,
-    this.autofocus = false,
-  });
-  final TextEditingController controller;
-  final String placeholder;
-  final ValueChanged<String>? onSubmitted, onChanged;
-  final bool mono;
-  final Key? fieldKey;
-  final bool autofocus;
-
-  @override
-  State<STextField> createState() => _STextFieldState();
-}
-
-class _STextFieldState extends State<STextField> {
-  final _focus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final m = context.touch;
-    final style = widget.mono ? sMono(context) : ts(context.type.ui, c.textPrimary, weight: Weight.regular);
-    return GestureDetector(
-      onTap: _focus.requestFocus,
-      child: Container(
-        constraints: BoxConstraints(minHeight: m ? SettingsSize.controlTouch : SettingsSize.field),
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-        decoration: BlockDecoration(
-          color: c.bgPrimary,
-          borderRadius: Radii.field,
-          border: Border.all(color: _focus.hasFocus ? c.focus : c.borderStrong, width: _focus.hasFocus ? Stroke.bold : Stroke.hair),
-        ),
-        alignment: Alignment.centerLeft,
-        child: PlainField(
-          key: widget.fieldKey,
-          controller: widget.controller,
-          focusNode: _focus,
-          style: style,
-          placeholder: widget.placeholder,
-          onSubmitted: widget.onSubmitted,
-          onChanged: widget.onChanged,
-          autofocus: widget.autofocus,
-          textInputAction: TextInputAction.done,
-        ),
-      ),
-    );
+    final small = context.type.uiSmall;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: ts(small, c.textPrimary, weight: Weight.strong)),
+      const Gap(Space.xs),
+      child,
+      if (hint != null) ...[const Gap(Space.xs), Text(hint!, style: ts(small, c.textSecondary, weight: Weight.regular))],
+    ]);
   }
 }
 
@@ -1160,7 +1002,7 @@ class SStatus extends StatelessWidget {
       SStatusKind.ok => c.moss,
       SStatusKind.bad => c.dangerText,
       SStatusKind.warn => c.warnRule,
-      SStatusKind.info => c.accentText,
+      SStatusKind.info => c.accentInk,
       SStatusKind.off => c.textTertiary,
     };
     return Container(
@@ -1380,12 +1222,21 @@ class SCopyLine extends StatefulWidget {
 class _SCopyLineState extends State<SCopyLine> {
   bool _copied = false;
 
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  /// Done once the text is copied, so the button is not busy while it says so.
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.text));
     if (!mounted) return;
     setState(() => _copied = true);
-    await Future<void>.delayed(const Duration(seconds: 2));
-    if (mounted) setState(() => _copied = false);
+    _reset?.cancel();
+    _reset = Timer(const Duration(seconds: 2), () => setState(() => _copied = false));
   }
 
   @override
@@ -1402,7 +1253,7 @@ class _SCopyLineState extends State<SCopyLine> {
         ],
         Expanded(child: Text(widget.text, key: widget.textKey, style: sMono(context))),
         const Gap(Space.sm),
-        SButton(_copied ? 'Copied' : 'Copy', onTap: _copy, kind: SButtonKind.quiet),
+        Button.quiet(label: _copied ? 'Copied' : 'Copy', intent: Run(_copy)),
       ]),
     );
   }

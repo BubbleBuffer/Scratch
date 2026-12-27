@@ -1,5 +1,6 @@
 // The download card and Settings > Agent > Installed packages, driven by a
 // fake bridge (packages_fakes.dart) on the app's themed shell.
+import 'package:bb_ui/bb_ui.dart' show Button, Run;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/agent_runtime_card.dart';
@@ -245,6 +246,7 @@ void main() {
       tester,
     ) async {
       final (store, backend) = await section(tester, [claudeUpdate()]);
+      bool canRun(String button) => (tester.widget<Button>(key(button)).intent as Run).run != null;
       expect(
         find.text('Version 2.0.0 · 412 MB · update to 2.1.0, 168 MB'),
         findsOneWidget,
@@ -252,19 +254,19 @@ void main() {
       expect(find.text('Update'), findsOneWidget);
       expect(find.text('Remove'), findsOneWidget);
       expect(
-        tester.widget<SButton>(key('package-remove-$_name')).onTap,
-        isNotNull,
+        canRun('package-remove-$_name'),
+        isTrue,
       );
       await tester.tap(key('package-install-$_name'));
       await _flush(tester);
       expect(store.installing, isTrue);
       expect(
-        tester.widget<SButton>(key('package-remove-$_name')).onTap,
-        isNull,
+        canRun('package-remove-$_name'),
+        isFalse,
       );
       expect(
-        tester.widget<SButton>(key('package-install-$_name')).onTap,
-        isNull,
+        canRun('package-install-$_name'),
+        isFalse,
         reason: 'one install at a time',
       );
       backend.lastInstall.addError('download failed, check the connection: x');
@@ -274,8 +276,8 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.widget<SButton>(key('package-install-$_name')).onTap,
-        isNotNull,
+        canRun('package-install-$_name'),
+        isTrue,
         reason: 'retry',
       );
     });

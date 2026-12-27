@@ -194,8 +194,8 @@ class CertificateProblem extends StatelessWidget {
           Text(body, style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
           const Gap(Space.md),
           Wrap(spacing: Space.xxs, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            OutlineButton(key: const ValueKey('cert-view'), label: 'View certificate', intent: const _ViewCertificateIntent()),
-            IntrinsicWidth(child: TextBtn('Trust certificate', key: const ValueKey('cert-trust'), intent: const _TrustCertificateIntent(), color: c.textSecondary)),
+            Button.secondary(key: const ValueKey('cert-view'), label: 'View certificate', intent: const _ViewCertificateIntent()),
+            IntrinsicWidth(child: Button.quiet(label: 'Trust certificate', key: const ValueKey('cert-trust'), intent: const _TrustCertificateIntent(), color: c.textSecondary)),
           ]),
         ],
       ),
@@ -262,9 +262,9 @@ class _TrustConfirm extends StatelessWidget {
             const Gap(Space.md),
             FingerprintBox(fingerprint, textKey: const ValueKey('cert-confirm-fingerprint'), copy: false),
             const Gap(Space.lg),
-            DialogButton(key: const ValueKey('confirm-ok'), label: 'Trust', color: c.accent, filled: true, intent: const _ConfirmTrustCertIntent()),
+            Button.destructive(key: const ValueKey('confirm-ok'), label: 'Trust', intent: const _ConfirmTrustCertIntent(), expand: true),
             const Gap(Space.sm),
-            const DialogButton(key: ValueKey('confirm-cancel'), label: 'Cancel', intent: DismissIntent()),
+            const Button.secondary(key: ValueKey('confirm-cancel'), label: 'Cancel', intent: DismissIntent(), expand: true),
           ],
         ),
       ),
@@ -331,7 +331,7 @@ class _FingerprintBoxState extends State<FingerprintBox> {
           ),
           if (widget.copy) ...[
             const Gap(Space.sm),
-            TextBtn(_copied ? 'Copied' : 'Copy', key: const ValueKey('cert-copy'), intent: const _CopyFingerprintIntent(), color: c.textSecondary),
+            Button.quiet(label: _copied ? 'Copied' : 'Copy', key: const ValueKey('cert-copy'), intent: const _CopyFingerprintIntent(), color: c.textSecondary),
           ],
         ]),
       ),
@@ -483,14 +483,13 @@ class _CertificateViewState extends State<CertificateView> {
           const Gap(Space.xl),
           Row(children: [
             if (trusted && w.onRevoke != null)
-              const OutlineButton(
+              const Button.danger(
                 key: ValueKey('cert-revoke'),
                 label: 'Revoke trust',
-                danger: true,
                 intent: _RevokeTrustIntent(),
               )
             else if (!trusted && w.onTrust != null)
-              const OutlineButton(
+              const Button.secondary(
                 key: ValueKey('cert-view-trust'),
                 label: 'Trust certificate',
                 intent: _TrustViewCertIntent(),

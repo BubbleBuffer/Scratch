@@ -108,7 +108,7 @@ class _ScratchChatPaneState extends State<ScratchChatPane> {
       decoration: BlockDecoration(
         color: c.bgPrimary,
         borderRadius: Radii.panel,
-        boxShadow: panel ? null : c.seam,
+        boxShadow: panel ? null : c.shadow,
       ),
       child: BlockClip(
         borderRadius: Radii.panel,
@@ -216,7 +216,7 @@ class _ShellState extends State<_Shell> {
           decoration: BlockDecoration(
             color: c.bgPrimary,
             borderRadius: Radii.panel,
-            boxShadow: widget.panel ? null : c.seam,
+            boxShadow: widget.panel ? null : c.shadow,
           ),
           child: BlockClip(
             borderRadius: Radii.panel,

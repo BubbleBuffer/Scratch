@@ -11,6 +11,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bb_files/testing.dart';
+import 'package:notes_app/core/files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -19,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/core/debounce.dart';
 import 'package:notes_app/core/clock.dart';
 import 'package:notes_app/src/rust/api/clock.dart' as rust_clock;
-import 'package:notes_app/core/file_dialogs.dart';
 import 'package:notes_app/core/link_previews.dart';
 import 'package:notes_app/core/models.dart';
 import 'package:notes_app/core/vault.dart';
@@ -38,9 +39,9 @@ import 'package:notes_app/state/ui_state.dart';
 import 'package:notes_app/addons/kanban/api.dart' show RunnerAssignments, RunnerScope;
 import 'package:notes_app/ui/ui.dart';
 
-import 'fake_dialogs.dart';
 
-export 'fake_dialogs.dart';
+export 'package:bb_files/testing.dart' show FakeFiles;
+export 'package:notes_app/core/files.dart';
 
 /// The host build of the bridge (Windows).
 String bridgeLibrary() {
@@ -130,7 +131,7 @@ Future<void> initCore() async {
   );
   rust_clock.setTestClock(startMs: fixedNow.millisecondsSinceEpoch);
   registerBuiltins();
-  FileDialogs.instance = FakeFileDialogs();
+  appFiles = FakeFiles();
 }
 
 /// What bookmark previews "fetch" in tests, by URL (no network).
@@ -147,7 +148,7 @@ LinkPreviews _links() => LinkPreviews(
 );
 
 /// The file dialogs of the running test ([pumpApp] installs fresh ones).
-FakeFileDialogs get dialogs => FileDialogs.instance as FakeFileDialogs;
+FakeFiles get dialogs => appFiles as FakeFiles;
 
 bool _fontsLoaded = false;
 
@@ -551,7 +552,7 @@ Future<TestVault> pumpApp(
   DateTime? now,
   RunnerAssignments? runners,
 }) async {
-  FileDialogs.instance = FakeFileDialogs();
+  appFiles = FakeFiles();
   fakeLinks.clear();
   fetchedLinks.clear();
   await tester.runAsync(loadFonts);

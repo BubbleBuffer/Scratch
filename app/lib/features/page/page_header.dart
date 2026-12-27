@@ -107,7 +107,7 @@ class _PageHeaderState extends State<PageHeader> {
                       ? Border.all(color: c.border)
                       : null,
                   borderRadius: widget.patch == null ? Radii.panel : Radii.ctl,
-                  boxShadow: c.seam,
+                  boxShadow: c.shadow,
                 ),
                 width: iconSize,
                 height: iconSize,
@@ -377,7 +377,7 @@ class _CoverState extends State<_Cover> {
                   decoration: BlockDecoration(
                     color: c.bgElevated,
                     borderRadius: BorderRadius.circular(Radii.sm),
-                    boxShadow: c.shadowSmall,
+                    boxShadow: c.shadow,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Row(

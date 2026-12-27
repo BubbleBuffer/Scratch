@@ -371,7 +371,7 @@ class MobilePageHistoryState extends State<MobilePageHistoryScreen>
                             excluding: _leaving,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                boxShadow: context.colors.stack,
+                                boxShadow: context.colors.shadowStack,
                               ),
                               child: MobilePageEntryScope(
                                 entry: entry,

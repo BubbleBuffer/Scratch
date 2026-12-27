@@ -31,6 +31,15 @@ DbIco layoutIcon(ViewKind k) => viewRegistry.of(k)?.icon ?? switch (k) {
       ViewKind.timeline => DbIco.timeline,
     };
 
+/// A view's name field with its layout's icon in front. [Field.leading] takes
+/// only the kit's own icons, and most layouts are drawn here.
+Widget _nameRow(BuildContext context, ViewKind kind, Widget field) => Row(children: [
+      const Gap(Space.sm),
+      DbIcon(layoutIcon(kind), color: context.colors.iconSecondary),
+      const Gap(Space.md),
+      Expanded(child: field),
+    ]);
+
 const _layoutOrder = [ViewKind.table, ViewKind.board, ViewKind.timeline, ViewKind.calendar, ViewKind.list, ViewKind.gallery];
 
 const _layoutHelp = {
@@ -171,11 +180,14 @@ Future<void> showViewMenu(BuildContext anchor, DbController ctl, ViewDef v) {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.only(bottom: Space.xxs),
-          child: MenuField(
-            key: const ValueKey('view-name'),
-            controller: name,
-            leading: DbIcon(layoutIcon(v.kind), size: IconSize.sm.px, color: ctx.colors.iconSecondary),
-            onSubmitted: (_) => Navigator.of(ctx).pop(),
+          child: _nameRow(
+            ctx,
+            v.kind,
+            Field(
+              key: const ValueKey('view-name'),
+              controller: name,
+              onSubmitted: (_) => Navigator.of(ctx).pop(),
+            ),
           ),
         ),
         const MenuHeader('Layout'),
@@ -365,10 +377,10 @@ class _ViewSettingsState extends State<ViewSettings> {
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: Space.xxs),
-        child: MenuField(
-          key: const ValueKey('settings-name'),
-          controller: _name,
-          leading: DbIcon(layoutIcon(v.kind), size: IconSize.sm.px, color: context.colors.iconSecondary),
+        child: _nameRow(
+          context,
+          v.kind,
+          Field(key: const ValueKey('settings-name'), controller: _name),
         ),
       ),
       dbItem(context, 'Layout', layoutIcon(v.kind),
@@ -454,13 +466,13 @@ class _ViewSettingsState extends State<ViewSettings> {
         key: ValueKey('vis-prop-${d?.name ?? 'Name'}'),
         trailing: d == null
             ? null
-            : DbIconBtn(visible ? DbIco.eye : DbIco.eyeOff,
+            : Button.icon(visible ? Ico.eye : Ico.eyeOff,
                 key: ValueKey('toggle-${d.name}'),
                 size: ControlSize.xs,
                 color: visible ? c.iconSecondary : c.iconTertiary,
-                label: visible ? 'Hide' : 'Show',
-                onTap: () => store.updateView(v.copyWith(
-                    visibleProps: visible ? ([...v.visibleProps]..remove(d.key)) : [...v.visibleProps, d.key]))),
+                semanticLabel: visible ? 'Hide' : 'Show',
+                intent: Run(() => store.updateView(v.copyWith(
+                    visibleProps: visible ? ([...v.visibleProps]..remove(d.key)) : [...v.visibleProps, d.key])))),
         intent: _PropertyRowIntent(d?.key ?? BuiltinKeys.title),
       );
       if (index == null) return item;

@@ -281,8 +281,8 @@ class _CodeDisclosureState extends State<CodeDisclosure> {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: TextBtn(
-            _code ? 'Hide code' : 'Show code',
+          child: Button.quiet(
+            label: _code ? 'Hide code' : 'Show code',
             key: ValueKey('agent-work-${widget.id}-code'),
             size: ControlSize.sm,
             intent: const _ToggleCodeIntent(),

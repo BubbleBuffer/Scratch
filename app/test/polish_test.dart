@@ -10,7 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notes_app/core/file_dialogs.dart';
+import 'package:bb_files/bb_files.dart';
 import 'package:notes_app/core/link_previews.dart';
 import 'package:notes_app/editor/rich_controller.dart';
 import 'package:notes_app/editor/block_pickers.dart';
@@ -80,7 +80,7 @@ void main() {
       await settle(tester);
       await tester.tap(key('import-choose'));
       await settleUntil(tester, () => resultOf(tester, 'import-result').startsWith('Imported'));
-      expect(dialogs.calls, ['folder']);
+      expect(dialogs.calls, ['pickFolder']);
       expect(resultOf(tester, 'import-result'), startsWith('Imported 1 page'));
       expect(tester.widget<EditableText>(find.descendant(of: key('import-path'), matching: find.byType(EditableText)).first).controller.text,
           dir.path);
@@ -88,16 +88,16 @@ void main() {
 
     appTest('import: without folders (Android) Choose picks Markdown files', (tester) async {
       await pumpApp(tester, mobile: true);
-      FileDialogs.instance = FakeFileDialogs(folders: false)
-        ..files = [
-          pickedBytes('One.md', utf8.encode('# One\n\nFirst.\n')),
-          pickedBytes('Two.md', utf8.encode('Second.\n')),
+      appFiles = FakeFiles(hasFolders: false)
+        ..picked = [
+          PickedFile.bytes('One.md', utf8.encode('# One\n\nFirst.\n')),
+          PickedFile.bytes('Two.md', utf8.encode('Second.\n')),
         ];
       showImport(homeContext(tester));
       await settle(tester);
       await tester.tap(key('import-choose'));
       await settleUntil(tester, () => resultOf(tester, 'import-result').startsWith('Imported'));
-      expect(dialogs.calls, ['files']);
+      expect(dialogs.calls, ['pickMany']);
       expect(resultOf(tester, 'import-result'), startsWith('Imported 2 pages'));
     });
 
@@ -105,17 +105,17 @@ void main() {
       final s = await pumpApp(tester, mobile: false);
       final dir = tempDir('notes_export_');
       final path = join(dir.path, 'garden.md');
-      dialogs.savePath = path;
+      dialogs.saveAs = SavedFile(path: path);
       showExport(homeContext(tester), s.pages['Garden plan']!);
       await settle(tester);
       await tester.tap(key('export-choose'));
       await settleUntil(tester, () => resultOf(tester, 'export-result').startsWith('Exported'));
-      expect(dialogs.calls, ['save:Garden plan.md']);
+      expect(dialogs.calls, ['save Garden plan.md']);
       final expected = await core(tester, (v) => pageToMarkdown(v, s.pages['Garden plan']!));
-      expect(File(path).readAsStringSync(), expected);
+      expect(utf8.decode(dialogs.saved['Garden plan.md']!), expected);
       expect(resultOf(tester, 'export-result'), 'Exported to $path');
       // Cancelling changes nothing.
-      dialogs.savePath = null;
+      dialogs.saveAs = null;
       await tester.tap(key('export-choose'));
       await settle(tester);
       expect(resultOf(tester, 'export-result'), 'Exported to $path');
@@ -125,7 +125,7 @@ void main() {
       final s = await pumpApp(tester, mobile: false);
       final dir = tempDir('notes_attach_');
       final file = File(join(dir.path, 'notes.txt'))..writeAsStringSync('hello');
-      dialogs.files = [PickedFile('notes.txt', path: file.path)];
+      dialogs.picked = [PickedFile.bytes('notes.txt', file.readAsBytesSync(), path: file.path)];
       final picked = pickAttachment(homeContext(tester), const Rect.fromLTWH(400, 200, 10, 10), image: false);
       await settle(tester);
       expect(key('attachment-picker'), findsOneWidget);
@@ -138,7 +138,7 @@ void main() {
       expect(info.size.toInt(), 5);
 
       // A cover from bytes only.
-      dialogs.files = [pickedBytes('sky.png', List.filled(64, 1))];
+      dialogs.picked = [PickedFile.bytes('sky.png', Uint8List.fromList(List.filled(64, 1)))];
       final cover = showCoverPicker(homeContext(tester),
           pageId: s.pages['Garden plan']!, anchor: const Rect.fromLTWH(400, 200, 10, 10));
       await settle(tester);
@@ -148,7 +148,7 @@ void main() {
       final cid = await cover;
       final cinfo = await core(tester, (v) => v.run((x) => x.attachmentInfo(id: cid!)));
       expect(cinfo.name, 'sky.png');
-      expect(dialogs.calls, ['files', 'files']);
+      expect(dialogs.calls, ['pick', 'pick']);
     });
 
     appTest('settings: Choose picks the vault folder', (tester) async {
@@ -159,7 +159,7 @@ void main() {
       await tapAndSettle(tester, key('settings-nav-storage'));
       await tapAndSettle(tester, key('vault-open-another'));
       await tapAndSettle(tester, key('vault-choose'));
-      expect(dialogs.calls, ['folder']);
+      expect(dialogs.calls, ['pickFolder']);
       expect(find.textContaining('Scratch opens ${dir.path} the next time it starts.'), findsOneWidget);
     });
   });

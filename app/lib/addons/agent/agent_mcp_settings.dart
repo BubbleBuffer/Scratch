@@ -94,11 +94,11 @@ class _McpServersSettingsState extends State<McpServersSettings> {
     final note = _mcp.serverStates == null && servers.isNotEmpty
         ? 'Their state shows while the agent runs on this computer.'
         : null;
-    Widget add() => SButton(
-      'Add server',
+    Widget add() => Button.secondary(
+      label: 'Add server',
       key: const ValueKey('agent-mcp-add'),
-      icon: Sx.plus,
-      onTap: () => _mcp.edit(null),
+      icon: Ico.plus,
+      intent: Run(() => _mcp.edit(null)),
     );
     final body = !everything
         ? null
@@ -193,18 +193,18 @@ class _McpServersSettingsState extends State<McpServersSettings> {
             onChanged: (on) => _mcp.setEnabled(name, on),
           ),
           const Gap(Space.xxs),
-          SIconButton(
-            Sx.pencil,
+          Button.icon(
+            Ico.pencil,
             key: ValueKey('agent-mcp-edit-$name'),
-            label: 'Edit $name',
-            onTap: () => _mcp.edit(name),
+            semanticLabel: 'Edit $name',
+            intent: Run(() => _mcp.edit(name)),
           ),
-          SIconButton(
-            Sx.trash,
+          Button.icon(
+            Ico.trash,
             key: ValueKey('agent-mcp-remove-$name'),
-            label: 'Remove $name',
-            danger: true,
-            onTap: () => _confirmRemove(name),
+            semanticLabel: 'Remove $name',
+            color: context.colors.dangerText,
+            intent: Run(() => _confirmRemove(name)),
           ),
         ],
       ),
@@ -216,21 +216,20 @@ class _McpServersSettingsState extends State<McpServersSettings> {
       key: const ValueKey('agent-mcp-editor'),
       title: _mcp.original == null ? 'Add an MCP server' : 'Edit $_mcp.original',
       actions: [
-        SButton(
-          'Cancel',
+        Button.quiet(
+          label: 'Cancel',
           key: const ValueKey('agent-mcp-cancel'),
-          kind: SButtonKind.quiet,
-          onTap: _mcp.close,
+          intent: Run(_mcp.close),
         ),
-        SButton(
-          _mcp.original == null ? 'Add server' : 'Save',
+        Button.primary(
+          label: _mcp.original == null ? 'Add server' : 'Save',
           key: const ValueKey('agent-mcp-save'),
-          kind: SButtonKind.primary,
-          onTap: _mcp.save,
+          intent: Run(_mcp.save),
         ),
       ],
       children: [
-        SField(
+        const Gap(Space.md),
+        SLabelled(
           label: 'How it runs',
           child: Align(
             alignment: Alignment.centerLeft,
@@ -247,62 +246,65 @@ class _McpServersSettingsState extends State<McpServersSettings> {
             ),
           ),
         ),
-        SField(
+        const Gap(Space.md),
+        Field(
           label: 'Name',
-          child: STextField(
-            fieldKey: const ValueKey('agent-mcp-name'),
-            controller: _mcp.name,
-            placeholder: 'filesystem',
-            autofocus: true,
-          ),
+          fieldKey: const ValueKey('agent-mcp-name'),
+          controller: _mcp.name,
+          placeholder: 'filesystem',
+          autofocus: true,
         ),
         if (_mcp.isUrl) ...[
-          SField(
+          const Gap(Space.md),
+          Field(
             label: 'URL',
-            child: STextField(
-              fieldKey: const ValueKey('agent-mcp-url'),
-              controller: _mcp.url,
-              placeholder: 'https://example.com/mcp',
-              mono: true,
-            ),
+            fieldKey: const ValueKey('agent-mcp-url'),
+            controller: _mcp.url,
+            placeholder: 'https://example.com/mcp',
+            mono: true,
           ),
-          SField(
+          const Gap(Space.md),
+          Field(
             label: 'Headers, Header=ENV_VAR per line (optional)',
             hint:
                 'Each value is read from that environment variable on this computer. Its name ends in _API_KEY, _KEY or _TOKEN.',
-            child: _LinesField(
-              key: const ValueKey('agent-mcp-headers'),
-              controller: _mcp.headers,
-              placeholder: 'Authorization=EXAMPLE_TOKEN',
-            ),
+            key: const ValueKey('agent-mcp-headers'),
+            controller: _mcp.headers,
+            placeholder: 'Authorization=EXAMPLE_TOKEN',
+            mono: true,
+            minLines: 2,
+            maxLines: 8,
           ),
         ] else ...[
-          SField(
+          const Gap(Space.md),
+          Field(
             label: 'Command',
-            child: STextField(
-              fieldKey: const ValueKey('agent-mcp-command'),
-              controller: _mcp.command,
-              placeholder: 'npx',
-              mono: true,
-            ),
+            fieldKey: const ValueKey('agent-mcp-command'),
+            controller: _mcp.command,
+            placeholder: 'npx',
+            mono: true,
           ),
-          SField(
+          const Gap(Space.md),
+          Field(
             label: 'Arguments, one per line',
-            child: _LinesField(
-              key: const ValueKey('agent-mcp-args'),
-              controller: _mcp.args,
-              placeholder: '-y\n@example/mcp-server',
-            ),
+            key: const ValueKey('agent-mcp-args'),
+            controller: _mcp.args,
+            placeholder: '-y\n@example/mcp-server',
+            mono: true,
+            minLines: 2,
+            maxLines: 8,
           ),
-          SField(
+          const Gap(Space.md),
+          Field(
             label: 'Environment variables, KEY=value per line (optional)',
             hint:
                 'Copy these from the server’s setup instructions. They usually give a command such as npx -y @org/server.',
-            child: _LinesField(
-              key: const ValueKey('agent-mcp-env'),
-              controller: _mcp.env,
-              placeholder: 'EXAMPLE_ROOT=/path',
-            ),
+            key: const ValueKey('agent-mcp-env'),
+            controller: _mcp.env,
+            placeholder: 'EXAMPLE_ROOT=/path',
+            mono: true,
+            minLines: 2,
+            maxLines: 8,
           ),
         ],
         if (_mcp.editorError != null)
@@ -312,93 +314,6 @@ class _McpServersSettingsState extends State<McpServersSettings> {
             textKey: const ValueKey('agent-mcp-editor-error'),
           ),
       ],
-    );
-  }
-}
-
-/// A bordered multi-line monospace field, like [SettingsField].
-class _LinesField extends StatefulWidget {
-  const _LinesField({
-    super.key,
-    required this.controller,
-    required this.placeholder,
-  });
-  final TextEditingController controller;
-  final String placeholder;
-
-  @override
-  State<_LinesField> createState() => _LinesFieldState();
-}
-
-class _LinesFieldState extends State<_LinesField> {
-  final _focus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_changed);
-  }
-
-  @override
-  void didUpdateWidget(_LinesField old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.controller, widget.controller)) {
-      old.controller.removeListener(_changed);
-      widget.controller.addListener(_changed);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_changed);
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _changed() => setState(() {});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final style = ts(
-      context.type.code,
-      c.textPrimary,
-      mono: true,
-    );
-    return GestureDetector(
-      onTap: _focus.requestFocus,
-      child: FieldFrame(
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-        child: Stack(
-          children: [
-            if (widget.controller.text.isEmpty)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Text(
-                    widget.placeholder,
-                    style: style.copyWith(color: c.textTertiary),
-                  ),
-                ),
-              ),
-            SelectionToolbarHost(builder: (context, onSelectionChanged, showHandles) => EditableText(
-              controller: widget.controller,
-              focusNode: _focus,
-              style: style,
-              cursorColor: c.textPrimary,
-              backgroundCursorColor: c.textTertiary,
-              selectionColor: c.textSelection,
-              cursorWidth: 1.5,
-              minLines: 2,
-              maxLines: 8,
-              keyboardType: TextInputType.multiline,
-              selectionControls: selectionControlsFor(context),
-              contextMenuBuilder: contextMenuFor(context),
-              showSelectionHandles: showHandles,
-              onSelectionChanged: onSelectionChanged,
-            )),
-          ],
-        ),
-      ),
     );
   }
 }

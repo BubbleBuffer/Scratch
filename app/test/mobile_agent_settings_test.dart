@@ -140,7 +140,7 @@ void main() {
       expect(
         intentHandler(
           tester.element(newChat),
-          tester.widget<IconBtn>(newChat).intent,
+          tester.widget<Button>(newChat).intent,
         ),
         isNull,
       );

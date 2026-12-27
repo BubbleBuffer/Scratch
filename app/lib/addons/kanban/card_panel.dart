@@ -147,7 +147,7 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
                 if (!widget.sheet)
                   const Align(
                     alignment: Alignment.centerRight,
-                    child: IconBtn(
+                    child: Button.icon(
                       Ico.close,
                       key: ValueKey('kanban-panel-close'),
                       semanticLabel: 'Close',
@@ -220,7 +220,7 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
                         ? const SizedBox.shrink()
                         : KeyedSubtree(
                             key: _assignKey,
-                            child: const PrimaryButton(
+                            child: const Button.primary(
                               key: ValueKey('kanban-panel-assign'),
                               label: 'Assign to Agent',
                               icon: Ico.sendHorizontal,
@@ -243,7 +243,7 @@ class _KanbanCardPanelState extends State<KanbanCardPanel> {
                     ),
                   ),
                 const Gap(Space.sm),
-                const SecondaryButton(
+                const Button.secondary(
                   key: ValueKey('kanban-panel-open-note'),
                   label: 'Open note',
                   intent: _OpenNoteIntent(),
@@ -330,22 +330,18 @@ class _RunActionsState extends State<_RunActions> {
         ),
       );
       children.add(
-        InputBox(
-          child: PlainField(
-            key: const ValueKey('kanban-panel-reply'),
-            controller: _reply,
-            focusNode: _replyFocus,
-            style: ts(context.type.ui, c.textPrimary),
-            placeholder: 'Reply',
-            textInputAction: TextInputAction.done,
-            onSubmitted: _answer,
-          ),
+        Field(
+          fieldKey: const ValueKey('kanban-panel-reply'),
+          controller: _reply,
+          focusNode: _replyFocus,
+          placeholder: 'Reply',
+          onSubmitted: _answer,
         ),
       );
     }
     if (state == AssignState.review && widget.onAccept != null) {
       children.add(
-        const PrimaryButton(
+        const Button.primary(
           key: ValueKey('kanban-panel-accept'),
           label: 'Accept',
           intent: _AcceptRunIntent(),
@@ -354,7 +350,7 @@ class _RunActionsState extends State<_RunActions> {
     }
     if (state == AssignState.stalled && widget.onMarkFailed != null) {
       children.add(
-        const SecondaryButton(
+        const Button.secondary(
           key: ValueKey('kanban-panel-mark-failed'),
           label: 'Mark failed',
           intent: _MarkFailedIntent(),
@@ -363,22 +359,18 @@ class _RunActionsState extends State<_RunActions> {
     }
     if (state == AssignState.running && widget.onAddStep != null) {
       children.add(
-        InputBox(
-          child: PlainField(
-            key: const ValueKey('kanban-panel-add-step'),
-            controller: _step,
-            focusNode: _stepFocus,
-            style: ts(context.type.ui, c.textPrimary),
-            placeholder: 'Add step',
-            textInputAction: TextInputAction.done,
-            onSubmitted: _add,
-          ),
+        Field(
+          fieldKey: const ValueKey('kanban-panel-add-step'),
+          controller: _step,
+          focusNode: _stepFocus,
+          placeholder: 'Add step',
+          onSubmitted: _add,
         ),
       );
     }
     if (widget.hasSession && widget.onOpenSession != null) {
       children.add(
-        const SecondaryButton(
+        const Button.secondary(
           key: ValueKey('kanban-panel-open-session'),
           label: 'Open session',
           intent: _OpenSessionIntent(),

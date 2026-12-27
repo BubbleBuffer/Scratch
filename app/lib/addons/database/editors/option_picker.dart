@@ -147,7 +147,7 @@ class _OptionPickerState extends State<OptionPicker> {
                 const Gap(Space.xxs),
                 Expanded(child: Align(alignment: Alignment.centerLeft, child: Pill(o.name, color: o.color, status: status,
                     group: status ? statusGroupOf(def, o.id) : null))),
-                IconBtn(Ico.more,
+                Button.icon(Ico.more,
                     key: ValueKey('opt-more-${o.name}'),
                     size: ControlSize.xs,
                     glyph: IconSize.sm,
@@ -299,7 +299,7 @@ class _OptionEditorState extends State<OptionEditor> {
         }),
       },
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MenuField(key: const ValueKey('option-name'), controller: _name, onSubmitted: (_) => _done()),
+        Field(key: const ValueKey('option-name'), controller: _name, onSubmitted: (_) => _done()),
         const Gap(Space.xxs),
         dbItem(context, 'Delete', null,
             key: const ValueKey('option-delete'),

@@ -140,7 +140,7 @@ class _RelationPickerState extends State<_RelationPicker> {
         _ToggleRelationIntent: IntentAction<_ToggleRelationIntent>((i, _) => _toggle(i.id)),
       },
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MenuField(
+        Field(
           key: const ValueKey('relation-search'),
           placeholder: 'Link or create a page…',
           autofocus: !context.touch,

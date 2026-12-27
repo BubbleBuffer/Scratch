@@ -260,8 +260,8 @@ class _SharePopupState extends State<SharePopup> {
   }
 
   Widget _copyButton(BuildContext context, String key, Intent intent) =>
-      TextBtn(
-        _copiedKey == key ? 'Copied' : 'Copy',
+      Button.quiet(
+        label: _copiedKey == key ? 'Copied' : 'Copy',
         key: ValueKey(
           key == _createdCopyKey ? 'share-url-copy' : 'share-copy-$key',
         ),
@@ -362,7 +362,7 @@ class _SharePopupState extends State<SharePopup> {
                   ? 'Always shows the latest version.'
                   : 'A copy of the page as it is now.',
             ),
-            PrimaryButton(
+            Button.primary(
               key: const ValueKey('share-create'),
               label: _busy ? 'Creating…' : 'Create link',
               size: ControlSize.lg,
@@ -527,15 +527,15 @@ class ShareLinkRow extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextBtn(
-                    'Cancel',
+                  Button.quiet(
+                    label: 'Cancel',
                     key: ValueKey('share-cancel-${s.id}'),
                     color: c.textSecondary,
                     intent: const _CancelRevokeShareIntent(),
                   ),
                   const Gap(Space.sm),
-                  TextBtn(
-                    'Revoke',
+                  Button.quiet(
+                    label: 'Revoke',
                     key: ValueKey('share-revoke-confirm-${s.id}'),
                     color: c.inlineCodeText,
                     intent: const _RevokeShareIntent(),
@@ -576,22 +576,22 @@ class ShareLinkRow extends StatelessWidget {
           // A disabled Open note is faded, so it reads as off in both themes.
           Opacity(
             opacity: onOpen == null ? Alpha.wash : 1,
-            child: TextBtn(
-              'Open note',
+            child: Button.quiet(
+              label: 'Open note',
               key: ValueKey('share-open-${s.id}'),
               color: c.textSecondary,
               intent: const _OpenShareNoteIntent(),
             ),
           ),
-        TextBtn(
-          copied ? 'Copied' : 'Copy',
+        Button.quiet(
+          label: copied ? 'Copied' : 'Copy',
           key: ValueKey('share-copy-${s.id}'),
           color: c.textSecondary,
           intent: const _CopyShareIntent(),
         ),
         const Gap(Space.sm),
-        TextBtn(
-          'Revoke',
+        Button.quiet(
+          label: 'Revoke',
           key: ValueKey('share-revoke-${s.id}'),
           color: c.inlineCodeText,
           intent: const _AskRevokeShareIntent(),
@@ -662,7 +662,7 @@ class _SegmentHalf extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ts(context.type.ui, selected ? c.accentInk : c.textSecondary, weight: Weight.strong),
+              style: ts(context.type.ui, selected ? c.onAccent : c.textSecondary, weight: Weight.strong),
             ),
           ),
         ),

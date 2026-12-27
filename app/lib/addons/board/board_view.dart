@@ -328,18 +328,18 @@ class _BoardViewState extends State<BoardView> {
             runSpacing: Space.xs,
             children: [
               for (final d in cands)
-                ChipBtn(
+                Button.quiet(
                   key: ValueKey('board-group-${d.name}'),
                   label: d.name,
-                  icon: propIcon(d),
-                  onTap: () =>
-                      a.store.updateView(a.view.copyWith(groupBy: d.key)),
+                  icon: propIcon(d).kit,
+                  intent: Run(() =>
+                      a.store.updateView(a.view.copyWith(groupBy: d.key))),
                 ),
-              ChipBtn(
+              Button.quiet(
                 key: const ValueKey('board-group-new'),
                 label: 'New status property',
-                icon: DbIco.status,
-                onTap: () async {
+                icon: Ico.status,
+                intent: Run(() async {
                   final k = await a.store.addProperty(
                     PropKind.status,
                     name: 'Status',
@@ -349,7 +349,7 @@ class _BoardViewState extends State<BoardView> {
                   if (v != null) {
                     await a.store.updateView(v.copyWith(groupBy: k));
                   }
-                },
+                }),
               ),
             ],
           ),

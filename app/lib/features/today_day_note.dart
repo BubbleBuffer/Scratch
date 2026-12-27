@@ -272,8 +272,8 @@ class _DayNoteState extends State<_DayNote> {
                   ),
                 ),
                 if (page != null)
-                  TextBtn(
-                    'Open full page',
+                  Button.quiet(
+                    label: 'Open full page',
                     key: const ValueKey('today-note-open-page'),
                     color: c.textSecondary,
                     intent: const _OpenDayNoteIntent(),
@@ -311,8 +311,8 @@ class _DayNoteState extends State<_DayNote> {
             if (_failed)
               const Align(
                 alignment: Alignment.centerLeft,
-                child: TextBtn(
-                  'Retry',
+                child: Button.quiet(
+                  label: 'Retry',
                   key: ValueKey('today-note-retry'),
                   intent: _RetryDayNoteIntent(),
                 ),

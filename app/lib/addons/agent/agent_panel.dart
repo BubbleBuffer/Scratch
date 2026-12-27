@@ -229,7 +229,7 @@ class AgentPanelToggle extends StatelessWidget {
               (_, ctx) => unawaited(toggleAgentPanel(ctx)),
             ),
           },
-          child: IconBtn(
+          child: Button.icon(
             Ico.sparkles,
             key: const ValueKey('agent-panel-toggle'),
             size: mobile ? ControlSize.xl : ControlSize.sm,
@@ -361,13 +361,13 @@ class AgentPanel extends StatelessWidget {
                             ),
                           ),
                         ),
-                        IconBtn(
+                        Button.icon(
                           Ico.duplicate,
                           key: const ValueKey('agent-panel-full'),
                           semanticLabel: 'Open full agent',
                           intent: const _OpenFullAgentIntent(),
                         ),
-                        IconBtn(
+                        Button.icon(
                           Ico.close,
                           key: const ValueKey('agent-panel-close'),
                           semanticLabel: 'Close agent panel',
@@ -485,8 +485,8 @@ class _MobileAgentNoticeState extends State<_MobileAgentNotice> {
                   style: ts(context.type.ui, context.colors.textPrimary),
                 ),
               ),
-              TextBtn(
-                'Open',
+              Button.quiet(
+                label: 'Open',
                 key: const ValueKey('agent-page-notice-open'),
                 intent: const _OpenMobileAgentPageIntent(),
               ),

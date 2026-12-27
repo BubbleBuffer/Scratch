@@ -13,7 +13,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../ui/ui.dart';
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import 'agent_runner_settings.dart';
 import 'agent_store.dart';
 import 'host_relay_status.dart' show showMcpServers;
@@ -274,7 +274,7 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
     stack: true,
     control: SizedBox(
       width: double.infinity,
-      child: STextField(
+      child: Field(
         fieldKey: ValueKey(key),
         controller: ctl,
         mono: true,
@@ -285,9 +285,7 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
   );
 
   Future<void> _pickFolder() async {
-    final path = await FileDialogs.instance.pickFolder(
-      title: 'Add a project folder',
-    );
+    final path = await appFiles.pickFolder!(confirm: 'Add');
     if (path == null || !mounted) return;
     _projectPath.text = path;
     if (_projectName.text.trim().isEmpty) {
@@ -352,11 +350,11 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
               ? null
               : SListFoot(
                   children: [
-                    SButton(
-                      'Add project',
+                    Button.secondary(
+                      label: 'Add project',
                       key: const ValueKey('agent-project-add'),
-                      icon: Sx.plus,
-                      onTap: () => setState(() => _adding = true),
+                      icon: Ico.plus,
+                      intent: Run(() => setState(() => _adding = true)),
                     ),
                     if (only)
                       Text(
@@ -375,7 +373,7 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: STextField(
+                              child: Field(
                                 fieldKey: const ValueKey(
                                   'agent-project-rename-field',
                                 ),
@@ -385,18 +383,16 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
                               ),
                             ),
                             const Gap(Space.sm),
-                            SButton(
-                              'Cancel',
-                              kind: SButtonKind.quiet,
-                              onTap: () => setState(() => _renaming = null),
+                            Button.quiet(
+                              label: 'Cancel',
+                              intent: Run(() => setState(() => _renaming = null)),
                             ),
-                            SButton(
-                              'Save',
+                            Button.primary(
+                              label: 'Save',
                               key: const ValueKey('agent-project-rename-save'),
-                              kind: SButtonKind.primary,
-                              onTap: _saving
+                              intent: Run(_saving
                                   ? null
-                                  : () => _renameProject(project.id),
+                                  : () => _renameProject(project.id)),
                             ),
                           ],
                         ),
@@ -407,24 +403,24 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
                         sub: project.path,
                         subMono: true,
                         trailing: [
-                          SIconButton(
-                            Sx.pencil,
+                          Button.icon(
+                            Ico.pencil,
                             key: ValueKey('agent-project-rename-${project.id}'),
-                            label: 'Rename ${project.name}',
-                            onTap: () => setState(() {
+                            semanticLabel: 'Rename ${project.name}',
+                            intent: Run(() => setState(() {
                               _renaming = project.id;
                               _rename.text = project.name;
-                            }),
+                            })),
                           ),
                           if (!only)
-                            SIconButton(
-                              Sx.trash,
+                            Button.icon(
+                              Ico.trash,
                               key: ValueKey(
                                 'agent-project-remove-${project.id}',
                               ),
-                              label: 'Remove ${project.name}',
-                              danger: true,
-                              onTap: () => _removeProject(project),
+                              semanticLabel: 'Remove ${project.name}',
+                              color: context.colors.dangerText,
+                              intent: Run(() => _removeProject(project)),
                             ),
                         ],
                       ),
@@ -435,51 +431,48 @@ class _AgentSettingsSectionState extends State<AgentSettingsSection> {
           SEditor(
             title: 'Add a project',
             actions: [
-              SButton(
-                'Cancel',
-                kind: SButtonKind.quiet,
-                onTap: () => setState(() => _adding = false),
+              Button.quiet(
+                label: 'Cancel',
+                intent: Run(() => setState(() => _adding = false)),
               ),
-              SButton(
-                'Add project',
+              Button.primary(
+                label: 'Add project',
                 key: const ValueKey('agent-project-add-save'),
-                kind: SButtonKind.primary,
-                onTap: _saving ? null : _addProject,
+                intent: Run(_saving ? null : _addProject),
               ),
             ],
             children: [
-              SField(
-                label: 'Folder',
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: STextField(
-                        fieldKey: const ValueKey('agent-project-path'),
-                        controller: _projectPath,
-                        placeholder: 'Folder path',
-                        mono: true,
-                      ),
+              const Gap(Space.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Field(
+                      label: 'Folder',
+                      fieldKey: const ValueKey('agent-project-path'),
+                      controller: _projectPath,
+                      placeholder: 'Folder path',
+                      mono: true,
                     ),
-                    if (FileDialogs.instance.folders) ...[
-                      const Gap(Space.sm),
-                      SButton(
-                        'Browse…',
-                        key: const ValueKey('agent-project-browse'),
-                        icon: Sx.folder,
-                        onTap: _pickFolder,
-                      ),
-                    ],
+                  ),
+                  if (appFiles.pickFolder != null) ...[
+                    const Gap(Space.sm),
+                    Button.secondary(
+                      label: 'Browse…',
+                      key: const ValueKey('agent-project-browse'),
+                      icon: Ico.folder,
+                      intent: Run(_pickFolder),
+                    ),
                   ],
-                ),
+                ],
               ),
-              SField(
+              const Gap(Space.md),
+              Field(
                 label: 'Name',
                 hint: 'Filled in from the folder name when you browse.',
-                child: STextField(
-                  fieldKey: const ValueKey('agent-project-name'),
-                  controller: _projectName,
-                  placeholder: 'Project name',
-                ),
+                fieldKey: const ValueKey('agent-project-name'),
+                controller: _projectName,
+                placeholder: 'Project name',
               ),
             ],
           ),

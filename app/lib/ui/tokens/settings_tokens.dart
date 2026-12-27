@@ -41,12 +41,8 @@ abstract final class SettingsSize {
   /// The help "i" button, with a pointer and by touch.
   static const double helpButton = 22, helpButtonTouch = 28;
 
-  /// A button and a select's least height, with a pointer and by touch; a
-  /// field's.
+  /// A select's least height, with a pointer and by touch; a copy line's.
   static const double control = 34, controlTouch = 40, field = 36;
-
-  /// An icon button, with a pointer and by touch.
-  static const double iconButton = 32, iconButtonTouch = 40;
 
   /// A select's least width.
   static const double select = 180;

@@ -34,10 +34,10 @@ abstract final class CalendarScreen {
   static const double quickTaskWidth = 460, quickTaskHeight = 680;
 
   /// A task note's header: its tallest by touch and with a pointer.
-  static const double noteHeaderTouch = 280, noteHeader = 340;
+  static const double noteHeaderTouch = 316, noteHeader = 350;
 
   /// The date jump's day row and its field.
-  static const double jumpDay = 34, jumpField = 40;
+  static const double jumpDay = 34;
 }
 
 /// The continuous months.

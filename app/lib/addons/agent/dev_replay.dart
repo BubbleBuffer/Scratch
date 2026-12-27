@@ -4,9 +4,10 @@ import 'navigation.dart';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bb_files/bb_files.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../core/file_dialogs.dart';
+import '../../core/files.dart';
 import '../../state/app_state.dart';
 import '../../src/rust/api/agent.dart';
 import '../../ui/ui.dart';
@@ -171,16 +172,17 @@ class ReplayPlayback extends ChangeNotifier {
 Future<void> showReplayCommand(BuildContext context) async {
   if (!devReplayEnabled) return;
   final store = AgentStore.of(context.app);
-  final files = await FileDialogs.instance.pickFiles(
-    title: 'Replay chat live',
-    extensions: const ['sqlite'],
+  final file = await appFiles.pick(
+    kinds: const [
+      FileKind('Chat replay', ['sqlite']),
+    ],
+    confirm: 'Replay',
   );
-  if (!context.mounted || files.isEmpty) return;
-  final path = files.first.path;
-  if (path == null) return;
+  final path = file?.path;
+  if (!context.mounted || path == null) return;
   final delay = await showPickerSheet<int>(
     context,
-    (_) => _ReplaySpeedPicker(name: files.first.name),
+    (_) => _ReplaySpeedPicker(name: file!.name),
     desktopWidth: 440,
   );
   if (delay == null || !context.mounted) return;
@@ -236,30 +238,20 @@ class _ReplaySpeedPickerState extends State<_ReplaySpeedPicker> {
               style: ts(context.type.ui, context.colors.textPrimary),
             ),
             const Gap(Space.md),
-            Text(
-              'Delay in milliseconds',
-              style: ts(context.type.ui, context.colors.textSecondary),
-            ),
-            const Gap(Space.xs),
-            InputBox(
-              child: PlainField(
-                key: const ValueKey('replay-delay'),
-                controller: _controller,
-                focusNode: _focus,
-                style: ts(context.type.ui, context.colors.textPrimary),
-                placeholder: '300',
-                onSubmitted: (_) => _start(),
-              ),
-            ),
-            const Gap(Space.sm),
-            Text(
-              _error ?? 'Each paragraph and the gap between user messages use this delay.',
-              style: ts(context.type.ui, context.colors.textSecondary),
+            Field(
+              label: 'Delay in milliseconds',
+              fieldKey: const ValueKey('replay-delay'),
+              controller: _controller,
+              focusNode: _focus,
+              placeholder: '300',
+              hint: 'Each paragraph and the gap between user messages use this delay.',
+              error: _error,
+              onSubmitted: (_) => _start(),
             ),
           ],
         ),
       ),
-      footer: PrimaryButton(
+      footer: Button.primary(
         label: 'Start replay',
         intent: const _StartReplayIntent(),
       ),
@@ -299,11 +291,11 @@ class ReplayControls extends StatelessWidget {
             ),
           ),
           if (playback.active) ...[
-            TextBtn(
-              playback.paused ? 'Resume' : 'Pause',
+            Button.quiet(
+              label: playback.paused ? 'Resume' : 'Pause',
               intent: const _ToggleReplayPauseIntent(),
             ),
-            TextBtn('Stop', intent: const _StopReplayIntent()),
+            Button.quiet(label: 'Stop', intent: const _StopReplayIntent()),
           ],
         ],
       ),

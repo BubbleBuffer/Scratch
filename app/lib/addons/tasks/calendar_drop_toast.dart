@@ -60,8 +60,8 @@ VoidCallback showCalendarDropToast(
                   ),
                   if (undo != null) ...[
                     const Gap(Space.lg),
-                    TextBtn(
-                      'Undo',
+                    Button.quiet(
+                      label: 'Undo',
                       intent: const _UndoCalendarDropIntent(),
                     ),
                   ],

@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bb_files/bb_files.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -721,7 +722,7 @@ void main() {
         });
         expect(expected.substring(expected.indexOf('\n---\n', 4) + 5), body);
 
-        dialogs.savePath = chosenPath;
+        dialogs.saveAs = SavedFile(path: chosenPath);
         await tester.tap(key('export-choose'));
         await settleUntil(
           tester,
@@ -730,8 +731,8 @@ void main() {
               (tester.widget<Text>(key('export-result')).data ?? '') ==
                   'Exported to $chosenPath',
         );
-        expect(File(chosenPath).readAsBytesSync(), utf8.encode(expected));
-        expect(dialogs.calls, contains('save:Readable.md'));
+        expect(dialogs.saved['Readable.md'], utf8.encode(expected));
+        expect(dialogs.calls, contains('save Readable.md'));
       },
     );
   });

@@ -275,13 +275,13 @@ class _AddChatReferenceBoxState extends State<AddChatReferenceBox> {
         footer: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            SecondaryButton(
+            Button.secondary(
               label: 'Cancel',
               size: ControlSize.lg,
               intent: const DismissIntent(),
             ),
             const Gap(Space.sm),
-            PrimaryButton(
+            Button.primary(
               key: const ValueKey('add-go'),
               label: 'Add',
               size: ControlSize.lg,
@@ -426,14 +426,14 @@ class _NoticeState extends State<_Notice> {
           margin: const EdgeInsets.symmetric(horizontal: Space.lg),
           padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
           decoration: BlockDecoration(
-            color: c.rail,
+            color: c.darkRail,
             borderRadius: BorderRadius.circular(Radii.lg),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
-                child: Text(widget.message, style: ts(ty.ui, c.railInk)),
+                child: Text(widget.message, style: ts(ty.ui, c.darkRailInk)),
               ),
               const Gap(Space.md),
               Hover(
@@ -443,7 +443,7 @@ class _NoticeState extends State<_Notice> {
                 padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: Space.hair),
                 child: Text(
                   'Open',
-                  style: ts(ty.ui, c.accentText, weight: Weight.strong),
+                  style: ts(ty.ui, c.accentInk, weight: Weight.strong),
                 ),
               ),
             ],

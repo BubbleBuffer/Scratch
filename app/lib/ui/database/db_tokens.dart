@@ -227,7 +227,7 @@ abstract final class Db {
   /// The longest value beside a menu row's label.
   static const menuValue = 140.0;
 
-  /// A toolbar or rule chip's corners, and its longest label.
+  /// A menu chip's corners, and its longest label.
   static const chipRadius = 14.0, chipLabel = 220.0;
 
   /// The room under a view's last row.

@@ -314,8 +314,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         placeholder: 'Search pages and chats',
                       ),
                     ),
-                    TextBtn(
-                      'Cancel',
+                    Button.quiet(
+                      label: 'Cancel',
                       key: const ValueKey('search-cancel'),
                       size: ControlSize.xl,
                       color: c.textSecondary,

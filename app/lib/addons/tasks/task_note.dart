@@ -258,7 +258,7 @@ class _TaskNoteState extends State<TaskNote> {
             style: ts(context.type.uiSmall, context.colors.textTertiary),
           ),
         ),
-        if (_error != null) TextBtn('Try again', intent: const _RetryTaskNoteIntent()),
+        if (_error != null) Button.quiet(label: 'Try again', intent: const _RetryTaskNoteIntent()),
       ],
     ),
   );

@@ -35,7 +35,7 @@ Widget textCell(CellArgs a, String s, {bool underline = false, TextAlign align =
   if (s.isEmpty) return emptyCell(a);
   final c = a.context.colors;
   var style = cellStyle(a.context, a.mode);
-  if (underline) style = style.copyWith(color: c.accentText, decoration: TextDecoration.underline, decorationColor: c.accentText);
+  if (underline) style = style.copyWith(color: c.accentInk, decoration: TextDecoration.underline, decorationColor: c.accentInk);
   final wrap = a.wrap || a.mode == CellMode.page;
   return Text(s,
       maxLines: wrap ? null : 1,

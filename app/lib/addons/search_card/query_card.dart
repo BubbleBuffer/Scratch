@@ -204,7 +204,7 @@ class _QueryCardState extends State<QueryCard> {
           color: c.bgPrimary,
           border: Border.all(color: c.border),
           borderRadius: Radii.panel,
-          boxShadow: c.seam,
+          boxShadow: c.shadow,
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -234,8 +234,8 @@ class _QueryCardState extends State<QueryCard> {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
-                    child: TextBtn(
-                      'Show $more more',
+                    child: Button.quiet(
+                      label: 'Show $more more',
                       key: ValueKey('query-more-${widget.block.node.id}'),
                       intent: const _ExpandQueryCardIntent(),
                     ),
@@ -293,7 +293,7 @@ class _QueryCardState extends State<QueryCard> {
               highlightQuery(
                 query.isEmpty ? 'Search query' : query,
                 base: base.copyWith(color: query.isEmpty ? c.textTertiary : c.textPrimary),
-                tag: c.accentText,
+                tag: c.accentInk,
                 key: c.textTertiary,
               ),
               maxLines: 1,

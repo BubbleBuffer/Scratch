@@ -224,7 +224,7 @@ class MobileHomePanelsState extends State<MobileHomePanels>
                     key: const ValueKey('mobile-tree-panel'),
                     decoration: BoxDecoration(
                       color: c.desk,
-                      boxShadow: c.stack,
+                      boxShadow: c.shadowStack,
                     ),
                     child: Padding(
                       padding: EdgeInsets.only(top: mq.padding.top),
@@ -248,7 +248,7 @@ class MobileHomePanelsState extends State<MobileHomePanels>
                       key: const ValueKey('mobile-agent-panel'),
                       decoration: BoxDecoration(
                         color: c.desk,
-                        boxShadow: c.stack,
+                        boxShadow: c.shadowStack,
                       ),
                       child: Padding(
                         padding: EdgeInsets.only(

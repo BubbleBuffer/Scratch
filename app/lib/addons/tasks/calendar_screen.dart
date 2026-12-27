@@ -392,7 +392,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                         style: tsDisplay(ctx.type.h3, ctx.colors.textPrimary),
                       ),
                     ),
-                    IconBtn(
+                    Button.icon(
                       Ico.close,
                       semanticLabel: 'Close day',
                       intent: const DismissIntent(),
@@ -412,7 +412,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                   ),
                 ),
                 const Gap(Space.lg),
-                SecondaryButton(
+                Button.secondary(
                   label: 'New task',
                   intent: _CreateDayTaskIntent(day),
                 ),
@@ -499,24 +499,24 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                   children: [
                     _viewButtons(),
                     const Spacer(),
-                    IconBtn(
+                    Button.icon(
                       Ico.chevronLeft,
                       size: ControlSize.xl,
                       semanticLabel: 'Previous period',
                       intent: const _StepPeriodIntent(-1),
                     ),
-                    TextBtn(
-                      'Today',
+                    Button.quiet(
+                      label: 'Today',
                       size: ControlSize.xl,
                       intent: const _SelectTodayIntent(),
                     ),
-                    IconBtn(
+                    Button.icon(
                       Ico.chevronRight,
                       size: ControlSize.xl,
                       semanticLabel: 'Next period',
                       intent: const _StepPeriodIntent(1),
                     ),
-                    IconBtn(
+                    Button.icon(
                       Ico.settings,
                       size: ControlSize.xl,
                       semanticLabel: 'Calendars',
@@ -536,8 +536,8 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                         style: ts(context.type.uiSmall, c.inlineCodeText),
                       ),
                     ),
-                    TextBtn(
-                      'Retry',
+                    Button.quiet(
+                      label: 'Retry',
                       intent: const _RetryCalendarIntent(),
                     ),
                   ],
@@ -690,13 +690,13 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
   Widget _desktopActions() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      IconBtn(
+      Button.icon(
         Ico.chevronLeft,
         semanticLabel: 'Previous period',
         intent: const _StepPeriodIntent(-1),
       ),
-      TextBtn('Today', intent: const _SelectTodayIntent()),
-      IconBtn(
+      Button.quiet(label: 'Today', intent: const _SelectTodayIntent()),
+      Button.icon(
         Ico.chevronRight,
         semanticLabel: 'Next period',
         intent: const _StepPeriodIntent(1),
@@ -704,15 +704,15 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
       const Gap(Space.md),
       _viewButtons(),
       const Gap(Space.md),
-      TextBtn('Jump to date', intent: const _JumpToDateIntent()),
-      IconBtn(
+      Button.quiet(label: 'Jump to date', intent: const _JumpToDateIntent()),
+      Button.icon(
         Ico.settings,
         semanticLabel: 'Calendars',
         selected: _categories,
         intent: const _ToggleCategoriesIntent(),
       ),
       const Gap(Space.sm),
-      PrimaryButton(
+      Button.primary(
         label: 'New task',
         icon: Ico.plus,
         size: ControlSize.lg,
@@ -920,7 +920,7 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
                 style: tsDisplay(context.type.h3, context.colors.textPrimary),
               ),
             ),
-            IconBtn(
+            Button.icon(
               Ico.plus,
               size: ControlSize.xl,
               semanticLabel: 'New task on ${calendarShortDate(_selected)}',
@@ -1002,7 +1002,7 @@ Widget _calendarDrag(BuildContext context, AgendaItem item, Widget child) {
         decoration: BlockDecoration(
           color: context.colors.bgPrimary,
           borderRadius: Radii.ctl,
-          boxShadow: context.colors.seam,
+          boxShadow: context.colors.shadow,
         ),
         child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
@@ -1362,7 +1362,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
                           : MainAxisAlignment.end,
                       children: [
                         if (!mobile) ...[
-                          IconBtn(
+                          Button.icon(
                             Ico.plus,
                             size: ControlSize.xs,
                             glyph: IconSize.xs,
@@ -1392,7 +1392,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
                             style: ts(
                               context.type.item,
                               today
-                                  ? context.colors.accentInk
+                                  ? context.colors.onAccent
                                   : day.month != month.month
                                   ? context.colors.textTertiary
                                   : context.colors.textSecondary,
@@ -1433,8 +1433,8 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
                     if (items.length > 3)
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: TextBtn(
-                          '+${items.length - 3} more',
+                        child: Button.quiet(
+                          label: '+${items.length - 3} more',
                           size: ControlSize.xs,
                           intent: _MonthSelectDayIntent(day),
                         ),
@@ -1544,7 +1544,7 @@ class _CalendarTimeGridState extends State<_CalendarTimeGrid> {
                               '${day.day}',
                               style: tsDisplay(
                                 context.type.h3,
-                                sameDay(day, now) ? c.accentInk : c.textPrimary,
+                                sameDay(day, now) ? c.onAccent : c.textPrimary,
                               ),
                             ),
                           ),
@@ -1659,7 +1659,7 @@ class _CalendarTimeGridState extends State<_CalendarTimeGrid> {
                                 ),
                                 child: Text(
                                   'now ${calendarTime(minute)}',
-                                  style: ts(context.type.micro, c.accentText, weight: Weight.strong),
+                                  style: ts(context.type.micro, c.accentInk, weight: Weight.strong),
                                 ),
                               ),
                             ),
@@ -1757,7 +1757,7 @@ class _CalendarTimeGridState extends State<_CalendarTimeGrid> {
                                     child: IgnorePointer(
                                       child: Container(
                                         height: Stroke.bold,
-                                        color: c.accentText,
+                                        color: c.accentInk,
                                       ),
                                     ),
                                   ),
@@ -1892,7 +1892,7 @@ class _CalendarJumpPickerState extends State<CalendarJumpPicker> {
                     style: tsDisplay(context.type.h3, context.colors.textPrimary),
                   ),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.close,
                   semanticLabel: 'Close jump',
                   intent: const DismissIntent(),
@@ -1902,7 +1902,7 @@ class _CalendarJumpPickerState extends State<CalendarJumpPicker> {
             const Gap(Space.md),
             Row(
               children: [
-                IconBtn(
+                Button.icon(
                   Ico.chevronLeft,
                   semanticLabel: 'Previous month',
                   intent: const _JumpStepMonthIntent(-1),
@@ -1919,7 +1919,7 @@ class _CalendarJumpPickerState extends State<CalendarJumpPicker> {
                     ),
                   ),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.chevronRight,
                   semanticLabel: 'Next month',
                   intent: const _JumpStepMonthIntent(1),
@@ -1981,24 +1981,16 @@ class _CalendarJumpPickerState extends State<CalendarJumpPicker> {
               ],
             ),
           const Gap(Space.md),
-          FieldFrame(
-            height: CalendarScreen.jumpField,
-            child: PlainField(
-              key: const ValueKey('calendar-jump-date'),
-              controller: _text,
-              focusNode: _focus,
-              style: ts(context.type.ui, context.colors.textPrimary),
-              placeholder: 'YYYY-MM-DD',
-              onSubmitted: (_) => _submit(),
-            ),
+          Field(
+            fieldKey: const ValueKey('calendar-jump-date'),
+            controller: _text,
+            focusNode: _focus,
+            placeholder: 'YYYY-MM-DD',
+            error: _error,
+            onSubmitted: (_) => _submit(),
           ),
-          if (_error != null)
-            Text(
-              _error!,
-              style: ts(context.type.uiSmall, context.colors.inlineCodeText),
-            ),
           const Gap(Space.md),
-          SecondaryButton(
+          Button.secondary(
             label: 'Go to date',
             intent: const _SubmitJumpDateIntent(),
           ),

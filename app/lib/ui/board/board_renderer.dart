@@ -262,8 +262,8 @@ class _BoardRendererState extends State<BoardRenderer> {
             background: c.bgPrimary,
             hoverBackground: Color.alphaBlend(c.bgHover, c.bgPrimary),
             border: Border.all(color: c.border),
-            shadow: lifted ? c.seamHover : c.seam,
-            hoverShadow: c.seamHover,
+            shadow: lifted ? c.shadowHover : c.shadow,
+            hoverShadow: c.shadowHover,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 Space.md,
@@ -739,7 +739,7 @@ class _BoardColumnState extends State<_BoardColumn> {
             ),
             if (_hover || m) ...[
               if (source.reorderColumn != null) ...[
-                IconBtn(
+                Button.icon(
                   Ico.chevronLeft,
                   key: ValueKey('board-column-left-${g.id}'),
                   size: ControlSize.xs,
@@ -748,7 +748,7 @@ class _BoardColumnState extends State<_BoardColumn> {
                   semanticLabel: 'Move column left',
                   intent: _MoveColumnIntent(g.id, -1),
                 ),
-                IconBtn(
+                Button.icon(
                   Ico.chevronRight,
                   key: ValueKey('board-column-right-${g.id}'),
                   size: ControlSize.xs,
@@ -761,7 +761,7 @@ class _BoardColumnState extends State<_BoardColumn> {
               if (b.widget.columnMenu != null ||
                   source.renameColumn != null ||
                   _canDelete)
-                IconBtn(
+                Button.icon(
                   Ico.more,
                   key: ValueKey('group-menu-$label'),
                   size: ControlSize.xs,
@@ -770,7 +770,7 @@ class _BoardColumnState extends State<_BoardColumn> {
                   semanticLabel: 'Group options',
                   intent: _OpenColumnMenuIntent(g.id),
                 ),
-              IconBtn(
+              Button.icon(
                 Ico.plus,
                 key: ValueKey('group-add-$label'),
                 size: ControlSize.xs,

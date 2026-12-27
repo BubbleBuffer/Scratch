@@ -5,7 +5,7 @@ import 'package:bb_ui/chat.dart' show AnchoredList, OutlineChapterCard;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_app/addons/agent/api.dart';
-import 'package:notes_app/core/file_dialogs.dart';
+import 'package:bb_files/bb_files.dart';
 import 'package:notes_app/registry/command_registry.dart';
 import 'package:notes_app/shell/commands.dart';
 
@@ -39,8 +39,8 @@ void main() {
     final store = await openAgentStore(tester);
     await openAgentScreen(tester);
     final file = File('test/fixtures/chat_live_replay.sqlite').absolute;
-    dialogs.files = [
-      PickedFile('replay.sqlite', path: file.path, read: file.readAsBytes),
+    dialogs.picked = [
+      PickedFile.bytes('replay.sqlite', file.readAsBytesSync(), path: file.path),
     ];
     final registry = CommandRegistry();
     registerShellCommands(registry);
@@ -52,7 +52,7 @@ void main() {
       isTrue,
     );
     await settle(tester);
-    expect(dialogs.calls, contains('files'));
+    expect(dialogs.calls, contains('pick'));
     expect(find.text('Delay in milliseconds'), findsOneWidget);
     await tester.enterText(
       find.descendant(
