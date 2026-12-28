@@ -24,3 +24,12 @@ debug = false
 strip = true
 lto = "thin"
 codegen-units = 4
+
+# Android bridge only: Cargokit builds notes_bridge with --profile
+# android-release, so the desktop release profile above keeps its build times.
+# opt-level and panic inherit release (3 and unwind).
+[profile.android-release]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
