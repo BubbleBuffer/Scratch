@@ -170,7 +170,10 @@ class RustBuilder {
         manifestPath,
         '-p',
         environment.crateInfo.packageName,
-        if (!environment.configuration.isDebug) '--release',
+        if (!environment.configuration.isDebug)
+          ...(_androidReleaseProfile == null
+              ? ['--release']
+              : ['--profile', _androidReleaseProfile!]),
         '--target',
         target.rust +
             ((target.android == null && environment.glibcVersion != null)
@@ -184,9 +187,18 @@ class RustBuilder {
     return path.join(
       targetDir,
       target.rust,
-      environment.configuration.rustName,
+      _androidReleaseProfile ?? environment.configuration.rustName,
     );
   }
+
+  /// notes-app change: Android release builds use the workspace's separate
+  /// `android-release` Cargo profile (fat LTO, one codegen unit) instead of
+  /// the shared desktop `release` profile. Its output lives in
+  /// `target/<triple>/android-release`.
+  String? get _androidReleaseProfile =>
+      environment.configuration == BuildConfiguration.release && target.android != null
+          ? 'android-release'
+          : null;
 
   /// notes-app change: build into the Cargo workspace's shared target/
   /// directory (as reported by `cargo metadata`) instead of a per-build temp

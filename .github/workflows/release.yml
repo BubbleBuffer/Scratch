@@ -256,6 +256,7 @@ jobs:
           sed -i '/^org\.gradle\.java\.home=/d' android/gradle.properties
           flutter pub get
           flutter build apk --release --target-platform android-arm64 \
+            --split-debug-info=build/symbols \
             --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.code }}
           mkdir -p ../dist
           name="scratch-${{ needs.meta.outputs.version }}-android-arm64"
@@ -277,6 +278,12 @@ jobs:
       - name: Remove the signing key
         if: always()
         run: rm -rf "$RUNNER_TEMP/la"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android-symbols
+          path: app/build/symbols/*
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-android
