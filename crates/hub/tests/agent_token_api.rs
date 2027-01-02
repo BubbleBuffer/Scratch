@@ -2,6 +2,7 @@
 //! with a device token, against the real router (`notes_hub::start_on`).
 
 use std::fs;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 
 use notes_hub::agent_tokens::{AgentScope, AgentTokens};
@@ -287,5 +288,56 @@ async fn expired_tokens_are_refused_on_mcp() {
     let listed = env.list().await;
     assert_eq!(listed["tokens"][0]["name"], "short");
     assert_eq!(listed["tokens"][0]["expired"], true);
+    env.server.stop().await;
+}
+
+/// A request body is read without limit only for a signed-in caller. Without
+/// a login the routes that need one refuse before reading it, and the sign-in
+/// routes keep the default limit.
+#[tokio::test]
+async fn bodies_are_unlimited_only_after_login() {
+    let env = Env::new().await;
+    let big = " ".repeat(3 << 20);
+
+    // Signed in: a body over axum's 2 MB default still works.
+    let body = format!("{big}{}", json!({"name": "big", "scope": "read"}));
+    let r = env
+        .as_device(env.client.post(format!("{}/agent-tokens", env.base)))
+        .header("Content-Type", "application/json")
+        .body(body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::CREATED);
+
+    // Signed out: refused although the announced body never arrives.
+    let addr = env.server.addr();
+    for path in ["/agent-tokens", "/shares", "/device/name"] {
+        let status = tokio::task::spawn_blocking(move || {
+            let mut s = std::net::TcpStream::connect(addr).unwrap();
+            s.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+            let head = format!(
+                "POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\n\
+                 Content-Length: 1000000000\r\n\r\n"
+            );
+            s.write_all(head.as_bytes()).unwrap();
+            let mut status = [0u8; 12];
+            s.read_exact(&mut status).expect("an answer before the body");
+            String::from_utf8_lossy(&status).into_owned()
+        })
+        .await
+        .unwrap();
+        assert_eq!(status, "HTTP/1.1 401", "{path}");
+    }
+
+    let r = env
+        .client
+        .post(format!("{}/auth/redeem", env.base))
+        .header("Content-Type", "application/json")
+        .body(big)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
     env.server.stop().await;
 }

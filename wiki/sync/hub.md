@@ -85,6 +85,8 @@ Operator steps for signing in are in [Provider sign-in](hub-deploy.md#provider-s
 
 ## Routes
 
+**Request bodies.** A body is read without a size limit of the web server only after the login check (`POST /shares`, `/agent-tokens`, `/device/name`, and the sync protocol with its own 512 MB cap). Routes that work before a login keep their small limits: axum's 2 MB default on `/auth/redeem` and `/auth/web/logout`, 64 KB on the `/auth/*` routes of the sync protocol.
+
 | Route | Purpose |
 |---|---|
 | `GET /health` | `notes-hub` |

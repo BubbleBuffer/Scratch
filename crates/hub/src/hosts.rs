@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::State;
+use axum::extract::{FromRequest, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -324,13 +324,14 @@ pub(crate) struct RenameBody {
 pub(crate) async fn rename(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    body: Option<Json<RenameBody>>,
+    req: Request,
 ) -> Response {
     let (_, device) = match device_auth(&state, &headers).await {
         Ok(auth) => auth,
         Err(refused) => return refused,
     };
-    let Some(Json(body)) = body else {
+    // Read only now: nobody signed out makes the hub take a body.
+    let Ok(Json(body)) = Json::<RenameBody>::from_request(req, &()).await else {
         return rename_error(StatusCode::BAD_REQUEST, "expected {\"name\": ...}");
     };
     let hub = state.hub.clone();

@@ -358,7 +358,14 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/open/{id}/a/{asset}", get(web::open_asset))
         .route("/s/{token}", get(web::share_page))
         .route("/s/{token}/a/{asset}", get(web::share_asset))
-        .route("/shares", get(web::list).post(web::create))
+        // A route whose handler checks the login before it reads the body
+        // has no size limit; the others keep axum's default.
+        .route(
+            "/shares",
+            get(web::list)
+                .post(web::create)
+                .layer(DefaultBodyLimit::disable()),
+        )
         .route("/shares/{id}", axum::routing::delete(web::revoke))
         .route("/icon.png", get(web::icon))
         .route("/auth/web", get(login::web_start))
@@ -369,10 +376,15 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/auth/signout", post(login::signout))
         .route("/agent/ws", get(agent::ws))
         .route("/host/ws", get(hosts::ws))
-        .route("/device/name", post(hosts::rename))
+        .route(
+            "/device/name",
+            post(hosts::rename).layer(DefaultBodyLimit::disable()),
+        )
         .route(
             "/agent-tokens",
-            get(agent_token_api::list).post(agent_token_api::create),
+            get(agent_token_api::list)
+                .post(agent_token_api::create)
+                .layer(DefaultBodyLimit::disable()),
         )
         .route(
             "/agent-tokens/{name}",
@@ -407,8 +419,6 @@ fn router(state: Arc<AppState>) -> Router {
     app
         // Everything else is the sync protocol, routed by the hub itself.
         .fallback(sync)
-        // `Hub::handle` caps bodies itself (512 MB).
-        .layer(DefaultBodyLimit::disable())
         .layer(middleware::from_fn_with_state(state.clone(), log_request))
         .with_state(state)
 }

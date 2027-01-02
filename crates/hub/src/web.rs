@@ -22,7 +22,7 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::rejection::{FormRejection, JsonRejection};
-use axum::extract::{Form, Path, Query, State};
+use axum::extract::{Form, FromRequest, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -1037,12 +1037,14 @@ fn content_version(v: &Vault, page: &Page) -> String {
 pub(crate) async fn create(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    body: Result<Json<CreateBody>, JsonRejection>,
+    req: Request,
 ) -> Response {
     let who = match principal(&state, &headers, true).await {
         Ok(w) => w,
         Err(r) => return r,
     };
+    // Read only now: nobody signed out makes the hub take a body.
+    let body: Result<Json<CreateBody>, JsonRejection> = Json::from_request(req, &()).await;
     let Ok(Json(b)) = body else {
         return json_error(StatusCode::BAD_REQUEST, "invalid_request");
     };

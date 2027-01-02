@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{FromRequest, Path, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -140,12 +140,13 @@ pub(crate) struct CreateBody {
 pub(crate) async fn create(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    body: Result<Json<CreateBody>, axum::extract::rejection::JsonRejection>,
+    req: Request,
 ) -> Response {
     if let Err(r) = authorize(&state, &headers).await {
         return r;
     }
-    let Ok(Json(b)) = body else {
+    // Read only now: nobody signed out makes the hub take a body.
+    let Ok(Json(b)) = Json::<CreateBody>::from_request(req, &()).await else {
         return error(StatusCode::BAD_REQUEST, "invalid_body");
     };
     let Ok(scope) = b.scope.parse::<AgentScope>() else {
