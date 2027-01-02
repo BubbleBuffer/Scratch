@@ -202,7 +202,7 @@ Future<void> navBack(BuildContext context) async {
   if (stack == null || !stack.canBack) return;
   final entry = stack.stepBack();
   if (entry == null) return;
-  await stack.runHistoryStep(() => _navigateToEntry(context, entry));
+  await _navigateToEntry(context, entry);
 }
 
 /// Steps forward through the desktop navigation history.
@@ -211,7 +211,7 @@ Future<void> navForward(BuildContext context) async {
   if (stack == null || !stack.canForward) return;
   final entry = stack.stepForward();
   if (entry == null) return;
-  await stack.runHistoryStep(() => _navigateToEntry(context, entry));
+  await _navigateToEntry(context, entry);
 }
 
 /// Desktop Back / Forward history buttons shared by Today, Calendar, and Pages.
