@@ -1,5 +1,4 @@
 // Desktop & mobile route tracking + unified Back/Forward history.
-import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
