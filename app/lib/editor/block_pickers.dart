@@ -228,8 +228,13 @@ Future<List<PageHit>> searchPages(BuildContext context, String query, {int limit
   final app = context.app;
   final q = query.trim();
   if (q.isEmpty) {
-    final rows = await app.vault.run((v) => v.listPages(offset: 0, limit: limit));
-    return [for (final r in rows) PageHit(r.id, r.title, r.icon)];
+    // Device records (the hub, each computer) are system pages: not suggested.
+    // They change often, so ask for more than [limit] to still fill the list.
+    final rows = await app.vault.run((v) => v.listPages(offset: 0, limit: limit * 2));
+    return [
+      for (final r in rows.where((r) => r.pageType != 'node').take(limit))
+        PageHit(r.id, r.title, r.icon),
+    ];
   }
   final hits = await app.vault.run((v) => v.search(query: q, limit: limit * 2));
   final out = <PageHit>[];
