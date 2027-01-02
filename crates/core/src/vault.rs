@@ -449,6 +449,9 @@ pub(crate) struct PageState {
     /// the log, so ops another device has are never lost here (their ids
     /// would be reused by this device's fixed peer id).
     pub exported: bool,
+    /// Where the log stopped following the document: set when an append
+    /// failed, so the next one carries those changes too.
+    unlogged: Option<loro::VersionVector>,
 }
 
 enum Msg {
@@ -484,17 +487,20 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Reads length-prefixed update frames; a torn last frame is ignored.
-pub(crate) fn decode_frames(bytes: &[u8], out: &mut Vec<Vec<u8>>) {
+/// Reads length-prefixed update frames and returns how many bytes hold whole
+/// ones. What follows was cut off by an interrupted write (no record is empty,
+/// so a zero length is the unwritten rest of one).
+pub(crate) fn decode_frames(bytes: &[u8], out: &mut Vec<Vec<u8>>) -> usize {
     let mut i = 0;
     while i + 4 <= bytes.len() {
         let len = u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap()) as usize;
-        if i + 4 + len > bytes.len() {
+        if len == 0 || len > bytes.len() - i - 4 {
             break;
         }
         out.push(bytes[i + 4..i + 4 + len].to_vec());
         i += 4 + len;
     }
+    i
 }
 
 /// The index's metadata row for a page document.
@@ -629,6 +635,11 @@ pub(crate) fn page_of(doc: &PageDoc, blocks: Vec<Block>, in_trash: bool) -> Page
         color: m.color,
         role: m.role,
     }
+}
+
+/// Cuts a file back to `len` bytes.
+fn shorten(path: &Path, len: u64) -> std::io::Result<()> {
+    OpenOptions::new().write(true).open(path)?.set_len(len)
 }
 
 /// `write_atomic`, with the file synced to disk before the rename.
@@ -1364,6 +1375,41 @@ impl Inner {
         Ok(bytes)
     }
 
+    /// Reads one page log into `out`. A record cut off at its end is copied
+    /// to a side file and cut off the log, so that the next append starts on a
+    /// record boundary. The caller holds flush.lock. The inner result says why
+    /// that failed; the log is then unchanged and must not be appended to or
+    /// emptied.
+    fn read_log(
+        &self,
+        id: &str,
+        kind: usize,
+        stamp: &mut Option<FileStamp>,
+        out: &mut Vec<Vec<u8>>,
+    ) -> Result<Result<()>> {
+        let bytes = self.read_page_file(id, kind)?;
+        let whole = decode_frames(&bytes, out);
+        if whole == bytes.len() {
+            return Ok(Ok(()));
+        }
+        Ok((|| {
+            let path = self.page_file_path(id, kind);
+            let mut side = path.as_os_str().to_owned();
+            side.push(format!(".{}.torn", new_id()));
+            write_durable(Path::new(&side), &bytes[whole..])?;
+            shorten(&path, whole as u64)?;
+            tracing::warn!(
+                page = id,
+                kept = %side.to_string_lossy(),
+                "set aside an incomplete record at the end of a page log"
+            );
+            if let Some(stamp) = stamp {
+                stamp.len = whole as u64;
+            }
+            Ok(())
+        })())
+    }
+
     /// Snapshot and sequence have already been synced before this call.
     /// Preserve the inode/file id so other instances' append handles remain
     /// valid; append mode writes at the new EOF after a peer's truncation.
@@ -1408,15 +1454,20 @@ impl Inner {
         if snapshot_stamp.is_none() {
             return Err(not_found("page", id));
         }
-        let old_stamp = self.stat_page_file(id, 1)?;
-        let log_stamp = self.stat_page_file(id, 2)?;
+        let mut old_stamp = self.stat_page_file(id, 1)?;
+        let mut log_stamp = self.stat_page_file(id, 2)?;
         let snapshot = self.read_page_file(id, 0)?;
         let mut updates = Vec::new();
-        if old_stamp.as_ref().is_some_and(|s| s.len > 0) {
-            decode_frames(&self.read_page_file(id, 1)?, &mut updates);
-        }
-        if log_stamp.as_ref().is_some_and(|s| s.len > 0) {
-            decode_frames(&self.read_page_file(id, 2)?, &mut updates);
+        // The page still opens when a cut-off record cannot be set aside; the
+        // log then counts as unread, so appending or flushing tries again.
+        let mut whole = [true; 2];
+        for (kind, stamp) in [(1, &mut old_stamp), (2, &mut log_stamp)] {
+            if stamp.as_ref().is_some_and(|s| s.len > 0) {
+                if let Err(error) = self.read_log(id, kind, stamp, &mut updates)? {
+                    tracing::warn!(page = id, %error, "could not set aside an incomplete log record");
+                    whole[kind - 1] = false;
+                }
+            }
         }
         let mut doc = PageDoc::from_bytes(&snapshot, &[])?;
         // A second instance may have split this page after our inventory was
@@ -1430,8 +1481,8 @@ impl Inner {
         doc.set_peer(peer)?;
         let seen = SeenFiles {
             snapshot: Some(SeenFile::observed(snapshot_stamp)),
-            old_log: Some(SeenFile::observed(old_stamp)),
-            log: Some(SeenFile::observed(log_stamp)),
+            old_log: whole[0].then(|| SeenFile::observed(old_stamp)),
+            log: whole[1].then(|| SeenFile::observed(log_stamp)),
             sequence,
         };
         Ok((doc, seen))
@@ -1574,6 +1625,7 @@ impl Inner {
                 changed_on_disk: false,
                 snapshot_version,
                 exported: false,
+                unlogged: None,
             }),
             io: Mutex::new(()),
         });
@@ -1690,7 +1742,8 @@ impl Inner {
             // A foreign instance's nonempty log is a dirty page too. Leave
             // its recovery data for the normal writer/index flush protocol.
             if [&seen.old_log, &seen.log].iter().any(|seen|
-                seen.as_ref().and_then(|s| s.stamp.as_ref()).is_some_and(|s| s.len > 0)) {
+                // A log that could not be read through counts as pending.
+                seen.as_ref().map_or(true, |s| s.stamp.as_ref().is_some_and(|s| s.len > 0))) {
                 return Ok(None);
             }
             let was_shallow = doc.doc.is_shallow();
@@ -1768,7 +1821,8 @@ impl Inner {
                 return Ok(false);
             }
             if [&seen.old_log, &seen.log].iter().any(|seen|
-                seen.as_ref().and_then(|s| s.stamp.as_ref()).is_some_and(|s| s.len > 0)) {
+                // A log that could not be read through counts as pending.
+                seen.as_ref().map_or(true, |s| s.stamp.as_ref().is_some_and(|s| s.len > 0))) {
                 return Ok(false);
             }
             // Even an equal-VV publication by another instance may advance
@@ -1873,7 +1927,14 @@ impl Inner {
                 )));
             }
         }
-        let current = self.stat_page_file(id, 2)?;
+        let mut current = self.stat_page_file(id, 2)?;
+        // A log this instance has not read may end in a record cut off by a
+        // crash; appending after it would make both unreadable.
+        if current.as_ref().is_some_and(|s| s.len > 0)
+            && !st.seen.log.as_ref().is_some_and(|s| s.unchanged(&current))
+        {
+            self.read_log(id, 2, &mut current, &mut Vec::new())??;
+        }
         let known = !st.changed_on_disk
             && sequence.is_some()
             && sequence == st.seen.sequence
@@ -1940,11 +2001,37 @@ impl Inner {
         let mut buf = Vec::with_capacity(4 + bytes.len());
         buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
         buf.extend_from_slice(bytes);
-        after.len = after.len.checked_add(buf.len() as u64).ok_or_else(|| {
+        let before = after.len;
+        after.len = before.checked_add(buf.len() as u64).ok_or_else(|| {
             std::io::Error::new(ErrorKind::InvalidData, "page log length overflow")
         })?;
-        st.log.as_mut().expect("log").file.write_all(&buf)?;
+        if let Err(error) = st.log.as_mut().expect("log").file.write_all(&buf) {
+            // A partial record would swallow the next one. The append handle
+            // cannot shorten a file on Windows, so this opens its own.
+            st.log = None;
+            if shorten(&self.log_path(id), before).is_err() {
+                // The next append or flush reads the log and sets it aside.
+                st.seen.log = None;
+            }
+            return Err(error.into());
+        }
         Ok(after)
+    }
+
+    /// Logs the document's changes since `vv`. Records build on the ones
+    /// before them, so changes a failed append left out come along.
+    fn log_since(&self, st: &mut PageState, id: &str, vv: loro::VersionVector) -> Result<()> {
+        let from = st.unlogged.take().unwrap_or(vv);
+        let appended = st
+            .doc
+            .doc
+            .export(ExportMode::updates(&from))
+            .map_err(VaultError::from)
+            .and_then(|bytes| self.append_log(st, id, &bytes));
+        if appended.is_err() {
+            st.unlogged = Some(from);
+        }
+        appended
     }
 
     /// Runs `edit` on the page's document as one committed change, logs the
@@ -1993,8 +2080,7 @@ impl Inner {
                     // retain their actor just as for successful edits.
                     st.doc.register_peer(&self.actor_label())?;
                     st.doc.doc.commit();
-                    let bytes = st.doc.doc.export(ExportMode::updates(&vv))?;
-                    self.append_log(&mut st, id, &bytes)?;
+                    self.log_since(&mut st, id, vv)?;
                     st.dirty = true;
                 }
                 return Err(e);
@@ -2013,8 +2099,7 @@ impl Inner {
             st.doc.doc.set_next_commit_message(message);
         }
         st.doc.doc.commit();
-        let bytes = st.doc.doc.export(ExportMode::updates(&vv))?;
-        self.append_log(&mut st, id, &bytes)?;
+        self.log_since(&mut st, id, vv)?;
         let was_dirty = std::mem::replace(&mut st.dirty, true);
         drop(st);
         if !was_dirty {
@@ -2134,6 +2219,7 @@ impl Inner {
                 changed_on_disk: false,
                 snapshot_version,
                 exported: false,
+                unlogged: None,
             }),
             io: Mutex::new(()),
         });
@@ -2286,7 +2372,9 @@ impl Inner {
     }
 
     /// Writes one page's snapshot, markdown file and index row.
-    fn flush_page(&self, index: &Index, id: &str, force: bool) -> Result<()> {
+    /// `partial` is set when a flush fails but has changed the index: a
+    /// rejected import publishes the operations that did apply.
+    fn flush_page(&self, index: &Index, id: &str, force: bool, partial: &mut bool) -> Result<()> {
         let slot = if force {
             match self.slot(id) {
                 Ok(s) => s,
@@ -2325,7 +2413,7 @@ impl Inner {
                 if snapshot_stamp.is_none() {
                     return Err(not_found("page", id));
                 }
-                let old_stamp = self.stat_page_file(id, 1)?;
+                let mut old_stamp = self.stat_page_file(id, 1)?;
                 let mut log_stamp = self.stat_page_file(id, 2)?;
                 let mut blobs = Vec::new();
                 let mut disk_cold_root = None;
@@ -2362,7 +2450,7 @@ impl Inner {
                             .as_ref()
                             .is_some_and(|s| s.unchanged(&old_stamp)))
                 {
-                    decode_frames(&self.read_page_file(id, 1)?, &mut blobs);
+                    self.read_log(id, 1, &mut old_stamp, &mut blobs)??;
                 }
                 if log_stamp.as_ref().is_some_and(|s| s.len > 0)
                     && (sequence_changed
@@ -2372,7 +2460,7 @@ impl Inner {
                             .as_ref()
                             .is_some_and(|s| s.unchanged(&log_stamp)))
                 {
-                    decode_frames(&self.read_page_file(id, 2)?, &mut blobs);
+                    self.read_log(id, 2, &mut log_stamp, &mut blobs)??;
                 }
                 let effect = if blobs.is_empty() {
                     None
@@ -2492,6 +2580,7 @@ impl Inner {
         })();
         if let Some(effect) = &failed_import_effect {
             self.apply_import_index(index, id, effect, was_in_trash)?;
+            *partial = true;
         }
         if result.is_err() {
             let mut st = lock(&slot.state);
@@ -2589,34 +2678,84 @@ mod cold_history_bench;
 #[path = "../tests/support/cold_interleaving.rs"]
 mod cold_interleaving_tests;
 
+/// The index's `meta` key listing pages whose last flush failed.
+const UNINDEXED: &str = "unindexed";
+
+/// How long a page waits for its next flush after `failures` in a row: the
+/// debounce, doubled each time, up to a minute.
+fn retry_delay(failures: u32) -> Duration {
+    (DEBOUNCE * 2u32.pow(failures.min(8))).min(Duration::from_secs(60))
+}
+
+/// Records which pages of a batch are not indexed, so that they are flushed
+/// again at the next open even when this run never manages to.
+fn mark_unindexed(db: &Index, done: &[PageId], failed: &[PageId]) -> Result<()> {
+    if failed.is_empty() && !meta_list(db, UNINDEXED)?.iter().any(|id| done.contains(id)) {
+        return Ok(());
+    }
+    let tx = db.write_tx()?;
+    let mut list = meta_list(db, UNINDEXED)?;
+    list.retain(|id| !done.contains(id) && !failed.contains(id));
+    list.extend_from_slice(failed);
+    put_meta_list(db, UNINDEXED, &list)?;
+    tx.commit()?;
+    Ok(())
+}
+
 fn writer_loop(inner: Arc<Inner>, rx: Receiver<Msg>, index: Index) {
     let mut pending: HashSet<PageId> = HashSet::new();
     let mut forced: HashSet<PageId> = HashSet::new();
     let mut waiters: Vec<Sender<()>> = Vec::new();
+    // Failed pages: failures in a row, and when to try again.
+    let mut retries: HashMap<PageId, (u32, Instant)> = HashMap::new();
     let mut first = Instant::now();
+    let mut quiet = Instant::now();
+    let idle = Duration::from_secs(inner.cold_policy.idle_seconds);
     let mut cold_cursor = None;
     loop {
         let mut flush_now = false;
         let mut stop = false;
-        let msg = if pending.is_empty() {
-            match rx.recv_timeout(Duration::from_secs(inner.cold_policy.idle_seconds)) {
-                Ok(msg) => Some(msg),
-                Err(RecvTimeoutError::Disconnected) => None,
-                Err(RecvTimeoutError::Timeout) => {
-                    if let Err(e) = inner.cold_pass(&index, &mut cold_cursor, &inner.cold_policy, now_ms()) {
-                        *lock(&inner.writer_error) = Some(format!("cold history: {e}"));
+        let mut wait = if pending.is_empty() {
+            idle.saturating_sub(quiet.elapsed())
+        } else {
+            DEBOUNCE
+        };
+        let next_retry = retries
+            .iter()
+            .filter(|(id, _)| !pending.contains(*id))
+            .map(|(_, (_, due))| *due)
+            .min();
+        if let Some(due) = next_retry {
+            wait = wait.min(due.saturating_duration_since(Instant::now()));
+        }
+        let msg = match rx.recv_timeout(wait) {
+            Ok(msg) => {
+                quiet = Instant::now();
+                Some(msg)
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                stop = true;
+                None
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                let now = Instant::now();
+                let due: Vec<PageId> = retries
+                    .iter()
+                    .filter(|(_, (_, due))| *due <= now)
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                if due.is_empty() && pending.is_empty() {
+                    if quiet.elapsed() >= idle {
+                        if let Err(e) = inner.cold_pass(&index, &mut cold_cursor, &inner.cold_policy, now_ms()) {
+                            *lock(&inner.writer_error) = Some(format!("cold history: {e}"));
+                        }
+                        quiet = Instant::now();
                     }
                     continue;
                 }
-            }
-        } else {
-            match rx.recv_timeout(DEBOUNCE) {
-                Ok(m) => Some(m),
-                Err(RecvTimeoutError::Timeout) => {
-                    flush_now = true;
-                    None
-                }
-                Err(RecvTimeoutError::Disconnected) => None,
+                pending.extend(due);
+                flush_now = true;
+                None
             }
         };
         match msg {
@@ -2649,59 +2788,78 @@ fn writer_loop(inner: Arc<Inner>, rx: Receiver<Msg>, index: Index) {
                 }
             }
             Some(Msg::Stop) => stop = true,
-            None => stop = !flush_now,
+            None => {}
         }
         if !pending.is_empty() && first.elapsed() >= MAX_DELAY {
             flush_now = true;
         }
         if flush_now || stop {
-            let mut failed = Vec::new();
+            // A caller waiting for a flush gets another try of every page.
+            if stop || !waiters.is_empty() {
+                pending.extend(retries.keys().cloned());
+            }
             // Pages flush in a stable order; one transaction for the batch.
             let mut ids: Vec<PageId> = pending.drain().collect();
             ids.sort();
             // Short transactions, so callers' index writes are not held up.
             for chunk in ids.chunks(WRITER_BATCH) {
-                let tx = match index.write_tx() {
-                    Ok(tx) => tx,
+                let mut done = Vec::new();
+                let mut failed = Vec::new();
+                // Pages to publish: flushed, or changed by a partial import.
+                let mut changed = Vec::new();
+                match index.write_tx() {
+                    Ok(tx) => {
+                        for id in chunk {
+                            // A page that failed is read from disk again.
+                            let force = forced.contains(id) || retries.contains_key(id);
+                            let mut partial = false;
+                            match inner.flush_page(&index, id, force, &mut partial) {
+                                Ok(()) => {
+                                    done.push(id.clone());
+                                    changed.push(id.clone());
+                                }
+                                Err(e) => {
+                                    *lock(&inner.writer_error) = Some(format!("writing page {id}: {e}"));
+                                    failed.push(id.clone());
+                                    if partial {
+                                        changed.push(id.clone());
+                                    }
+                                }
+                            }
+                        }
+                        if let Err(e) = tx.commit() {
+                            *lock(&inner.writer_error) = Some(format!("writing the index: {e}"));
+                            for id in chunk {
+                                if let Some(slot) = inner.cached_slot(id) {
+                                    lock(&slot.state).dirty = true;
+                                }
+                            }
+                            done.clear();
+                            changed.clear();
+                            failed = chunk.to_vec();
+                        }
+                    }
                     Err(e) => {
                         *lock(&inner.writer_error) = Some(format!("starting index write: {e}"));
-                        failed.extend(chunk.iter().map(|id| (id.clone(), forced.contains(id))));
-                        continue;
-                    }
-                };
-                for id in chunk {
-                    let force = forced.contains(id);
-                    if let Err(e) = inner.flush_page(&index, id, force) {
-                        *lock(&inner.writer_error) = Some(format!("writing page {id}: {e}"));
-                        failed.push((id.clone(), force));
+                        failed = chunk.to_vec();
                     }
                 }
-                if let Err(e) = tx.commit() {
+                for id in &done {
+                    retries.remove(id);
+                }
+                for id in &failed {
+                    let failures = retries.get(id).map_or(0, |r| r.0).saturating_add(1);
+                    retries.insert(id.clone(), (failures, Instant::now() + retry_delay(failures)));
+                }
+                if let Err(e) = mark_unindexed(&index, &done, &failed) {
                     *lock(&inner.writer_error) = Some(format!("writing the index: {e}"));
-                    for id in chunk {
-                        if let Some(slot) = inner.cached_slot(id) {
-                            lock(&slot.state).dirty = true;
-                        }
-                        failed.push((id.clone(), forced.contains(id)));
-                    }
-                } else {
-                    // A failed flush can still apply a valid partial import
-                    // to this transaction. Publish every affected batch ID,
-                    // including those queued for retry, after it commits.
-                    inner.index_committed(&index, chunk.to_vec());
+                }
+                if !changed.is_empty() {
+                    inner.index_committed(&index, changed);
                 }
             }
             forced.clear();
-            // Retry failed pages on the next cycle (not after a stop).
-            if !stop && !failed.is_empty() {
-                first = Instant::now();
-                for (id, force) in failed {
-                    if force {
-                        forced.insert(id.clone());
-                    }
-                    pending.insert(id);
-                }
-            }
+            quiet = Instant::now();
             for w in waiters.drain(..) {
                 let _ = w.send(());
             }
@@ -2802,6 +2960,37 @@ fn reindex_test_stop(root: &Path) -> bool {
     }
 }
 
+/// Renames a damaged index and its journal files, so that the next open
+/// builds a new one from the pages. Returns whether it did.
+fn set_aside_damaged_index(root: &Path) -> Result<bool> {
+    let dir = root.join(".vault");
+    let path = dir.join("index.sqlite");
+    if !path.is_file() {
+        return Ok(false);
+    }
+    // No other instance may rebuild, or move it a second time, meanwhile.
+    let lock_file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("reindex.lock"))?;
+    while !try_lock_exclusive(&lock_file)? {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if !crate::index::is_damaged(&path) {
+        return Ok(false);
+    }
+    let aside = format!("index.{}.damaged", new_id());
+    for suffix in ["", "-wal", "-shm"] {
+        match fs::rename(dir.join(format!("index.sqlite{suffix}")), dir.join(format!("{aside}{suffix}"))) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+    }
+    tracing::warn!(kept = %aside, "the index was damaged; rebuilding it from the pages");
+    Ok(true)
+}
+
 /// A list of ids kept in the index's `meta` between reindex batches.
 fn meta_list(db: &Index, key: &str) -> Result<Vec<String>> {
     Ok(db.get_meta(key)?.map(|v| v.lines().map(str::to_owned).collect()).unwrap_or_default())
@@ -2856,6 +3045,19 @@ impl Vault {
     }
 
     fn open_with(root: String, deferred: bool) -> Result<Vault> {
+        match Self::open_once(root.clone(), deferred) {
+            // The index is derived from the pages: a damaged one is rebuilt.
+            Err(VaultError::Index(message)) => {
+                if !set_aside_damaged_index(Path::new(&root))? {
+                    return Err(VaultError::Index(message));
+                }
+                Self::open_once(root, deferred)
+            }
+            opened => opened,
+        }
+    }
+
+    fn open_once(root: String, deferred: bool) -> Result<Vault> {
         let root = PathBuf::from(root);
         let mut tr = crate::boot_trace::Trace::new(&root, "Vault::open");
         for d in [
@@ -3016,6 +3218,13 @@ impl Vault {
                         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     vault.inner.send(Msg::Recover(id.to_string()));
                 }
+            }
+        }
+        // Pages whose flush failed in an earlier run are still not indexed.
+        let unindexed = meta_list(&lock(&vault.inner.db), UNINDEXED)?;
+        for id in unindexed {
+            if !vault.inner.is_purged(&id) && seen.insert(id.clone()) {
+                vault.inner.send(Msg::Recover(id));
             }
         }
         tr.mark("logs dir scan");
@@ -3218,7 +3427,7 @@ impl Vault {
             // A document can survive without its index row. Index the existing
             // document before restoring/reusing it, retaining its CRDT history.
             if !db.exists(&id)? {
-                self.inner.flush_page(&db, &id, true)?;
+                self.inner.flush_page(&db, &id, true, &mut false)?;
             }
             let in_trash = db.in_trash(&id)? == Some(true);
             drop(db);
@@ -3959,10 +4168,31 @@ mod two_writer_storage_tests {
         }
     }
 
+    #[test]
+    fn a_page_that_keeps_failing_is_retried_ever_more_slowly() {
+        let dir = Dir::new();
+        let vault = Vault::open(dir.0.to_string_lossy().into_owned()).unwrap();
+        let page = vault.create_page(None, "Stuck".into()).unwrap();
+        vault.flush().unwrap();
+        // A folder in the markdown file's place makes every flush fail.
+        let markdown = fs::read_dir(dir.0.join("pages")).unwrap().next().unwrap().unwrap().path();
+        fs::remove_file(&markdown).unwrap();
+        fs::create_dir_all(markdown.join("in the way")).unwrap();
+        insert(&vault, &page, &new_id(), "text");
+        let started = Instant::now();
+        let mut attempts = 0;
+        while started.elapsed() < Duration::from_secs(3) {
+            attempts += usize::from(lock(&vault.inner.writer_error).take().is_some());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // Due after 0.3, 0.9 and 2.1 s; a fixed delay would try ten times.
+        assert!((2..=4).contains(&attempts), "{attempts} attempts");
+    }
+
     fn flush_now(vault: &Vault, id: &str, force: bool) {
         let index = lock(&vault.inner.db);
         let tx = index.write_tx().unwrap();
-        vault.inner.flush_page(&index, id, force).unwrap();
+        vault.inner.flush_page(&index, id, force, &mut false).unwrap();
         tx.commit().unwrap();
     }
 
@@ -4411,7 +4641,7 @@ mod two_writer_storage_tests {
         {
             let index = lock(&a.inner.db);
             let tx = index.write_tx().unwrap();
-            let error = a.inner.flush_page(&index, &page, false).unwrap_err();
+            let error = a.inner.flush_page(&index, &page, false, &mut false).unwrap_err();
             assert!(error
                 .to_string()
                 .contains("test crash after durable snapshot"));
