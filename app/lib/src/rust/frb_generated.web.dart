@@ -955,6 +955,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ResolutionKind dco_decode_resolution_kind(dynamic raw);
 
   @protected
+  SchemaChange dco_decode_schema_change(dynamic raw);
+
+  @protected
   SearchCompletion dco_decode_search_completion(dynamic raw);
 
   @protected
@@ -2160,6 +2163,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ResolutionKind sse_decode_resolution_kind(SseDeserializer deserializer);
+
+  @protected
+  SchemaChange sse_decode_schema_change(SseDeserializer deserializer);
 
   @protected
   SearchCompletion sse_decode_search_completion(SseDeserializer deserializer);
@@ -3670,6 +3676,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ResolutionKind self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_schema_change(SchemaChange self, SseSerializer serializer);
 
   @protected
   void sse_encode_search_completion(

@@ -6,6 +6,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 use crate::doc::PageDoc;
 use crate::error::{invalid, not_found, Result};
 use crate::ids::new_id;
@@ -13,9 +15,10 @@ use crate::index::{fold, Index};
 use crate::mdparse::parse_iso;
 use crate::query;
 use crate::types::{
-    Filter, Group, PageId, PropDef, PropKind, PropValue, QueryResult, RangeEntry, Sort, ViewDef,
-    ViewKind, PAGE_TYPE_DATABASE, PAGE_TYPE_DOCUMENT,
+    Block, BlockKind, BlockOp, Filter, Group, PageId, PropDef, PropKind, PropValue, QueryResult,
+    RangeEntry, SelectOption, Sort, ViewDef, ViewKind, PAGE_TYPE_DATABASE, PAGE_TYPE_DOCUMENT,
 };
+use crate::view_blocks::ViewBlock;
 use crate::vault::{lock, Vault};
 
 /// Keys every scope has.
@@ -192,7 +195,7 @@ pub(crate) fn convert(v: &PropValue, old: &PropDef, new: &PropDef) -> PropValue 
                 None => PropValue::Empty,
             }
         }
-        (PropKind::Select | PropKind::Status, PropValue::Text(s)) => match by_name(s) {
+        (PropKind::Select | PropKind::Status, _) => match by_name(&text) {
             Some(o) if new.kind == PropKind::Select => PropValue::Select(o.id.clone()),
             Some(o) => PropValue::Status(o.id.clone()),
             None => PropValue::Empty,
@@ -208,6 +211,9 @@ pub(crate) fn convert(v: &PropValue, old: &PropDef, new: &PropDef) -> PropValue 
                 .filter_map(|n| by_name(n).map(|o| o.id.clone()))
                 .collect(),
         ),
+        (PropKind::MultiSelect, _) => {
+            PropValue::MultiSelect(by_name(&text).map(|o| o.id.clone()).into_iter().collect())
+        }
         (PropKind::Relation, PropValue::Relation(ids)) => PropValue::Relation(ids.clone()),
         (PropKind::Text, _) => PropValue::Text(text),
         (PropKind::Url, PropValue::Url(s) | PropValue::Text(s)) => PropValue::Url(s.clone()),
@@ -239,6 +245,89 @@ pub(crate) fn convert(v: &PropValue, old: &PropDef, new: &PropDef) -> PropValue 
         _ => PropValue::Empty,
     };
     normalize(out).unwrap_or(PropValue::Empty)
+}
+
+/// Adds to `new` (a select, multi-select or status property that was `old`,
+/// of another kind) an option for every text of `values` that has none, so
+/// [`convert`] keeps them all. Names compare as `convert` compares them.
+fn add_options(new: &mut PropDef, old: &PropDef, values: &[PropValue]) {
+    let mut names: HashSet<String> = new.options.iter().map(|o| fold(&o.name)).collect();
+    for v in values {
+        let texts: Vec<String> = match v {
+            PropValue::Select(id) | PropValue::Status(id)
+                if new.options.iter().any(|o| o.id == *id) =>
+            {
+                continue
+            }
+            PropValue::MultiSelect(ids) => ids
+                .iter()
+                .filter(|id| !new.options.iter().any(|o| o.id == **id))
+                .map(|id| as_text(&PropValue::Select(id.clone()), old))
+                .collect(),
+            PropValue::Text(s) if new.kind == PropKind::MultiSelect => {
+                s.split(',').map(str::to_string).collect()
+            }
+            v => vec![as_text(v, old)],
+        };
+        for text in texts {
+            let name = text.trim();
+            if !name.is_empty() && names.insert(fold(name)) {
+                new.options.push(SelectOption {
+                    id: new_id(),
+                    name: name.to_string(),
+                    color: "default".into(),
+                });
+            }
+        }
+    }
+}
+
+/// What a schema change removed or rewrote, for [`Vault::undo_schema`].
+#[derive(Default, Serialize, Deserialize)]
+struct SchemaUndo {
+    collection: PageId,
+    /// Removed or retyped properties: position, definition before and after
+    /// (`None`: removed).
+    props: Vec<(usize, PropDef, Option<PropDef>)>,
+    /// Row values: row, key, before, after.
+    rows: Vec<(PageId, String, PropValue, PropValue)>,
+    /// Saved views: before, after.
+    views: Vec<(ViewDef, ViewDef)>,
+    /// View block settings: page, block, before, after.
+    blocks: Vec<(PageId, String, String, String)>,
+}
+
+/// The settings `block` should have under `schema`, when it names a property
+/// that is not in it. Settings the core does not know are kept.
+fn cleaned_view_block(block: &Block, schema: &[PropDef]) -> Option<String> {
+    let def = ViewBlock::def(block);
+    let mut clean = def.clone();
+    clean_view(&mut clean, schema);
+    if clean == def {
+        return None;
+    }
+    let mut data: serde_json::Value = serde_json::from_str(&block.text).ok()?;
+    let clean = serde_json::to_value(&clean).ok()?;
+    for (key, value) in data.as_object_mut()? {
+        if key != "id" {
+            if let Some(new) = clean.get(key) {
+                *value = new.clone();
+            }
+        }
+    }
+    Some(data.to_string())
+}
+
+/// The view blocks of `blocks` showing `collection` (`own`: the blocks are
+/// the collection page's, where no target means itself).
+fn views_of<'a>(blocks: &'a [Block], collection: &str, own: bool, out: &mut Vec<&'a Block>) {
+    for b in blocks {
+        let target = b.target.as_deref().filter(|t| !t.is_empty());
+        if b.kind == BlockKind::View && target.map_or(own, |t| t == collection) {
+            out.push(b);
+        }
+        views_of(&b.children, collection, own, out);
+    }
 }
 
 /// Assigns missing keys and option ids and checks names are unique.
@@ -441,14 +530,53 @@ impl Vault {
     /// properties: a def with a known key and a new name is a rename. Rows
     /// lose the values of removed properties and removed options; values of
     /// a property whose kind changed are converted where possible (else
-    /// dropped). Views lose references to removed properties.
+    /// dropped), and a change to select, multi-select or status adds the
+    /// options they need. Views lose references to removed properties.
     pub fn set_schema(&self, collection: PageId, schema: Vec<PropDef>) -> Result<Vec<PropDef>> {
-        let new = normalize_schema(schema)?;
+        Ok(self.change_schema(collection, schema)?.0)
+    }
+
+    /// [`Vault::set_schema`], also returning how many row values could not
+    /// be converted to a new kind, and what [`Vault::undo_schema`] needs to
+    /// take the change back.
+    pub fn change_schema(
+        &self,
+        collection: PageId,
+        schema: Vec<PropDef>,
+    ) -> Result<(Vec<PropDef>, u32, String)> {
+        let mut new = normalize_schema(schema)?;
         let db = lock(&self.inner.db);
         exists(&db, &collection)?;
         let old = self
             .inner
             .read(&collection, |d| d.schema().unwrap_or_default())?;
+        for n in &mut new {
+            let Some(o) = old.iter().find(|o| o.key == n.key && o.kind != n.kind) else {
+                continue;
+            };
+            if !matches!(
+                n.kind,
+                PropKind::Select | PropKind::MultiSelect | PropKind::Status
+            ) {
+                continue;
+            }
+            let mut values = Vec::new();
+            for row in db.child_ids(&collection)? {
+                let props = self.inner.read(&row, |d| d.props())?;
+                values.extend(props.into_iter().filter(|p| p.key == n.key).map(|p| p.value));
+            }
+            add_options(n, o, &values);
+        }
+        let mut undo = SchemaUndo {
+            collection: collection.clone(),
+            ..Default::default()
+        };
+        for (i, o) in old.iter().enumerate() {
+            let n = new.iter().find(|n| n.key == o.key);
+            if n.is_none_or(|n| n.kind != o.kind) {
+                undo.props.push((i, o.clone(), n.cloned()));
+            }
+        }
         self.inner.edit(&collection, |d| {
             make_database(d)?;
             d.set_schema(&new)?;
@@ -457,7 +585,11 @@ impl Vault {
                 views.push(default_view());
             }
             for v in &mut views {
+                let before = v.clone();
                 clean_view(v, &new);
+                if *v != before {
+                    undo.views.push((before, v.clone()));
+                }
             }
             d.set_views(&views)
         })?;
@@ -469,46 +601,211 @@ impl Vault {
         }) {
             // Added properties or options, new colours or settings: the rows'
             // values and markdown stay as they are.
-            return Ok(new);
+            let undo = serde_json::to_string(&undo).map_err(|e| invalid(e.to_string()))?;
+            return Ok((new, 0, undo));
         }
         let old_by: HashMap<&str, &PropDef> = old.iter().map(|d| (d.key.as_str(), d)).collect();
         let new_by: HashMap<&str, &PropDef> = new.iter().map(|d| (d.key.as_str(), d)).collect();
+        let mut lost = 0;
         let tx = db.write_tx()?;
         for row in db.child_ids(&collection)? {
             let props = self.inner.read(&row, |d| d.props())?;
             let mut changes: Vec<(String, PropValue)> = Vec::new();
             for p in props {
-                match (old_by.get(p.key.as_str()), new_by.get(p.key.as_str())) {
-                    (Some(_), None) => changes.push((p.key, PropValue::Empty)),
+                let v = match (old_by.get(p.key.as_str()), new_by.get(p.key.as_str())) {
+                    (Some(_), None) => PropValue::Empty,
                     (Some(o), Some(n)) if o != n => {
                         let v = convert(&p.value, o, n);
-                        if v != p.value {
-                            changes.push((p.key, v));
+                        // Gone, or cut down to one of several options.
+                        let cut = matches!(n.kind, PropKind::Select | PropKind::Status)
+                            && matches!(&p.value, PropValue::MultiSelect(ids) if ids.len() > 1);
+                        if o.kind != n.kind && (v == PropValue::Empty || cut) {
+                            lost += 1;
                         }
+                        v
                     }
-                    _ => {}
+                    _ => continue,
+                };
+                if v != p.value {
+                    undo.rows
+                        .push((row.clone(), p.key.clone(), p.value, v.clone()));
+                    changes.push((p.key, v));
                 }
             }
-            if changes.is_empty() {
-                // Names in the markdown may have changed.
-                self.inner.rerender(&row);
-                continue;
-            }
-            self.inner.edit(&row, |d| {
-                for (k, v) in &changes {
-                    if *v == PropValue::Empty {
-                        d.remove_prop(k)?;
-                    } else {
-                        d.set_prop(k, v)?;
-                    }
-                }
-                Ok(())
-            })?;
-            self.inner.sync_meta(&db, &row)?;
+            self.write_row(&db, &row, &changes)?;
         }
         tx.commit()?;
         self.inner.index_committed(&db, Vec::new());
-        Ok(new)
+        drop(db);
+        if old.iter().any(|o| !new_by.contains_key(o.key.as_str())) {
+            self.clean_view_blocks(&collection, &new, &mut undo)?;
+        }
+        let undo = serde_json::to_string(&undo).map_err(|e| invalid(e.to_string()))?;
+        Ok((new, lost, undo))
+    }
+
+    /// Takes back a [`Vault::change_schema`]: the removed or retyped
+    /// properties, the rows' values and the views. What changed since is
+    /// kept: a value another writer set after it is not replaced by the old
+    /// one (after a retype it is converted back, where it can be).
+    pub fn undo_schema(&self, undo: String) -> Result<()> {
+        let undo: SchemaUndo = serde_json::from_str(&undo).map_err(|e| invalid(e.to_string()))?;
+        let collection = undo.collection;
+        let db = lock(&self.inner.db);
+        exists(&db, &collection)?;
+        let mut schema = self
+            .inner
+            .read(&collection, |d| d.schema().unwrap_or_default())?;
+        // Restored keys, with the definition they had until now (None: gone).
+        let mut restored: Vec<(PropDef, Option<PropDef>)> = Vec::new();
+        for (index, old, new) in undo.props {
+            let at = schema.iter().position(|d| d.key == old.key);
+            let mut def = old.clone();
+            while schema
+                .iter()
+                .any(|d| d.key != def.key && fold(&d.name) == fold(&def.name))
+            {
+                def.name.push_str(" (1)");
+            }
+            match (new, at) {
+                (None, None) => {
+                    schema.insert(index.min(schema.len()), def);
+                    restored.push((old, None));
+                }
+                (Some(new), Some(at)) if schema[at].kind == new.kind => {
+                    let now = std::mem::replace(&mut schema[at], def);
+                    restored.push((old, Some(now)));
+                }
+                // Removed or retyped again since.
+                _ => {}
+            }
+        }
+        let schema = normalize_schema(schema)?;
+        self.inner.edit(&collection, |d| {
+            d.set_schema(&schema)?;
+            let mut views = d.views();
+            for v in &mut views {
+                if let Some((before, _)) = undo.views.iter().find(|(_, after)| after == v) {
+                    *v = before.clone();
+                }
+            }
+            d.set_views(&views)
+        })?;
+        self.inner.sync_meta(&db, &collection)?;
+        let written: HashMap<(&str, &str), (&PropValue, &PropValue)> = undo
+            .rows
+            .iter()
+            .map(|(row, key, before, after)| ((row.as_str(), key.as_str()), (before, after)))
+            .collect();
+        let tx = db.write_tx()?;
+        for row in db.child_ids(&collection)? {
+            let props = self.inner.read(&row, |d| d.props())?;
+            let mut changes = Vec::new();
+            for (old, now) in &restored {
+                let current = props
+                    .iter()
+                    .find(|p| p.key == old.key)
+                    .map_or(PropValue::Empty, |p| p.value.clone());
+                let v = match written.get(&(row.as_str(), old.key.as_str())) {
+                    Some((before, after)) if **after == current => (*before).clone(),
+                    _ => match now {
+                        Some(now) => match convert(&current, now, old) {
+                            PropValue::Empty => continue,
+                            v => v,
+                        },
+                        None => continue,
+                    },
+                };
+                if v != current {
+                    changes.push((old.key.clone(), v));
+                }
+            }
+            self.write_row(&db, &row, &changes)?;
+        }
+        tx.commit()?;
+        self.inner.index_committed(&db, Vec::new());
+        drop(db);
+        for (page, block, before, after) in undo.blocks {
+            let blocks = self.inner.read(&page, |d| d.blocks());
+            let mut views = Vec::new();
+            if let Ok(blocks) = &blocks {
+                views_of(blocks, &collection, page == collection, &mut views);
+            }
+            if views.iter().any(|b| b.id == block && b.text == after) {
+                self.apply(
+                    page,
+                    vec![BlockOp::SetText {
+                        id: block,
+                        text: before,
+                        marks: Vec::new(),
+                    }],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes a row's converted values; without any, its markdown may still
+    /// show old names.
+    fn write_row(&self, db: &Index, row: &str, changes: &[(String, PropValue)]) -> Result<()> {
+        if changes.is_empty() {
+            self.inner.rerender(row);
+            return Ok(());
+        }
+        let row = row.to_string();
+        self.inner.edit(&row, |d| {
+            for (k, v) in changes {
+                if *v == PropValue::Empty {
+                    d.remove_prop(k)?;
+                } else {
+                    d.set_prop(k, v)?;
+                }
+            }
+            Ok(())
+        })?;
+        self.inner.sync_meta(db, &row)
+    }
+
+    /// Drops removed properties from every view block showing `collection`,
+    /// on its own page and on others.
+    fn clean_view_blocks(
+        &self,
+        collection: &str,
+        schema: &[PropDef],
+        undo: &mut SchemaUndo,
+    ) -> Result<()> {
+        let pages: Vec<PageId> = {
+            let db = lock(&self.inner.db);
+            let mut st = db.conn.prepare_cached("SELECT id FROM pages")?;
+            let ids = st
+                .query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            ids
+        };
+        for page in pages {
+            // A page that cannot be read does not stop the change.
+            let Ok(blocks) = self.inner.read(&page, |d| d.blocks()) else {
+                continue;
+            };
+            let mut views = Vec::new();
+            views_of(&blocks, collection, page == collection, &mut views);
+            let mut ops = Vec::new();
+            for b in views {
+                if let Some(text) = cleaned_view_block(b, schema) {
+                    undo.blocks
+                        .push((page.clone(), b.id.clone(), b.text.clone(), text.clone()));
+                    ops.push(BlockOp::SetText {
+                        id: b.id.clone(),
+                        text,
+                        marks: Vec::new(),
+                    });
+                }
+            }
+            if !ops.is_empty() {
+                self.apply(page, ops)?;
+            }
+        }
+        Ok(())
     }
 
     fn collection_schema(&self, db: &Index, collection: &str) -> Result<Vec<PropDef>> {

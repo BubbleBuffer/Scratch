@@ -428,6 +428,16 @@ pub struct PropDef {
     pub config: String,
 }
 
+/// The result of `change_schema`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SchemaChange {
+    pub schema: Vec<PropDef>,
+    /// Row values that could not be converted to a property's new kind.
+    pub lost: u32,
+    /// Hand back to `undo_schema` to take the change back.
+    pub undo: String,
+}
+
 // ------------------------------------------------------- views and queries
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

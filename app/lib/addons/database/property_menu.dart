@@ -3,6 +3,9 @@
 // freeze, hide, wrap, insert left or right, duplicate, delete. Also the
 // property type picker ("Basic" and "Advanced" types, searchable).
 
+import 'dart:async';
+
+import 'package:bb_ui/bb_ui.dart' show showToast;
 import 'package:flutter/widgets.dart';
 
 import '../../core/models.dart' hide StatusGroup;
@@ -85,6 +88,29 @@ Future<void> showPropertyMenu(BuildContext anchor, DbController ctl, PropDef? de
     showPanel<void>(anchor, globalRectOf(anchor),
         (ctx) => PropertyMenu(ctl: ctl, def: def, editing: editing, anchor: anchor, inPage: inPage),
         width: 290);
+
+/// The toast after a property was deleted or retyped.
+void _offerUndo(BuildContext context, CollectionStore store, String title, SchemaChange change) {
+  late final ToastHandle toast;
+  toast = showToast(
+    context,
+    builder: (_, progress) => ToastCard(
+      title: title,
+      message: change.lost == 0
+          ? null
+          : '${change.lost} ${change.lost == 1 ? 'value' : 'values'} could not be converted',
+      progress: progress,
+      content: Button.quiet(
+        label: 'Undo',
+        key: const ValueKey('schema-undo'),
+        intent: Run(() {
+          toast.dismiss();
+          unawaited(store.undoSchema(change.undo));
+        }),
+      ),
+    ),
+  );
+}
 
 enum _Page { main, edit, type, numberFormat, dateFormat, statusGroup }
 
@@ -174,7 +200,10 @@ class _PropertyMenuState extends State<PropertyMenu> {
                 final d = def;
                 if (d == null) return;
                 setState(() => page = _Page.edit);
-                final saved = await store.changeType(d, k);
+                if (k == d.kind) return;
+                final toasts = Navigator.of(context, rootNavigator: true);
+                final (saved, change) = await store.changeType(d, k);
+                if (toasts.mounted) _offerUndo(toasts.context, store, 'Type changed', change);
                 if (mounted) setState(() => def = saved);
               },
             ),
@@ -236,11 +265,14 @@ class _PropertyMenuState extends State<PropertyMenu> {
           _close();
           store.duplicateProperty(d, inView: (i.honorInPage && widget.inPage) ? null : view);
         }),
-        _DeletePropIntent: IntentAction<_DeletePropIntent>((_, _) {
+        _DeletePropIntent: IntentAction<_DeletePropIntent>((_, _) async {
           final d = def;
           if (d == null) return;
+          final toasts = Navigator.of(context, rootNavigator: true);
+          final s = store;
           _close();
-          store.deleteProperty(d.key);
+          final change = await s.deleteProperty(d.key);
+          if (toasts.mounted) _offerUndo(toasts.context, s, 'Property deleted', change);
         }),
         _SetVisibilityIntent: IntentAction<_SetVisibilityIntent>((i, _) {
           final d = def;

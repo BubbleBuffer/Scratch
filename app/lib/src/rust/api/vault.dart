@@ -96,6 +96,12 @@ abstract class NotesVault implements RustOpaqueInterface {
     required PlatformInt64 dayToMs,
   });
 
+  /// `set_schema` with what an Undo needs (see `SchemaChange`).
+  Future<SchemaChange> changeSchema({
+    required String collection,
+    required List<PropDef> schema,
+  });
+
   /// Removes every external row of `source`. Other sources and all pages stay.
   Future<void> clearSearchSource({required String source});
 
@@ -586,6 +592,8 @@ abstract class NotesVault implements RustOpaqueInterface {
   /// to pending review; journal repairs remain log-only. Both retain an undone
   /// application in their history and in the conflict log.
   Future<void> undoConflict({required String page, required String id});
+
+  Future<void> undoSchema({required String undo});
 
   /// Removes a registration and finishes its stream, including while idle.
   Future<void> unwatchQuery({required BigInt handle});

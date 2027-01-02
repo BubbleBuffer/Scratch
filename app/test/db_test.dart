@@ -113,7 +113,64 @@ void main() {
     });
   });
 
+  group('schema changes', () {
+    // Not [settle]: it would wait the toast out.
+    Future<void> tapUndo(WidgetTester tester) async {
+      for (var i = 0; i < 40 && byKey('schema-undo').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(byKey('schema-undo'));
+      await settle(tester);
+    }
+
+    dbTest('a type change and a delete offer Undo', (tester) async {
+      await pumpDb(tester, mobile: false);
+      await openView(tester, 'Table');
+      final link = await valueOf(tester, 'Website redesign', 'Link');
+      await tapKey(tester, 'col-Link');
+      await tapKey(tester, 'prop-edit');
+      await tapKey(tester, 'prop-type');
+      await tester.tap(byKey('type-number'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('3 values could not be converted'), findsOneWidget);
+      await tapUndo(tester);
+      expect((await schemaOf(tester)).firstWhere((d) => d.name == 'Link').kind, PropKind.url);
+      expect((await valueOf(tester, 'Website redesign', 'Link')).text, link.text);
+      await escape(tester);
+
+      await tapKey(tester, 'col-Tags');
+      await tapKey(tester, 'prop-edit');
+      await tester.tap(byKey('edit-delete'));
+      await tapUndo(tester);
+      expect((await schemaOf(tester)).map((d) => d.name), contains('Tags'));
+      expect((await valueOf(tester, 'Website redesign', 'Tags')).ids, [db.optionId('Tags', 'Design')]);
+    });
+
+    dbTest('a filter left on a deleted property hides no rows', (tester) async {
+      await pumpDb(tester, mobile: false);
+      await updateViewBlock(tester, db.projects, 'Table',
+          (v) => v.copyWith(filter: Filters.cond('gone', FilterOp.is_, Values.text('x'))));
+      await openView(tester, 'Table');
+      expect(byKey('title-Pricing page'), findsOneWidget);
+    });
+  });
+
   group('cells', () {
+    dbTest('tap a number cell on a phone', (tester) async {
+      await pumpDb(tester, mobile: true);
+      await openView(tester, 'Table', mobile: true);
+      await tapKey(tester, 'cell-API migration-Estimate');
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.byType(EditableText).last, '42');
+      await submit(tester);
+      expect((await valueOf(tester, 'API migration', 'Estimate')).number, 42);
+    });
+
     dbTest('edit a number cell', (tester) async {
       await pumpDb(tester, mobile: false);
       await openView(tester, 'Table');

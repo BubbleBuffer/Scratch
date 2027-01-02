@@ -804,6 +804,17 @@ impl NotesVault {
         Ok(self.inner.set_schema(collection, schema).map_err(err)?.into_iter().map(prop_def_from).collect())
     }
 
+    /// `set_schema` with what an Undo needs (see `SchemaChange`).
+    pub fn change_schema(&self, collection: String, schema: Vec<PropDef>) -> Result<SchemaChange, String> {
+        let schema = schema.into_iter().map(prop_def_to).collect();
+        let (schema, lost, undo) = self.inner.change_schema(collection, schema).map_err(err)?;
+        Ok(SchemaChange { schema: schema.into_iter().map(prop_def_from).collect(), lost, undo })
+    }
+
+    pub fn undo_schema(&self, undo: String) -> Result<(), String> {
+        self.inner.undo_schema(undo).map_err(err)
+    }
+
     pub fn list_views(&self, collection: String) -> Result<Vec<ViewDef>, String> {
         Ok(self.inner.list_views(collection).map_err(err)?.into_iter().map(view_from).collect())
     }

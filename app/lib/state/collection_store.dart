@@ -344,7 +344,7 @@ class CollectionStore extends ChangeNotifier {
     ]);
     if (_inactive) return;
     schema = r[0] as List<PropDef>;
-    views = src != null ? src.views : r[1] as List<ViewDef>;
+    views = _known(src != null ? src.views : r[1] as List<ViewDef>);
     templateId = r[2] as String?;
     final p = r[3] as PageData;
     final ancestors = <String>{collection};
@@ -472,8 +472,12 @@ class CollectionStore extends ChangeNotifier {
     final writes = _writes;
     if (_schemaDirty) {
       _schemaDirty = false;
+      final old = view;
       await _loadMeta();
       if (_inactive) return;
+      final now = view;
+      // The query changed (a filtered property came or went): load anew.
+      if (withRows && old != null && now != null && old.id == now.id && _requery(old, now)) return _loadRows();
     }
     if (!withRows) {
       _changed();
@@ -516,12 +520,57 @@ class CollectionStore extends ChangeNotifier {
 
   // ---------------------------------------------------------------- views
 
+  /// [all] without what names a property the schema does not have: a view
+  /// left with a filter on a deleted property would show no rows.
+  List<ViewDef> _known(List<ViewDef> all) {
+    bool has(String key) => key.startsWith(r'$') || key == '*' || def(key) != null;
+    Filter? prune(Filter f) {
+      if (f.kind == FilterKind.cond) return f.cond == null || has(f.cond!.prop) ? f : null;
+      final kids = [for (final k in f.children) ?prune(k)];
+      if (listEquals(kids, f.children)) return f;
+      // A group that loses all its conditions goes.
+      return kids.isEmpty ? null : Filter(kind: f.kind, children: kids, cond: f.cond);
+    }
+
+    return [
+      for (final v in all)
+        () {
+          final filter = v.filter == null ? null : prune(v.filter!);
+          final sorts = [for (final x in v.sorts) if (has(x.prop)) x];
+          final visible = [for (final k in v.visibleProps) if (has(k)) k];
+          final group = v.groupBy != null && has(v.groupBy!) ? v.groupBy : null;
+          final date = v.dateProp != null && has(v.dateProp!) ? v.dateProp : null;
+          final cover = v.cardCover != null && has(v.cardCover!) ? v.cardCover : null;
+          if (identical(filter, v.filter) &&
+              sorts.length == v.sorts.length &&
+              visible.length == v.visibleProps.length &&
+              group == v.groupBy &&
+              date == v.dateProp &&
+              cover == v.cardCover) {
+            return v;
+          }
+          return ViewDef(
+            id: v.id,
+            name: v.name,
+            kind: v.kind,
+            filter: filter,
+            sorts: sorts,
+            groupBy: group,
+            dateProp: date,
+            visibleProps: visible,
+            cardCover: cover,
+            config: v.config,
+          );
+        }(),
+    ];
+  }
+
   /// The view blocks changed: take their views, reloading rows when the
   /// shown view's query changed.
   void _onSourceViews() {
     if (_inactive) return;
     final old = view;
-    views = viewSource!.views;
+    views = loaded ? _known(viewSource!.views) : viewSource!.views;
     final now = view;
     if (old == null || now == null || old.id != now.id || _requery(old, now)) {
       if (old?.kind != now?.kind || old?.dateProp != now?.dateProp || old?.id != now?.id) rangeProp = null;
@@ -822,16 +871,24 @@ class CollectionStore extends ChangeNotifier {
   // --------------------------------------------------------------- schema
 
   /// Saves [next] as the schema; returns it as the core normalised it.
-  Future<List<PropDef>> setSchema(List<PropDef> next) async {
+  Future<List<PropDef>> setSchema(List<PropDef> next) async => (await _changeSchema(next)).schema;
+
+  Future<SchemaChange> _changeSchema(List<PropDef> next) async {
     schema = next;
     _changed();
     final promotes = loaded && pageType == documentType;
-    final r = await _write((v) => v.setSchema(collection: collection, schema: next));
+    final r = await _write((v) => v.changeSchema(collection: collection, schema: next));
     if (promotes) pageType = databaseType;
     if (_inactive) return r;
-    schema = r;
+    schema = r.schema;
     _changed();
     return r;
+  }
+
+  /// Takes back the schema change that gave [undo].
+  Future<void> undoSchema(String undo) async {
+    await _write((v) => v.undoSchema(undo: undo));
+    await load();
   }
 
   /// [name] (or the kind's default name), numbered when the schema has it.
@@ -870,24 +927,27 @@ class CollectionStore extends ChangeNotifier {
     return r.firstWhere((x) => x.key == d.key, orElse: () => d);
   }
 
-  Future<PropDef> changeType(PropDef d, PropKind kind) {
+  /// Returns the property as saved, and what the change did.
+  Future<(PropDef, SchemaChange)> changeType(PropDef d, PropKind kind) async {
     final opts = d.hasOptions ? d.options : const <SelectOption>[];
     final next = d.copyWith(
       kind: kind,
       options: kind == PropKind.status && opts.isEmpty ? defaultOptions(kind) : opts,
       config: kind == d.kind ? d.config : defaultConfig(kind),
     );
-    return updateProperty(next);
+    final r = await _changeSchema([for (final x in schema) x.key == d.key ? next : x]);
+    return (r.schema.firstWhere((x) => x.key == d.key, orElse: () => next), r);
   }
 
-  Future<void> deleteProperty(String key) async {
+  Future<SchemaChange> deleteProperty(String key) async {
     for (final v in views) {
       if (v.visibleProps.contains(key)) {
         views = [for (final x in views) x.id == v.id ? x.copyWith(visibleProps: [...x.visibleProps]..remove(key)) : x];
       }
     }
-    await setSchema([for (final x in schema) if (x.key != key) x]);
+    final r = await _changeSchema([for (final x in schema) if (x.key != key) x]);
     await load();
+    return r;
   }
 
   /// Copies property [d] (and its values) next to it.
