@@ -50,7 +50,10 @@ class _DayNoteState extends State<_DayNote> {
   String? _firstBlock;
   String? _bootstrapPage;
   String? _bootstrapBlock;
-  TextEditingValue? _initialEditingValue;
+  /// The editor is loading: the starter stays and takes typing until the
+  /// editor's block takes focus.
+  bool _handover = false;
+  String _written = '';
   TextEditingValue _draftValue = TextEditingValue.empty;
   bool _loading = true;
   bool _creating = false;
@@ -101,9 +104,9 @@ class _DayNoteState extends State<_DayNote> {
         _loading = false;
         _failed = false;
         if (_page != id) {
+          _endHandover();
           _page = id;
           _firstBlock = null;
-          _initialEditingValue = null;
         }
       });
     } catch (_) {
@@ -181,9 +184,11 @@ class _DayNoteState extends State<_DayNote> {
       // still saves the old day's draft without focusing the newly viewed day.
       if (!mounted) return;
       setState(() {
+        // An editor already up for this page has nothing to take over.
+        if (_page != id) _handover = true;
         _page = id;
         _firstBlock = block;
-        _initialEditingValue = _draftValue;
+        _written = saved;
         _loading = false;
       });
     } catch (_) {
@@ -196,10 +201,34 @@ class _DayNoteState extends State<_DayNote> {
     }
   }
 
+  /// Gives up waiting for the editor, writing what the starter took since the
+  /// last write.
+  void _endHandover() {
+    if (!_handover) return;
+    _handover = false;
+    final text = _draftValue.text;
+    if (text == _written || _app!.vault.isClosed) return;
+    unawaited(
+      _app!.vault
+          .apply(_page!, [
+            BOp(
+              op: OpKind.setText,
+              id: _firstBlock!,
+              kind: Kinds.paragraph,
+              text: text,
+              marks: const [],
+              checked: false,
+            ),
+          ])
+          .catchError((Object e) => debugPrint('day note draft failed: $e')),
+    );
+  }
+
   Future<void> _openPage() async {
     final id = _page;
     if (id == null || _opening) return;
     final pages = context.read<PageStore>();
+    _endHandover();
     // Release the inline editor before opening the same document as a page.
     // PageSession's live-document callbacks belong to one editor at a time.
     setState(() => _opening = true);
@@ -217,7 +246,6 @@ class _DayNoteState extends State<_DayNote> {
         setState(() {
           _opening = false;
           _firstBlock = null;
-          _initialEditingValue = null;
         });
       }
     }
@@ -231,8 +259,8 @@ class _DayNoteState extends State<_DayNote> {
     // Other entry points (capture, search, reminders) can also open this page.
     final openAsPage = stack.topId != null;
     if (openAsPage) {
+      _endHandover();
       _firstBlock = null;
-      _initialEditingValue = null;
     }
     return Actions(
       actions: {
@@ -285,18 +313,26 @@ class _DayNoteState extends State<_DayNote> {
               Text('Loading…', style: ts(context.type.uiSmall, c.textTertiary))
             else if (page != null)
               if (!_opening && !openAsPage)
-                PageScreen(
-                  key: ValueKey('today-note-editor-$page'),
-                  pageId: page,
-                  initialTitle: dayTitle(widget.day, year: true),
-                  embedded: true,
-                  initialBlock: _firstBlock,
-                  initialEditingValue: _initialEditingValue,
+                Offstage(
+                  key: ValueKey('today-note-editor-slot-$page'),
+                  offstage: _handover,
+                  child: PageScreen(
+                    key: ValueKey('today-note-editor-$page'),
+                    pageId: page,
+                    initialTitle: dayTitle(widget.day, year: true),
+                    embedded: true,
+                    initialBlock: _firstBlock,
+                    initialEditingValue: _handover ? () => _draftValue : null,
+                    onInitialFocus: () {
+                      if (mounted) setState(() => _handover = false);
+                    },
+                  ),
                 )
               else
-                const SizedBox.shrink()
-            else
+                const SizedBox.shrink(),
+            if (!_loading && (page == null || _handover))
               Padding(
+                key: const ValueKey('today-note-start-slot'),
                 padding: const EdgeInsets.symmetric(vertical: Space.xs),
                 child: PlainField(
                   key: const ValueKey('today-note-start'),
@@ -305,7 +341,10 @@ class _DayNoteState extends State<_DayNote> {
                   style: ts(context.type.body, c.textPrimary),
                   placeholder: 'Start writing today’s note…',
                   textInputAction: TextInputAction.newline,
-                  onChanged: (_) => unawaited(_create()),
+                  onChanged: (_) {
+                    // During the handover the editor takes this text over.
+                    if (!_handover) unawaited(_create());
+                  },
                 ),
               ),
             if (_failed)
@@ -326,6 +365,7 @@ class _DayNoteState extends State<_DayNote> {
   @override
   void dispose() {
     _lookupGeneration++;
+    _endHandover();
     _debounce.cancel();
     _app?.feed.removeListener(_changed);
     _draft.removeListener(_rememberDraft);

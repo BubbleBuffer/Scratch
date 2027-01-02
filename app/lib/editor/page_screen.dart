@@ -82,6 +82,7 @@ class PageScreen extends StatefulWidget {
     this.navigationPreview = false,
     this.embedded = false,
     this.initialEditingValue,
+    this.onInitialFocus,
   });
   final String pageId;
   final String initialTitle;
@@ -99,8 +100,12 @@ class PageScreen extends StatefulWidget {
   /// The caller owns page headings/navigation; blocks and editing stay here.
   final bool embedded;
 
-  /// Transfers a bootstrap input's caret/composition to [initialBlock].
-  final TextEditingValue? initialEditingValue;
+  /// Transfers a bootstrap input's text and caret/composition to
+  /// [initialBlock]. Read again when the block takes focus, so what the input
+  /// took while the page loaded comes along; [onInitialFocus] then says the
+  /// input can go.
+  final ValueGetter<TextEditingValue>? initialEditingValue;
+  final VoidCallback? onInitialFocus;
 
   @override
   State<PageScreen> createState() => PageEditorState();
@@ -522,7 +527,7 @@ class PageEditorState extends State<PageScreen>
       _revealNavigationBlock(widget.initialBlock!);
     }
     debugPrint('page loaded in ${sw.elapsedMilliseconds} ms');
-    final initialValue = widget.initialEditingValue;
+    final initialValue = widget.initialEditingValue?.call();
     final initialNode = d.byId[widget.initialBlock];
     if (initialValue != null && initialNode != null) {
       final controller = ctl(initialNode);
@@ -535,6 +540,10 @@ class PageEditorState extends State<PageScreen>
       SchedulerBinding.instance.addPostFrameCallback(
         (_) => titleFocus.requestFocus(),
       );
+    }
+    // No block to hand the input to: let it go.
+    if (initialValue != null && initialNode == null) {
+      widget.onInitialFocus?.call();
     }
   }
 
@@ -971,10 +980,16 @@ class PageEditorState extends State<PageScreen>
       _ensureVisible(r);
       if (_resumeBootstrapInput && widget.initialBlock == id) {
         _resumeBootstrapInput = false;
-        // The bootstrap input already wrote this text. Resume ordinary menu
-        // parsing once its real block row/caret is laid out and focused.
+        // The bootstrap input took typing until now. Save what it added and
+        // resume ordinary menu parsing at the laid out, focused caret.
+        final value = widget.initialEditingValue?.call();
+        if (value != null) {
+          ctl(n).value = value;
+          if (value.text != n.text) onChanged(n, value);
+        }
         _updateSlash(n, ctl(n).value);
         _updateMention(n, ctl(n).value, typed: true);
+        widget.onInitialFocus?.call();
       }
       return;
     }
