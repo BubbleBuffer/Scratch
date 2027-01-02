@@ -10,6 +10,7 @@ import '../../state/sync_store.dart';
 import '../../ui/ui.dart';
 import '../settings/settings_screen.dart';
 import 'certificate_view.dart';
+import 'sync_error.dart';
 import 'sync_icons.dart';
 
 String phaseLabel(SyncPhase p) => switch (p) {
@@ -119,7 +120,7 @@ Future<void> showSyncDetails(BuildContext context, Rect anchor, SyncPhase phase,
           ),
         ] else if (message != null) ...[
           const Gap(Space.sm),
-          Text(message, key: const ValueKey('sync-error-message'), style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
+          SyncErrorText(message, messageKey: const ValueKey('sync-error-message'), color: c.textSecondary),
         ],
         for (final l in lines) ...[
           const Gap(Space.xs),

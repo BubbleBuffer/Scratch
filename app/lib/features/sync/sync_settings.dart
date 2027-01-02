@@ -29,6 +29,7 @@ import 'pairing_codec.dart';
 import 'hub_auth.dart';
 import 'qr.dart';
 import 'sync_control.dart';
+import 'sync_error.dart';
 import 'sync_indicator.dart';
 
 // ---------------------------------------------------------------------------
@@ -121,7 +122,7 @@ class SyncStatusCard extends StatelessWidget {
       else if (message != null)
         Padding(
           padding: const EdgeInsets.only(top: Space.md),
-          child: Text(message, key: const ValueKey('connect-error'), style: ts(context.type.ui, c.dangerText, weight: Weight.regular)),
+          child: SyncErrorText(message, messageKey: const ValueKey('connect-error'), color: c.dangerText),
         ),
     ]);
   }
@@ -305,6 +306,9 @@ class _ConnectSettingsState extends State<ConnectSettings> {
   final _token = TextEditingController();
   String? _error;
 
+  /// [_error] is the core's raw message, not a sentence of ours.
+  bool _rawError = false;
+
   /// The hub of the last failed connect (for an untrusted certificate).
   String? _failedUrl;
 
@@ -337,7 +341,10 @@ class _ConnectSettingsState extends State<ConnectSettings> {
     final typed = p?.token ?? _token.text.trim();
     final code = p?.code ?? (typed.isEmpty ? _pastedCode : null);
     if (url.isEmpty || (code == null && typed.length < minSecretLength)) {
-      setState(() => _error = 'Enter the hub address and the token, or paste a pairing code.');
+      setState(() {
+        _error = 'Enter the hub address and the token, or paste a pairing code.';
+        _rawError = false;
+      });
       return;
     }
     setState(() => _busy = true);
@@ -359,6 +366,7 @@ class _ConnectSettingsState extends State<ConnectSettings> {
       _error = null;
     } catch (e) {
       _error = '$e';
+      _rawError = true;
       _failedUrl = url;
     }
     if (mounted) setState(() => _busy = false);
@@ -450,7 +458,9 @@ class _ConnectSettingsState extends State<ConnectSettings> {
                 padding: const EdgeInsets.only(top: Space.md),
                 child: isUntrustedCertificateError(_error)
                     ? _failedCertificate(context)
-                    : Text(_error!, style: ts(context.type.ui, c.dangerText, weight: Weight.regular)),
+                    : _rawError
+                        ? SyncErrorText(_error!, color: c.dangerText)
+                        : Text(_error!, style: ts(context.type.ui, c.dangerText, weight: Weight.regular)),
               ),
             const Gap(Space.md),
             Align(
@@ -567,7 +577,12 @@ class _HubSettingsState extends State<HubSettings> {
         ),
       ),
       if (sync.hubError != null)
-        SNotice(sync.hubError!, kind: SNoticeKind.bad, textKey: const ValueKey('hub-error')),
+        SNotice(
+          syncErrorSentence(sync.hubError!),
+          kind: SNoticeKind.bad,
+          textKey: const ValueKey('hub-error'),
+          below: SyncErrorDetail(sync.hubError!),
+        ),
       if (bound != null) ...[
         const SRule(),
         SRow(
@@ -859,6 +874,9 @@ class _AddDeviceViewState extends State<AddDeviceView> {
   String? _url;
   String? _error;
 
+  /// [_error] is the core's raw message, not a sentence of ours.
+  bool _rawError = false;
+
   @override
   void initState() {
     super.initState();
@@ -887,7 +905,10 @@ class _AddDeviceViewState extends State<AddDeviceView> {
     if (label.isEmpty) return;
     final sync = context.read<SyncStore>();
     if (sync.devices.any((d) => d.label == label)) {
-      setState(() => _error = 'A device named "$label" is already paired. Pick another name, or unpair it first.');
+      setState(() {
+        _error = 'A device named "$label" is already paired. Pick another name, or unpair it first.';
+        _rawError = false;
+      });
       return;
     }
     try {
@@ -899,7 +920,12 @@ class _AddDeviceViewState extends State<AddDeviceView> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _rawError = true;
+        });
+      }
     }
   }
 
@@ -930,7 +956,10 @@ class _AddDeviceViewState extends State<AddDeviceView> {
         ),
         if (_error != null) ...[
           const Gap(Space.sm),
-          Text(_error!, style: ts(context.type.ui, c.inlineCodeText, weight: Weight.regular)),
+          if (_rawError)
+            SyncErrorText(_error!, color: c.inlineCodeText)
+          else
+            Text(_error!, style: ts(context.type.ui, c.inlineCodeText, weight: Weight.regular)),
         ],
         const Gap(Space.lg),
         const Row(children: [Button.primary(key: ValueKey('create-pairing'), label: 'Create pairing code', intent: _CreatePairingIntent())]),

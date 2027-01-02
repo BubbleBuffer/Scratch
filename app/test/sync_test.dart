@@ -299,10 +299,25 @@ void main() {
       await settleUntil(tester, () => tv.app.sync.phase.$1 == SyncPhase.error);
       expect(find.text('Sync error'), findsOneWidget);
       await tapAndSettle(tester, key('sync-indicator'));
-      expect(textOf(tester, 'sync-error-message'), contains('401'));
+      expect(textOf(tester, 'sync-error-message'), 'The hub refused this device.');
+      expect(textOf(tester, 'sync-error-detail'), contains('401'));
     } finally {
       await real(tester, () => tv.app.sync.disconnect());
       await other.close(tester);
+    }
+  });
+
+  appTest('phone: a hub that was never reached is not shown as synced', (tester) async {
+    final tv = await pumpApp(tester, mobile: true);
+    try {
+      // Port 1: nothing listens there.
+      await real(tester, () => tv.app.sync.connect('http://127.0.0.1:1', 'ab' * 32));
+      await settleUntil(tester, () => tv.app.sync.phase.$1 == SyncPhase.offline);
+      await openMobileSettings(tester);
+      expect(find.text('Synced'), findsNothing);
+      expect(find.text('Offline'), findsWidgets);
+    } finally {
+      await real(tester, () => tv.app.sync.disconnect());
     }
   });
 

@@ -26,6 +26,7 @@ import '../ai/ai_settings_body.dart';
 import '../ai/ai_store.dart';
 import '../mounts/mounts.dart';
 import '../sync/conflicts.dart';
+import '../sync/sync_indicator.dart' show phaseLabel;
 import '../share/share_popup.dart' show shareClientOf;
 import '../share/shared_links_settings.dart';
 import '../sync/sync_settings.dart';
@@ -411,7 +412,7 @@ class SettingsPage extends StatelessWidget {
     return switch (s) {
       SettingsSection.general => settings.theme == ThemePref.system ? 'System theme' : settings.theme.label,
       SettingsSection.reminders => settings.reminders.enabled ? 'On' : 'Off',
-      SettingsSection.sync => sync.connected ? 'Synced' : (sync.hosting ? 'Hub on' : 'Off'),
+      SettingsSection.sync => sync.connected ? phaseLabel(sync.phase.$1) : (sync.hosting ? 'Hub on' : 'Off'),
       SettingsSection.conflicts => sync.conflicts.isEmpty ? null : '${sync.conflicts.length}',
       SettingsSection.agent => _agentValue(context),
       _ => null,
