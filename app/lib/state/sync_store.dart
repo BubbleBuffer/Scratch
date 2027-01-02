@@ -18,11 +18,14 @@ import '../features/sync/cert_trust.dart';
 
 /// What the top-bar indicator shows.
 enum SyncPhase {
-  /// Neither a client nor the hub is running.
+  /// Not set up: no client, and no hub with paired devices.
   off,
 
-  /// The client's last sync succeeded (or, hub only, the hub is serving).
+  /// The client's last sync succeeded.
   synced,
+
+  /// No client; the embedded hub serves paired devices.
+  hubOn,
 
   /// A sync is in progress (or the first one has not finished).
   syncing,
@@ -131,7 +134,7 @@ class SyncStore extends ChangeNotifier {
       return (SyncPhase.synced, null);
     }
     if (hubError != null) return (SyncPhase.error, hubError);
-    if (hubAddress != null) return (SyncPhase.synced, null);
+    if (hosting && devices.isNotEmpty) return (SyncPhase.hubOn, null);
     return (SyncPhase.off, null);
   }
 

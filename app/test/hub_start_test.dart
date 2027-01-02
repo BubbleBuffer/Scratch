@@ -50,6 +50,14 @@ void main() {
     expect(AppSettings.load(settings.file!).hubEnabled, isFalse);
   });
 
+  test('a hub serving on its own is not synced', () async {
+    settings.update((s) => s.hubAddress = '127.0.0.1:0');
+    await setHubEnabled(sync, settings, true);
+
+    expect(sync.hosting, isTrue);
+    expect(sync.phase, (SyncPhase.off, null));
+  });
+
   test(
     'failed address restart turns sharing off; retry clears the error',
     () async {

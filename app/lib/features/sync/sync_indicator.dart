@@ -1,5 +1,5 @@
 // The sync indicator in the top bar: a cloud icon (and on desktop a short
-// label) for synced, syncing, offline and error. Tapping it shows the
+// label) for synced, syncing, offline, error and a serving hub. Tapping it shows the
 // details (hub, last sync, the error) with "Sync now" and "Sync settings".
 // Hidden while sync is off.
 
@@ -10,11 +10,13 @@ import '../../state/sync_store.dart';
 import '../../ui/ui.dart';
 import '../settings/settings_screen.dart';
 import 'certificate_view.dart';
+import 'sync_error.dart';
 import 'sync_icons.dart';
 
 String phaseLabel(SyncPhase p) => switch (p) {
       SyncPhase.off => 'Sync off',
       SyncPhase.synced => 'Synced',
+      SyncPhase.hubOn => 'Hub on',
       SyncPhase.syncing => 'Syncing…',
       SyncPhase.offline => 'Offline',
       SyncPhase.error => 'Sync error',
@@ -23,6 +25,7 @@ String phaseLabel(SyncPhase p) => switch (p) {
 SyncIco phaseIcon(SyncPhase p) => switch (p) {
       SyncPhase.off => SyncIco.cloud,
       SyncPhase.synced => SyncIco.cloudCheck,
+      SyncPhase.hubOn => SyncIco.cloud,
       SyncPhase.syncing => SyncIco.cloudSync,
       SyncPhase.offline => SyncIco.cloudOff,
       SyncPhase.error => SyncIco.cloudAlert,
@@ -119,7 +122,7 @@ Future<void> showSyncDetails(BuildContext context, Rect anchor, SyncPhase phase,
           ),
         ] else if (message != null) ...[
           const Gap(Space.sm),
-          Text(message, key: const ValueKey('sync-error-message'), style: ts(context.type.ui, c.textSecondary, weight: Weight.regular)),
+          SyncErrorText(message, messageKey: const ValueKey('sync-error-message'), color: c.textSecondary),
         ],
         for (final l in lines) ...[
           const Gap(Space.xs),
