@@ -497,7 +497,7 @@ fn looks_svg(b: &[u8]) -> bool {
                 Some(i) => t = rest[i + 3..].trim_start(),
                 None => return false,
             }
-        } else if t.len() >= 9 && t[..9].eq_ignore_ascii_case("<!doctype") {
+        } else if t.get(..9).is_some_and(|s| s.eq_ignore_ascii_case("<!doctype")) {
             match t.find('>') {
                 Some(i) => t = t[i + 1..].trim_start(),
                 None => return false,
@@ -506,8 +506,7 @@ fn looks_svg(b: &[u8]) -> bool {
             break;
         }
     }
-    t.len() >= 4
-        && t[..4].eq_ignore_ascii_case("<svg")
+    t.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("<svg"))
         && t[4..].starts_with(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/')
 }
 
@@ -766,6 +765,10 @@ mod tests {
 
     #[test]
     fn sniffs_images_and_refuses_scripted_svg() {
+        // Text with a wide character across the compared lengths.
+        for text in ["abc\u{e4} text", "12345678\u{e4} text"] {
+            assert!(sniff_image(text.as_bytes()).is_none());
+        }
         assert_eq!(sniff_image(PNG), Some(ImageType::Png));
         assert_eq!(sniff_image(b"\xff\xd8\xff\xe0rest"), Some(ImageType::Jpeg));
         assert_eq!(sniff_image(b"GIF89a...."), Some(ImageType::Gif));
