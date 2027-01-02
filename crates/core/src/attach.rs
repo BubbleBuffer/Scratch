@@ -128,7 +128,8 @@ pub(crate) fn blobs_dir(root: &Path) -> PathBuf {
 }
 
 pub(crate) fn blob_path(root: &Path, id: &str) -> PathBuf {
-    blobs_dir(root).join(&id[..2]).join(id)
+    // Not always a hash (a stored cover can be any text), so never panic.
+    blobs_dir(root).join(id.get(..2).unwrap_or(id)).join(id)
 }
 
 /// MIME type from the file name's extension.
@@ -253,6 +254,14 @@ pub(crate) fn list_blobs(root: &Path) -> Result<Vec<(String, i64)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_blob_path_takes_any_id() {
+        // A stored cover that is not a hash, as `restore_version` reads it.
+        for id in ["", "a", "aä", "🎉"] {
+            assert!(blob_path(Path::new("v"), id).starts_with("v"));
+        }
+    }
 
     #[test]
     fn sha256_vectors() {
