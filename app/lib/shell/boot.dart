@@ -23,6 +23,7 @@ import '../core/link_previews.dart';
 import '../core/models.dart';
 import '../core/paths.dart';
 import '../core/vault.dart';
+import '../editor/page_screen.dart';
 import '../features/bakeoff.dart';
 import '../features/settings/settings_screen.dart' show appVersion;
 import '../features/settings/settings_store.dart';
@@ -95,10 +96,14 @@ class _NotesAppState extends State<NotesApp> {
   Future<void> _flush() async {
     final app = _app;
     if (app == null) return;
+    // A failed save is logged and never keeps the app from closing.
     try {
+      await PageEditorState.saveOpenPages();
       await app.pageStore.lastSave;
       await app.vault.flush();
-    } catch (_) {}
+    } catch (e) {
+      AppLog.info('save on close failed: $e');
+    }
   }
 
   void _readIndexProgress(String root, DateTime openedAt) {

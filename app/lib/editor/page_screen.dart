@@ -108,6 +108,21 @@ class PageScreen extends StatefulWidget {
 
 class PageEditorState extends State<PageScreen>
     implements BlockEditingHost, HeadingProgressHost, HeadingCompletionHost {
+  /// Editors holding a live page.
+  static final _live = <PageEditorState>{};
+
+  /// Writes the title and body of every open page, for when the app is about
+  /// to go away.
+  static Future<void> saveOpenPages() => Future.wait([
+    for (final editor in _live)
+      if (!editor._saved) editor._saveOpenPage(),
+  ]);
+
+  Future<void> _saveOpenPage() {
+    _saveTitle();
+    return session.save();
+  }
+
   Doc? doc;
   // The focusable first line of an empty page stays local until a block edit.
   // Its insert is sent before that edit, in the same transaction.
@@ -274,6 +289,7 @@ class PageEditorState extends State<PageScreen>
           ? _pages.detached(widget.pageId)
           : _pages.open(widget.pageId);
       session.queue.onError = (e) => debugPrint('apply failed: $e');
+      if (!preview) _live.add(this);
       session.currentBlocks = _currentBlocks;
       session.currentTitle = _currentTitle;
       session.external.addListener(_adoptExternal);
@@ -707,6 +723,7 @@ class PageEditorState extends State<PageScreen>
     if (_embedTitles != null) removeEmbedTitleResolver(_embedTitles!);
     _blockHighlightTimer?.cancel();
     if (!preview && !widget.embedded) Bakeoff.instance.screen = 'list';
+    _live.remove(this);
     _saveNow();
     _meta.removeListener(_onMeta);
     for (final c in _ctl.values) {
