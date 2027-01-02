@@ -1,8 +1,13 @@
 // A phone turned to landscape keeps the phone layout, inside the safe area.
 
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notes_app/editor/page_screen.dart';
+import 'package:notes_app/shell/home.dart';
+import 'package:notes_app/shell/navigation.dart';
 
 import 'harness.dart';
 
@@ -57,11 +62,10 @@ void main() {
     await settle(tester);
     await tester.binding.handlePopRoute();
     await settle(tester);
-    // The page tree may still be open; back to Today.
-    if (find.byKey(const ValueKey('mobile-sidebar-close')).evaluate().isNotEmpty) {
-      await closeMobileTreeWithBack(tester);
-    }
 
-    await openShowcase(tester);
+    // The tree is too low here to have the row built: open the page directly.
+    unawaited(openPage(tester.element(find.byType(HomeScreen)), current.showcaseId, ''));
+    await settle(tester);
+    expect(find.byType(PageScreen), findsOneWidget);
   });
 }
