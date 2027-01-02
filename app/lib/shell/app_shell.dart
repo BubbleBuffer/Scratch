@@ -91,7 +91,7 @@ class _NotesShellState extends State<NotesShell> {
                 selectionColor: colors.textSelection,
                 child: ColoredBox(
                   color: colors.desk,
-                  child: CallbackShortcuts(
+                  child: _SideInsets(child: CallbackShortcuts(
                     bindings: {
                       for (final c in commandRegistry.all)
                         for (final s in c.boundShortcuts)
@@ -112,7 +112,7 @@ class _NotesShellState extends State<NotesShell> {
                         ),
                       ),
                     ),
-                  ),
+                  )),
                 ),
               ),
             ),
@@ -124,6 +124,36 @@ class _NotesShellState extends State<NotesShell> {
         return app;
       },
       home: PageStackHome(child: widget.home),
+    );
+  }
+}
+
+/// On a compact window the side insets (a phone in landscape) are taken here
+/// for every screen and popup, and the strips show the desk colour behind.
+/// Top and bottom stay with the screens.
+class _SideInsets extends StatelessWidget {
+  const _SideInsets({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final sides = context.sizeClass.isCompact
+        ? EdgeInsets.only(left: media.padding.left, right: media.padding.right)
+        : EdgeInsets.zero;
+    // Always the same tree, so nothing below loses its state on rotation.
+    return Padding(
+      padding: sides,
+      child: ClipRect(
+        child: MediaQuery(
+          data: sides == EdgeInsets.zero
+              ? media
+              : media
+                    .removePadding(removeLeft: true, removeRight: true)
+                    .copyWith(size: Size(media.size.width - sides.horizontal, media.size.height)),
+          child: child,
+        ),
+      ),
     );
   }
 }

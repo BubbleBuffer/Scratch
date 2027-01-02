@@ -81,10 +81,14 @@ class _PickerRoute extends PopupRoute<RunnerAssignment> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => CustomSingleChildLayout(
-    delegate: _PickerLayout(anchor),
-    child: builder(context),
-  );
+  ) {
+    // [anchor] is global; the overlay may start beside a side inset.
+    final overlay = navigator!.overlay!.context.findRenderObject()! as RenderBox;
+    return CustomSingleChildLayout(
+      delegate: _PickerLayout(anchor.shift(-overlay.localToGlobal(Offset.zero))),
+      child: builder(context),
+    );
+  }
 
   @override
   Widget buildTransitions(
