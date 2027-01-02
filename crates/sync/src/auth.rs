@@ -335,15 +335,20 @@ impl Tokens {
         Ok(code)
     }
 
-    /// Redeems a pairing code (once, whatever the outcome) for `device`
-    /// with `key`: the entry gets a new token, already key-bound. Returns
-    /// the token and the label.
+    /// Redeems a pairing code for `device` with `key`: the code's entry gets
+    /// a new token, already key-bound. Returns the token and the label.
+    ///
+    /// A `device` that is paired already takes its entry over only with the
+    /// key bound there and a fresh proof of it (`proven`, asked only then,
+    /// records the proof's challenge as used). Anything else is a 409, which
+    /// leaves the code redeemable: a copied vault has the id, not the key.
     pub fn redeem_code(
         &self,
         code: &str,
         device: &str,
         hub_device: &str,
         key: &BoundKey,
+        proven: impl FnOnce() -> Result<bool>,
     ) -> Result<(String, String)> {
         check_device_id(device, hub_device)?;
         let token = random_hex()?;
@@ -360,14 +365,23 @@ impl Tokens {
             return Err(SyncError::Status(400, "invalid or expired pairing code".into()));
         };
         let mut e = entries.remove(i);
-        if let Some(other) = entries.iter().find(|x| x.device.as_deref() == Some(device)) {
-            let msg = format!(
-                "device {device} is already paired as {:?}; unpair it first, or \
-                 delete .vault/device if this vault is a copy",
-                other.label
-            );
-            self.save(&mut cache, entries)?;
-            return Err(SyncError::Status(409, msg));
+        let mine = |x: &Entry| x.device.as_deref() == Some(device);
+        if let Some(other) = entries.iter().find(|x| mine(x)) {
+            let same_key = entries.iter().filter(|x| mine(x)).all(|x| {
+                x.pubkey
+                    .as_deref()
+                    .is_some_and(|p| ct_eq(p.as_bytes(), key.pubkey.as_bytes()))
+            });
+            if !(same_key && proven()?) {
+                let msg = format!(
+                    "this device is already paired as {:?}. Remove that device on the hub, \
+                     then pair again.",
+                    other.label
+                );
+                return Err(SyncError::Status(409, msg));
+            }
+            e.host = entries.iter().any(|x| mine(x) && x.host);
+            entries.retain(|x| !mine(x));
         }
         e.hash = sha256_hex(token.as_bytes());
         e.device = Some(device.to_string());

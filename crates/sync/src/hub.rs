@@ -8,8 +8,9 @@
 //!   device's entry holds that public key and the proof verifies
 //! - `/auth/upgrade`: the legacy device token as the bearer plus a proof;
 //!   binds the key to that token's entry and returns a session
-//! - `/auth/pair` `{code, device, pubkey, key_id}` -> `{token, label}`:
-//!   redeems a one-time pairing code ([`Hub::pair`]) for a key-bound entry
+//! - `/auth/pair` `{code, device, pubkey, key_id, origin?, nonce?, sig?}` ->
+//!   `{token, label}`: redeems a one-time pairing code ([`Hub::pair`]) for a
+//!   key-bound entry; with the proof, a device takes its own entry over
 //!
 //! Routes (all others but `/health` need `Authorization: Bearer <token>`
 //! and the client vault's device id in `X-Device`; the bearer is a session
@@ -41,7 +42,7 @@ use vault_core::{version_includes, Change, PageId, PageUpdate, Vault, VaultError
 use bubblebuffer_device_key::{DeviceId, RelayProof};
 
 use crate::auth::{BoundKey, PairedDevice, Tokens};
-use crate::device_key::{SessionProof, PROOF_LABEL, PROOF_ROLE};
+use crate::device_key::{pair_label, SessionProof, PROOF_LABEL, PROOF_ROLE};
 use crate::encoding;
 use crate::keys::{host_origin, origin_of, KeyAuth, KeyPolicy};
 use crate::retry::Retry;
@@ -677,17 +678,46 @@ impl Hub {
                     device: String,
                     pubkey: String,
                     key_id: String,
+                    /// The proof of the key; older clients send none.
+                    origin: Option<String>,
+                    nonce: Option<String>,
+                    sig: Option<String>,
                 }
                 let b: PairBody = serde_json::from_slice(&body).map_err(bad)?;
                 let key = bound_key(&b.pubkey, &b.key_id)?;
-                let (token, label) = self.tokens.redeem_code(b.code.trim(), &b.device, &self.device, &key)?;
-                // A new key for this device id: its earlier sessions end.
+                let code = b.code.trim();
+                // A proof that does not verify counts as none: the code
+                // still pairs a device id the hub does not know.
+                let proven = match (b.origin, b.nonce, b.sig) {
+                    (Some(origin), Some(nonce), Some(sig)) => {
+                        let proof = SessionProof {
+                            device: b.device.clone(),
+                            key_id: b.key_id,
+                            pubkey: b.pubkey,
+                            origin,
+                            nonce,
+                            sig,
+                        };
+                        let label = pair_label(code, &b.device);
+                        self.verify_proof(&label, &proof, req.header("Host"))
+                            .inspect_err(|e| tracing::warn!("pairing proof refused: {e}"))
+                            .ok()
+                    }
+                    _ => None,
+                };
+                let (token, label) = self.tokens.redeem_code(code, &b.device, &self.device, &key, || {
+                    match &proven {
+                        Some((_, nonce)) => self.keys.use_nonce(nonce),
+                        None => Ok(false),
+                    }
+                })?;
+                // Its entry is new: earlier sessions of this device end.
                 self.keys.drop_device(&b.device);
                 Ok(json(serde_json::json!({ "token": token, "label": label })))
             }
             "/auth/session" | "/auth/upgrade" => {
                 let proof: SessionProof = serde_json::from_slice(&body).map_err(bad)?;
-                let (key, nonce) = self.verify_proof(&proof, req.header("Host"))?;
+                let (key, nonce) = self.verify_proof(PROOF_LABEL, &proof, req.header("Host"))?;
                 if path == "/auth/upgrade" {
                     let token = req
                         .header("Authorization")
@@ -728,11 +758,16 @@ impl Hub {
         }
     }
 
-    /// Checks a session proof: the origin this hub answers at, a live
-    /// challenge this hub issued and the signature. Returns the key it
-    /// proves and the nonce; the caller records the nonce as used once the
-    /// proof is also authorized.
-    fn verify_proof(&self, p: &SessionProof, host: Option<&str>) -> Result<(BoundKey, [u8; 32])> {
+    /// Checks a proof signed under `label`: the origin this hub answers at,
+    /// a live challenge this hub issued and the signature. Returns the key
+    /// it proves and the nonce; the caller records the nonce as used once
+    /// the proof is also authorized.
+    fn verify_proof(
+        &self,
+        label: &str,
+        p: &SessionProof,
+        host: Option<&str>,
+    ) -> Result<(BoundKey, [u8; 32])> {
         let refused = |m: &str| SyncError::Status(401, m.to_string());
         let nonce: [u8; 32] = hex_array(&p.nonce, "nonce")?;
         if !self.keys.nonce_is_live(&nonce) {
@@ -753,7 +788,7 @@ impl Hub {
         let pubkey: [u8; 32] = hex_array(&p.pubkey, "pubkey")?;
         let sig: [u8; 64] = hex_array(&p.sig, "sig")?;
         let id = DeviceId::parse(&key.key_id).map_err(|_| SyncError::Status(400, "bad key_id".into()))?;
-        RelayProof::verify(PROOF_LABEL, PROOF_ROLE, &p.origin, nonce, id, pubkey, sig)
+        RelayProof::verify(label, PROOF_ROLE, &p.origin, nonce, id, pubkey, sig)
             .map_err(|_| refused("the proof does not verify"))?;
         Ok((key, nonce))
     }

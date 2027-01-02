@@ -4,6 +4,9 @@
 
 mod support;
 
+use std::io::{BufReader, Write};
+use std::net::TcpListener;
+
 use support::TempDir;
 use vault_sync::{DeviceSession, Hub, HubRequest, SyncClient};
 
@@ -117,12 +120,40 @@ fn a_redeemed_pairing_code_syncs_on_sessions_from_the_start() {
     SyncClient::new(va.clone(), &url, &token).sync_once().unwrap();
     assert!(va.list_pages(None, 0, 1000).unwrap().iter().any(|p| p.id == page));
     // The code worked once.
-    assert!(vault_sync::session::redeem_pairing_code(
-        &ta.root(),
-        &va.device_id(),
-        &url,
-        &code,
-        vault_sync::tls::Trust::new(&[]),
-    )
-    .is_err());
+    let redeem = |url: &str, code: &str| {
+        vault_sync::session::redeem_pairing_code(
+            &ta.root(),
+            &va.device_id(),
+            url,
+            code,
+            vault_sync::tls::Trust::new(&[]),
+        )
+    };
+    assert!(redeem(&url, &code).is_err());
+    // A second code for the same vault proves its key and replaces the entry.
+    let (new_token, _) = redeem(&url, &hub.pair("tablet again").unwrap()).unwrap();
+    assert_ne!(new_token, token);
+    assert_eq!(hub.devices().len(), 1);
+    SyncClient::new(va.clone(), &url, &new_token).sync_once().unwrap();
+
+    // An older hub has no challenge route: the client pairs without a proof.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let old_url = format!("http://{}", listener.local_addr().unwrap());
+    let older = std::thread::spawn(move || {
+        [("404 Not Found", "{}"), ("200 OK", r#"{"token":"t","label":"old"}"#)].map(|(status, answer)| {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (start, _, body) = support::read_message(&mut BufReader::new(&stream)).unwrap();
+            write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}",
+                answer.len()
+            )
+            .unwrap();
+            (start, String::from_utf8(body).unwrap())
+        })
+    });
+    assert_eq!(redeem(&old_url, "code").unwrap().1, "old");
+    let [challenge, pair] = older.join().unwrap();
+    assert!(challenge.0.starts_with("POST /auth/challenge "));
+    assert!(pair.0.starts_with("POST /auth/pair ") && !pair.1.contains("\"sig\""), "{}", pair.1);
 }

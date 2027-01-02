@@ -16,6 +16,7 @@ use std::sync::Mutex;
 
 pub use bubblebuffer_device_key::{DeviceId, DeviceKey};
 use bubblebuffer_device_key::{relay_proof_hash, KeyFile, RelayRole};
+use vault_core::sha256_hex;
 
 use crate::{hex_encode, now_ms, Result, SyncError};
 
@@ -143,8 +144,38 @@ pub fn session_proof(
     origin: &str,
     nonce: &[u8; 32],
 ) -> Result<SessionProof> {
+    signed(PROOF_LABEL, key, device, origin, nonce)
+}
+
+/// The proof sent with a pairing `code`, so a hub that knows `device`
+/// already can tell it is still the same device: a [`session_proof`] under
+/// [`pair_label`] instead of [`PROOF_LABEL`].
+pub fn pair_proof(
+    key: &DeviceKey,
+    device: &str,
+    code: &str,
+    origin: &str,
+    nonce: &[u8; 32],
+) -> Result<SessionProof> {
+    signed(&pair_label(code, device), key, device, origin, nonce)
+}
+
+/// The label of a pairing proof. It names the code (hashed) and the device
+/// id, so the signature is good for nothing else: not a sign-in, and not
+/// another pairing.
+pub(crate) fn pair_label(code: &str, device: &str) -> String {
+    format!("scratch/pair/v1/{}/{device}", sha256_hex(code.trim().as_bytes()))
+}
+
+fn signed(
+    label: &str,
+    key: &DeviceKey,
+    device: &str,
+    origin: &str,
+    nonce: &[u8; 32],
+) -> Result<SessionProof> {
     let public = key.public_key();
-    let hash = relay_proof_hash(PROOF_LABEL, PROOF_ROLE, origin, nonce, key.id(), &public)
+    let hash = relay_proof_hash(label, PROOF_ROLE, origin, nonce, key.id(), &public)
         .map_err(|e| SyncError::Protocol(e.to_string()))?;
     Ok(SessionProof {
         device: device.to_string(),

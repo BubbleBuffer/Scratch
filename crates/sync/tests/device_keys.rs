@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use support::TempDir;
-use vault_sync::device_key::{session_proof, DeviceKey};
+use vault_sync::device_key::{pair_proof, session_proof, DeviceKey, SessionProof};
 use vault_sync::{Hub, HubRequest, KeyPolicy};
 
 const HOST: &str = "127.0.0.1:8787";
@@ -281,6 +281,63 @@ fn a_pairing_code_is_single_use_and_gives_a_key_bound_token() {
     assert_eq!(changes(&hub, s.json["session"].as_str().unwrap()), 200);
     // Used once.
     assert_eq!(redeem(&hub, &code, &DeviceKey::generate().unwrap()).status, 400);
+}
+
+/// A `/auth/pair` body for `key`: the code, and `proof`'s fields.
+fn pair_body(code: &str, key: &DeviceKey, proof: Option<SessionProof>) -> Vec<u8> {
+    let mut body = serde_json::json!({
+        "code": code,
+        "device": DEVICE,
+        "pubkey": session_proof(key, DEVICE, ORIGIN, &[0; 32]).unwrap().pubkey,
+        "key_id": key.id().to_string(),
+    });
+    if let Some(p) = proof {
+        body["origin"] = p.origin.into();
+        body["nonce"] = p.nonce.into();
+        body["sig"] = p.sig.into();
+    }
+    serde_json::to_vec(&body).unwrap()
+}
+
+#[test]
+fn a_paired_device_is_replaced_only_with_a_proof_of_its_key() {
+    let (_d, hub) = hub("dk_pair_again");
+    let key = DeviceKey::generate().unwrap();
+    assert_eq!(redeem(&hub, &hub.pair("phone").unwrap(), &key).status, 200);
+    let old = session(&hub, &key).json["session"].as_str().unwrap().to_string();
+    let code = hub.pair("phone again").unwrap();
+    let prove = |k: &DeviceKey, code: &str, n: &[u8; 32]| pair_proof(k, DEVICE, code, ORIGIN, n).unwrap();
+
+    let stranger = DeviceKey::generate().unwrap();
+    // A challenge a sign-in used up already.
+    let used = nonce(&hub);
+    let signed_in = call(&hub, "POST", "/auth/session", None, DEVICE, &proof(&key, DEVICE, ORIGIN, &used));
+    assert_eq!(signed_in.status, 200);
+    let login = session_proof(&key, DEVICE, ORIGIN, &nonce(&hub)).unwrap();
+    let refused = [
+        ("no proof", pair_body(&code, &key, None)),
+        ("another key", pair_body(&code, &stranger, Some(prove(&stranger, &code, &nonce(&hub))))),
+        ("the bound key named, signed by another", pair_body(&code, &key, Some(prove(&stranger, &code, &nonce(&hub))))),
+        ("a used challenge", pair_body(&code, &key, Some(prove(&key, &code, &used)))),
+        ("a sign-in signature", pair_body(&code, &key, Some(login))),
+        ("another code's signature", pair_body(&code, &key, Some(prove(&key, "other", &nonce(&hub))))),
+    ];
+    for (what, body) in refused {
+        let a = call(&hub, "POST", "/auth/pair", None, DEVICE, &body);
+        assert_eq!(a.status, 409, "{what}: {:?}", a.json);
+        assert_eq!(changes(&hub, &old), 200, "{what}");
+        assert_eq!(session(&hub, &key).status, 200, "{what}");
+        assert!(hub.devices().iter().any(|d| d.label == "phone"), "{what}");
+    }
+
+    // None of that used the code up.
+    let body = pair_body(&code, &key, Some(prove(&key, &code, &nonce(&hub))));
+    let a = call(&hub, "POST", "/auth/pair", None, DEVICE, &body);
+    assert_eq!(a.status, 200, "{:?}", a.json);
+    let labels: Vec<String> = hub.devices().into_iter().map(|d| d.label).collect();
+    assert_eq!(labels, ["phone again"]);
+    assert_eq!(changes(&hub, &old), 401, "the replaced entry's session");
+    assert_eq!(session(&hub, &key).status, 200);
 }
 
 #[test]

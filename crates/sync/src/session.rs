@@ -267,7 +267,9 @@ impl DeviceSession {
 /// link) at the hub at `hub_url` for the vault at `vault_root` (device id
 /// `device`): sends the vault's device key (created if needed) to
 /// `POST /auth/pair` and returns the new device token and its label. The
-/// token is key-bound from the start, and recorded so.
+/// token is key-bound from the start, and recorded so. A signature over a
+/// fresh hub challenge goes with it ([`device_key::pair_proof`]), which lets
+/// a hub that knows this device already replace its old entry.
 pub fn redeem_pairing_code(
     vault_root: &str,
     device: &str,
@@ -281,7 +283,7 @@ pub fn redeem_pairing_code(
         label: String,
     }
     let key = device_key::load_or_create(vault_root)?;
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "code": code.trim(),
         "device": device,
         "pubkey": crate::hex_encode(&key.public_key()),
@@ -290,19 +292,35 @@ pub fn redeem_pairing_code(
     let base = hub_url.trim().trim_end_matches('/');
     let agent = agent(&trust);
     let generation = trust.generation();
-    let mut resp = agent
-        .post(&format!("{base}/auth/pair"))
-        .header("Content-Type", "application/json")
-        .header(DEVICE_HEADER, device)
-        .send(body.to_string().as_bytes())
-        .map_err(|e| transport_error(&trust, generation, e))?;
-    let status = resp.status().as_u16();
-    let raw = resp
-        .body_mut()
-        .with_config()
-        .limit(MAX_ANSWER)
-        .read_to_vec()
-        .map_err(|e| SyncError::Http(e.to_string()))?;
+    let post = |path: &str, body: &str| -> Result<(u16, Vec<u8>)> {
+        let mut resp = agent
+            .post(&format!("{base}{path}"))
+            .header("Content-Type", "application/json")
+            .header(DEVICE_HEADER, device)
+            .send(body.as_bytes())
+            .map_err(|e| transport_error(&trust, generation, e))?;
+        let status = resp.status().as_u16();
+        let raw = resp
+            .body_mut()
+            .with_config()
+            .limit(MAX_ANSWER)
+            .read_to_vec()
+            .map_err(|e| SyncError::Http(e.to_string()))?;
+        Ok((status, raw))
+    };
+    // An older hub has no challenge: pair without the proof.
+    let (status, raw) = post("/auth/challenge", "{}")?;
+    let nonce: Option<[u8; 32]> = (status == 200)
+        .then(|| serde_json::from_slice::<serde_json::Value>(&raw).ok())
+        .flatten()
+        .and_then(|v| hex_decode(v["nonce"].as_str()?)?.try_into().ok());
+    if let (Some(nonce), Some(origin)) = (nonce, origin_of(base)) {
+        let proof = device_key::pair_proof(&key, device, code, &origin, &nonce)?;
+        body["origin"] = proof.origin.into();
+        body["nonce"] = proof.nonce.into();
+        body["sig"] = proof.sig.into();
+    }
+    let (status, raw) = post("/auth/pair", &body.to_string())?;
     if status != 200 {
         return Err(SyncError::Status(status, String::from_utf8_lossy(&raw).into_owned()));
     }
