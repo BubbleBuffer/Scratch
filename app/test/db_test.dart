@@ -52,7 +52,7 @@ void main() {
       await pumpDb(tester, mobile: false);
       await openView(tester, 'Table');
       await tapKey(tester, 'table-add-prop');
-      await tapKey(tester, 'type-number');
+      await tapKey(tester, 'type-select');
       expect(byKey('prop-name'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);

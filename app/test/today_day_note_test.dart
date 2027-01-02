@@ -242,11 +242,21 @@ void main() {
       await tester.ensureVisible(starter());
       const sentence = 'Quick train thought for Friday';
       await tester.enterText(starter(), sentence[0]);
-      for (final ch in sentence.substring(1).split('')) {
+      var pressed = sentence[0];
+      final editor = find.byType(PageScreen, skipOffstage: false);
+      var swapped = 0;
+      for (var frame = 0; frame < 1500 && swapped < 12; frame++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 2)),
         );
         await tester.pump(const Duration(milliseconds: 16));
+        // Slow until the page exists, so that a write of the draft can finish;
+        // then a key in every frame, across the change of fields.
+        final swapping = editor.evaluate().isNotEmpty;
+        if (!swapping && frame % 3 != 0) continue;
+        if (swapping && starter().evaluate().isEmpty) swapped++;
+        final ch = sentence[pressed.length % sentence.length];
+        pressed += ch;
         final field = FocusManager.instance.primaryFocus?.context
             ?.findAncestorStateOfType<EditableTextState>();
         // A key with no field to take it is lost, as on a phone.
@@ -256,15 +266,13 @@ void main() {
           value.replaced(value.selection, ch),
         );
       }
-      await settleUntil(
-        tester,
-        () => starter().evaluate().isEmpty,
-      );
-      expect(editableWith(sentence), findsOneWidget);
+      expect(swapped, 12, reason: 'the editor took over while typing');
+      await settle(tester);
+      expect(editableWith(pressed), findsOneWidget);
       final page = (await dayNote(tester, day))!;
       expect(
         (await blocksOf(tester, page)).map((b) => b.text),
-        contains(sentence),
+        contains(pressed),
       );
     });
 
