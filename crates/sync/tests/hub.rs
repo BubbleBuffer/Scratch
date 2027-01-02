@@ -642,11 +642,14 @@ fn a_bad_page_is_skipped_and_retried() {
     assert_eq!(r.failed[0].page, p);
     assert_eq!(texts(&h, &q), ["three"]);
     let tc = TempDir::new("badc");
-    let c = SyncClient::new(tc.open(), &url, &hub.pair_legacy_token("laptop").unwrap());
+    let laptop = hub.pair_legacy_token("laptop").unwrap();
+    let c = SyncClient::new(tc.open(), &url, &laptop);
     c.sync_once().unwrap();
     assert_eq!(texts(c.vault(), &q), ["three"]);
     assert!(c.vault().load_page(p.clone()).is_err());
-    // Read many times by now, but its delay never passed: one failure.
+    // Another full sync reads it again. Its delay never passed: one failure.
+    let again = SyncClient::new(c.vault().clone(), &url, &laptop);
+    again.sync_once().unwrap();
     assert_eq!(hub.skipped_attempts(&p), 1);
 
     repair(saved);
