@@ -10,6 +10,10 @@ String syncErrorSentence(String raw) {
   if (raw.contains('device-key.json')) return "Scratch couldn't save this device's key.";
   if (raw.startsWith('Could not start the hub')) return "Scratch couldn't start the hub on this computer.";
   if (raw.startsWith('hub connection')) return "Scratch couldn't reach the hub.";
+  if (RegExp(r'^(page|attachment) \S+ could not be synced: ').hasMatch(raw)) {
+    return "Some pages or files couldn't sync yet. Scratch keeps trying.";
+  }
+  if (raw.startsWith('hub answered 409') && raw.contains('already paired')) return 'The hub already knows this device.';
   if (raw.startsWith('hub answered 401') || raw.startsWith('hub answered 403')) return 'The hub refused this device.';
   if (raw.startsWith('hub answered')) return 'The hub reported a problem.';
   if (raw.startsWith('sync protocol')) return "Scratch couldn't read the hub's reply.";
