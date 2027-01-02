@@ -233,6 +233,41 @@ void main() {
   for (final mobile in [false, true]) {
     final form = mobile ? 'mobile' : 'desktop';
 
+    appTest('typing on while the day note is created loses nothing on $form', (
+      tester,
+    ) async {
+      await pumpApp(tester, mobile: mobile, empty: true);
+      final day = current.app.agenda.selectedDay;
+      await settleUntil(tester, () => starter().evaluate().isNotEmpty);
+      await tester.ensureVisible(starter());
+      const sentence = 'Quick train thought for Friday';
+      await tester.enterText(starter(), sentence[0]);
+      for (final ch in sentence.substring(1).split('')) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        final field = FocusManager.instance.primaryFocus?.context
+            ?.findAncestorStateOfType<EditableTextState>();
+        // A key with no field to take it is lost, as on a phone.
+        if (field == null) continue;
+        final value = field.textEditingValue;
+        tester.testTextInput.updateEditingValue(
+          value.replaced(value.selection, ch),
+        );
+      }
+      await settleUntil(
+        tester,
+        () => starter().evaluate().isEmpty,
+      );
+      expect(editableWith(sentence), findsOneWidget);
+      final page = (await dayNote(tester, day))!;
+      expect(
+        (await blocksOf(tester, page)).map((b) => b.text),
+        contains(sentence),
+      );
+    });
+
     appTest('view and focus do not create a day note on $form', (tester) async {
       await pumpApp(tester, mobile: mobile, empty: true);
       final day = current.app.agenda.selectedDay;

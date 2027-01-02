@@ -48,6 +48,18 @@ void main() {
       expect(byKey('col-Points'), findsOneWidget);
     });
 
+    dbTest('Escape closes a property popover and keeps the database open', (tester) async {
+      await pumpDb(tester, mobile: false);
+      await openView(tester, 'Table');
+      await tapKey(tester, 'table-add-prop');
+      await tapKey(tester, 'type-number');
+      expect(byKey('prop-name'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(byKey('prop-name'), findsNothing);
+      expect(byKey('table-add-prop'), findsOneWidget);
+    });
+
     dbTest('add a property from the table header and change its type', (tester) async {
       await pumpDb(tester, mobile: false);
       await openView(tester, 'Table');
