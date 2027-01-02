@@ -746,11 +746,17 @@ class _VaultCalendarScreenState extends State<VaultCalendarScreen> {
         },
       );
       if (!context.sizeClass.isCompact) return month;
-      return Column(
-        children: [
-          SizedBox(height: CalendarScreen.compactMonth, child: month),
-          Expanded(child: _phoneAgenda()),
-        ],
+      // A low window (a phone in landscape) shares its height with the day list.
+      return LayoutBuilder(
+        builder: (context, box) => Column(
+          children: [
+            SizedBox(
+              height: math.min(CalendarScreen.compactMonth, box.maxHeight * .6),
+              child: month,
+            ),
+            Expanded(child: _phoneAgenda()),
+          ],
+        ),
       );
     }
     if (context.sizeClass.isCompact) {

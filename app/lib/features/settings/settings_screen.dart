@@ -194,7 +194,11 @@ class MobileSettingsScaffold extends StatelessWidget {
       child: ColoredBox(
         color: c.bgPrimary,
         child: Padding(
-          padding: EdgeInsets.only(top: mq.padding.top),
+          padding: EdgeInsets.only(
+            left: mq.padding.left,
+            top: mq.padding.top,
+            right: mq.padding.right,
+          ),
           child: Column(children: [
             SizedBox(
               height: Layout.topbarHeight,

@@ -1,7 +1,7 @@
 // The app shell: WidgetsApp (no Material), the theme from the tokens
 // (following the system brightness unless forced), the density from the
 // platform (touch on phones and tablets, pointer on desktop), the size class
-// from the window width, the same tokens for the kit's widgets, and the
+// from the window size, the same tokens for the kit's widgets, and the
 // registered commands' keyboard shortcuts.
 
 import 'package:bb_ui/chat.dart' show BbThemeScope;
@@ -16,12 +16,15 @@ import 'addon_panels.dart';
 import 'navigation.dart';
 import 'page_stack.dart';
 
-/// The size class of a window [width] wide. The wide frame (the sidebar
+/// The size class of a window of [size]. An Android window whose shortest
+/// side is under 600 is a phone, compact in both orientations. The wide frame (the sidebar
 /// beside the page pile) needs more room than bb_ui's medium width, so the
 /// shell counts a window narrower than [ShellLayout.compactBelow] as compact.
-SizeClass shellSizeClass(double width) => width < ShellLayout.compactBelow
+SizeClass shellSizeClass(Size size) =>
+    size.width < ShellLayout.compactBelow ||
+        (defaultTargetPlatform == TargetPlatform.android && size.shortestSide < 600)
     ? SizeClass.compact
-    : SizeClass.forWidth(width);
+    : SizeClass.forWidth(size.width);
 
 class NotesShell extends StatefulWidget {
   const NotesShell({
@@ -75,7 +78,7 @@ class _NotesShellState extends State<NotesShell> {
         final colors = dark ? AppColors.darkTheme : AppColors.light;
         final density =
             widget.density ?? Density.forPlatform(defaultTargetPlatform);
-        final width = MediaQuery.sizeOf(context).width;
+        final size = MediaQuery.sizeOf(context);
         Widget app = AppTheme(
           colors: colors,
           density: density,
@@ -115,7 +118,7 @@ class _NotesShellState extends State<NotesShell> {
             ),
           ),
         );
-        app = SizeClassScope(sizeClass: shellSizeClass(width), child: app);
+        app = SizeClassScope(sizeClass: shellSizeClass(size), child: app);
         app = PageStackScope(stack: _stack, child: app);
         if (widget.wrap != null) app = widget.wrap!(app);
         return app;

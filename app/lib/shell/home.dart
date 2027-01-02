@@ -274,7 +274,9 @@ class _HomeScreenState extends State<HomeScreen> {
       color: c.desk,
       child: Padding(
         padding: EdgeInsets.only(
+          left: mq.padding.left,
           top: mq.padding.top,
+          right: mq.padding.right,
           bottom: mq.viewInsets.bottom,
         ),
         child: Column(
