@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use vault_core::{version_includes, PageId, PageUpdate, Vault, VaultError};
 
 use crate::encoding;
+use crate::retry::Retry;
 use crate::session::DeviceSession;
 use crate::tls::{self, Trust};
 use crate::wire::{
@@ -57,6 +58,17 @@ pub struct SyncReport {
     /// Bytes of request bodies sent, as on the wire (compressed when
     /// compressed).
     pub bytes_up: u64,
+    /// Pages that could not be synced and are still pending. The others
+    /// were synced; these are tried again later.
+    #[serde(default)]
+    pub failed: Vec<PageFailure>,
+}
+
+/// A page a sync went on without, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageFailure {
+    pub page: PageId,
+    pub error: String,
 }
 
 /// Timings of the background loop.
@@ -127,6 +139,47 @@ struct State {
     /// Per page, a version the hub is known to include. A delta sync sends
     /// the pages whose local version this does not cover.
     known: HashMap<PageId, Vec<u8>>,
+    /// Pages that did not sync and are tried again.
+    pending: HashMap<PageId, Pending>,
+}
+
+#[derive(Default)]
+struct Pending {
+    retry: Retry,
+    /// The local version after the failure: a change here retries at once.
+    local: Vec<u8>,
+    error: String,
+}
+
+/// What one `run` goes on without.
+#[derive(Default)]
+struct Skip {
+    /// Per page, the hub version a full sync claims to have, so that the
+    /// hub does not send it again (empty: the page is left out).
+    claim: HashMap<PageId, Vec<u8>>,
+    /// The pages that failed in this run, not those only waiting.
+    failed: HashSet<PageId>,
+}
+
+impl Skip {
+    fn fail(
+        &mut self,
+        pending: &mut HashMap<PageId, Pending>,
+        page: &str,
+        hub: Vec<u8>,
+        error: &dyn std::fmt::Display,
+    ) {
+        let entry = pending.entry(page.to_string()).or_default();
+        if self.failed.insert(page.to_string()) {
+            tracing::warn!("page {page} could not be synced: {error}");
+            entry.retry.failed();
+        }
+        entry.error = error.to_string();
+        let claim = self.claim.entry(page.to_string()).or_default();
+        if !hub.is_empty() {
+            *claim = hub;
+        }
+    }
 }
 
 /// Syncs one vault with a hub. `Send + Sync`; share it behind an `Arc`.
@@ -349,9 +402,11 @@ impl Http {
     }
 }
 
-/// Local page versions as a map.
+/// Local page versions as a map, without the pages that cannot be read
+/// (`run` records those).
 fn local_versions(v: &Vault) -> Result<HashMap<PageId, Vec<u8>>> {
-    Ok(v.sync_page_versions()?
+    Ok(v.sync_page_versions_each()?
+        .0
         .into_iter()
         .map(|p| (p.page, p.version))
         .collect())
@@ -490,6 +545,15 @@ impl SyncClient {
                             Err(e) => return Err(e.into()),
                         }
                     }
+                    report.failed = st
+                        .pending
+                        .iter()
+                        .map(|(page, p)| PageFailure {
+                            page: page.clone(),
+                            error: p.error.clone(),
+                        })
+                        .collect();
+                    report.failed.sort_by(|a, b| a.page.cmp(&b.page));
                     return Ok(report);
                 }
                 false if !restarted => {
@@ -506,23 +570,33 @@ impl SyncClient {
         }
     }
 
+    /// Test hook: pending pages are tried again in the next sync.
+    #[doc(hidden)]
+    pub fn retry_failed_now(&self) {
+        for pending in lock(&self.state).pending.values_mut() {
+            pending.retry.now();
+        }
+    }
+
     /// One sync from `st.base`; false if the hub answered `reset`.
     fn run(&self, st: &mut State, report: &mut SyncReport) -> Result<bool> {
         let v = &self.vault;
         let local_purged = v.purged_pages();
         let base = st.base;
+        let (readable, damaged) = v.sync_page_versions_each()?;
+        let readable: HashMap<_, _> = readable.into_iter().map(|p| (p.page, p.version)).collect();
         // Pages to compare in the first round (None: all): those with
         // local changes the hub is not known to have.
         let mut pages: Option<HashSet<PageId>> = None;
         if base.is_some() {
             let mut ids = HashSet::new();
-            for (id, lv) in local_versions(v)? {
-                let covered = match st.known.get(&id) {
-                    Some(k) => *k == lv || version_includes(k, &lv)?,
+            for (id, lv) in &readable {
+                let covered = match st.known.get(id) {
+                    Some(k) => k == lv || version_includes(k, lv)?,
                     None => false,
                 };
                 if !covered {
-                    ids.insert(id);
+                    ids.insert(id.clone());
                 }
             }
             pages = Some(ids);
@@ -531,6 +605,22 @@ impl SyncClient {
         if full {
             st.hub_blobs.clear();
             st.known.clear();
+        }
+        // Pending pages wait for their delay, unless this compares every
+        // page or the page changed here.
+        let mut skip = Skip::default();
+        for (id, pending) in &st.pending {
+            let local = readable.get(id).map(Vec::as_slice).unwrap_or(&[]);
+            if !full && !pending.retry.due() && local == pending.local {
+                skip.claim.insert(id.clone(), Vec::new());
+            } else if let Some(ids) = &mut pages {
+                ids.insert(id.clone());
+            }
+        }
+        for (page, error) in damaged {
+            if !skip.claim.contains_key(&page) {
+                skip.fail(&mut st.pending, &page, Vec::new(), &error);
+            }
         }
         report.full |= full;
         let mut purged = match (&base, full) {
@@ -553,7 +643,7 @@ impl SyncClient {
                 return Err(SyncError::Protocol("sync does not converge".into()));
             }
             let local = measure!("client.local_versions", local_versions(v)?);
-            let versions: PageBytes = match &pages {
+            let mut versions: PageBytes = match &pages {
                 None => local.iter().map(|(k, x)| (k.clone(), x.clone())).collect(),
                 Some(ids) => {
                     let gone: HashSet<String> = v.purged_pages().into_iter().collect();
@@ -567,6 +657,11 @@ impl SyncClient {
                         .collect()
                 }
             };
+            versions.retain(|(id, _)| !skip.claim.contains_key(id));
+            if full {
+                let claimed = skip.claim.iter().filter(|(_, hub)| !hub.is_empty());
+                versions.extend(claimed.map(|(id, hub)| (id.clone(), hub.clone())));
+            }
             let sent: Vec<PageId> = versions.iter().map(|(k, _)| k.clone()).collect();
             let req = SyncRequest {
                 full,
@@ -619,6 +714,9 @@ impl SyncClient {
             }
             first.get_or_insert((resp.epoch, resp.seq));
             hub_purged = resp.purged_total;
+            // The hub's version of each page it sent.
+            let offered: HashMap<PageId, Vec<u8>> = resp.versions.iter().cloned().collect();
+            let offered = |id: &str| offered.get(id).cloned().unwrap_or_default();
             let mut retained = HashSet::new();
             if st.purge_v2 {
                 report.purged += v.import_purge_records(purge_records)?;
@@ -635,10 +733,14 @@ impl SyncClient {
                 let mut ordinary = Vec::new();
                 for (page, bytes) in std::mem::take(&mut resp.updates) {
                     if let Some(record) = proofs.remove(&page) {
-                        let r = v.import_restored_updates(record, bytes)?;
-                        report.created += r.created;
-                        report.changed += r.changed;
-                        report.conflicts += r.conflicts;
+                        match v.import_restored_updates(record, bytes) {
+                            Ok(r) => {
+                                report.created += r.created;
+                                report.changed += r.changed;
+                                report.conflicts += r.conflicts;
+                            }
+                            Err(e) => skip.fail(&mut st.pending, &page, offered(&page), &e),
+                        }
                     } else if !retained.contains(&page) {
                         ordinary.push((page, bytes));
                     }
@@ -658,19 +760,20 @@ impl SyncClient {
                     .into_iter()
                     .map(|(page, bytes)| PageUpdate { page, bytes })
                     .collect();
-                let r = measure!(
+                let (r, failed) = measure!(
                     "client.import_batch",
-                    if st.purge_v2 {
-                        v.import_updates_batch(updates)?
-                    } else {
-                        v.import_updates_batch_legacy(updates)?
-                    }
+                    v.import_updates_batch_each(updates, !st.purge_v2)?
                 );
+                for (page, e) in failed {
+                    skip.fail(&mut st.pending, &page, offered(&page), &e);
+                }
                 report.created += r.created;
                 report.changed += r.changed;
                 report.conflicts += r.conflicts;
             }
-            self.push(&resp.need, report, st.zstd, st.purge_v2)?;
+            for (page, hub, e) in self.push(&resp.need, report, st.zstd, st.purge_v2)? {
+                skip.fail(&mut st.pending, &page, hub, &e);
+            }
             for b in &resp.need_blobs {
                 self.put_blob(b, report)?;
             }
@@ -684,6 +787,9 @@ impl SyncClient {
             }
             for (id, hv) in resp.versions {
                 st.known.insert(id, hv);
+            }
+            for id in skip.claim.keys() {
+                st.known.remove(id);
             }
             // Next round: pages changed on the hub that this lacks, and,
             // if the budget cut the updates short, this round's pages.
@@ -719,10 +825,19 @@ impl SyncClient {
                 }
                 next.extend(sent);
             }
+            next.retain(|id| !skip.claim.contains_key(id));
             if next.is_empty() {
                 break;
             }
             pages = Some(next);
+        }
+        // What was tried and did not fail again is done.
+        st.pending.retain(|id, _| skip.claim.contains_key(id));
+        let local = local_versions(v)?;
+        for id in &skip.failed {
+            if let Some(pending) = st.pending.get_mut(id) {
+                pending.local = local.get(id).cloned().unwrap_or_default();
+            }
         }
         let (hub_epoch, hub_seq) = first.expect("one round");
         st.base = Some(Base {
@@ -736,13 +851,15 @@ impl SyncClient {
 
     /// Sends the changes the hub asked for, in budget-sized requests.
     /// `compress`: the hub confirmed the zstd capability in this sync.
+    /// Returns the pages that did not get there, each with the hub's version.
     fn push(
         &self,
         need: &PageBytes,
         report: &mut SyncReport,
         compress: bool,
         purge_v2: bool,
-    ) -> Result<()> {
+    ) -> Result<Vec<(PageId, Vec<u8>, String)>> {
+        let mut failed = Vec::new();
         let mut batch: PageBytes = Vec::new();
         let mut size = 0u64;
         let purged: HashSet<_> = self.vault.purged_pages().into_iter().collect();
@@ -756,6 +873,36 @@ impl SyncClient {
         } else {
             HashSet::new()
         };
+        let hub: HashMap<&str, &Vec<u8>> = need.iter().map(|(id, hv)| (id.as_str(), hv)).collect();
+        // A batch the hub rejects is sent again page by page, to find the
+        // pages it rejects. A hub that is away or refuses the sign-in is the
+        // sync's error.
+        let mut send = |batch: PageBytes, report: &mut SyncReport| -> Result<()> {
+            let rejected = |e: &SyncError| matches!(e, SyncError::Status(400 | 404 | 413 | 500, _));
+            let alone = batch.len() == 1;
+            let mut refused = Vec::new();
+            match self.send_push(batch.clone(), report, compress, purge_v2) {
+                Ok(()) => return Ok(()),
+                Err(e) if !rejected(&e) => return Err(e),
+                Err(e) if alone => refused.push((batch[0].0.clone(), e)),
+                Err(_) => {
+                    for page in batch {
+                        let id = page.0.clone();
+                        match self.send_push(vec![page], report, compress, purge_v2) {
+                            Ok(()) => {}
+                            Err(e) if rejected(&e) => refused.push((id, e)),
+                            Err(e) => return Err(e),
+                        }
+                    }
+                }
+            }
+            for (id, e) in refused {
+                let version = hub.get(id.as_str()).map(|v| (*v).clone()).unwrap_or_default();
+                failed.push((id, version, e.to_string()));
+            }
+            Ok(())
+        };
+        let mut unreadable = Vec::new();
         for (id, hv) in need {
             let since = if restored.contains(id) {
                 Vec::new()
@@ -765,19 +912,23 @@ impl SyncClient {
             let bytes = match self.vault.export_updates(id.clone(), since) {
                 Ok(b) => b,
                 Err(VaultError::NotFound(_)) => continue,
-                Err(e) => return Err(e.into()),
+                Err(e) => {
+                    unreadable.push((id.clone(), hv.clone(), e.to_string()));
+                    continue;
+                }
             };
             size += bytes.len() as u64;
             batch.push((id.clone(), bytes));
             if size >= self.budget {
-                self.send_push(std::mem::take(&mut batch), report, compress, purge_v2)?;
+                send(std::mem::take(&mut batch), report)?;
                 size = 0;
             }
         }
         if !batch.is_empty() {
-            self.send_push(batch, report, compress, purge_v2)?;
+            send(batch, report)?;
         }
-        Ok(())
+        failed.extend(unreadable);
+        Ok(failed)
     }
 
     fn send_push(
@@ -1011,7 +1162,13 @@ impl SyncClient {
                 Ok(r) => {
                     covered = seq;
                     s.last_ok_ms = Some(now_ms());
-                    s.last_error = None;
+                    // The sync succeeded, but not for every page.
+                    let failed: Vec<String> = r
+                        .failed
+                        .iter()
+                        .map(|f| format!("page {} could not be synced: {}", f.page, f.error))
+                        .collect();
+                    s.last_error = (!failed.is_empty()).then(|| failed.join("; "));
                     s.last_report = Some(r);
                     backoff = Duration::from_secs(1);
                     retry_at = None;

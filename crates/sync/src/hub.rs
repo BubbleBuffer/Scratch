@@ -44,6 +44,7 @@ use crate::auth::{BoundKey, PairedDevice, Tokens};
 use crate::device_key::{SessionProof, PROOF_LABEL, PROOF_ROLE};
 use crate::encoding;
 use crate::keys::{host_origin, origin_of, KeyAuth, KeyPolicy};
+use crate::retry::Retry;
 use crate::wire::{
     ChangesResponse, PageBytes, PushRequest, PushRequestV2, PushResponse, SyncRequest,
     SyncRequestV2, SyncResponse, SyncResponseV2, PURGE_PROTOCOL,
@@ -64,6 +65,21 @@ const DEFAULT_BUDGET: u64 = 8 << 20;
 /// Largest `/auth/*` body.
 const MAX_AUTH_BODY: u64 = 64 << 10;
 
+/// A push that could not import every page is an error naming them, so the
+/// sender keeps them pending; the others are imported.
+fn refuse(failed: Vec<(PageId, VaultError)>) -> Result<()> {
+    if failed.is_empty() {
+        return Ok(());
+    }
+    let pages: Vec<String> = failed
+        .iter()
+        .map(|(page, error)| format!("could not import page {page}: {error}"))
+        .collect();
+    let message = pages.join("; ");
+    tracing::warn!("{message}");
+    Err(SyncError::Status(500, message))
+}
+
 /// A hub serving one vault. Create it with [`Hub::new`], pair devices with
 /// [`Hub::pair`] and start serving with [`Hub::serve`].
 pub struct Hub {
@@ -74,6 +90,9 @@ pub struct Hub {
     pair_code_ttl_ms: std::sync::Mutex<Option<i64>>,
     epoch: u64,
     device: String,
+    /// Pages that could not be read for a client. Its cursor passed them, so
+    /// delta syncs name them again, and it asks for them once more.
+    stuck: std::sync::Mutex<HashMap<PageId, Retry>>,
 }
 
 /// A running server; [`HubServer::stop`] (or dropping it) stops accepting
@@ -285,6 +304,7 @@ impl Hub {
             keys: KeyAuth::new(),
             pair_code_ttl_ms: std::sync::Mutex::new(None),
             epoch: random_u64()?,
+            stuck: Default::default(),
         }))
     }
 
@@ -471,6 +491,33 @@ impl Hub {
     /// Answers one request: routing, the token and device check, and the
     /// sync handlers. Blocking (a `/changes` long-poll waits up to 60 s),
     /// so async servers call it on a blocking thread.
+    /// Test hook: skipped pages are tried again in the next sync.
+    #[doc(hidden)]
+    pub fn retry_skipped_now(&self) {
+        for retry in self.stuck().values_mut() {
+            retry.now();
+        }
+    }
+
+    fn stuck(&self) -> std::sync::MutexGuard<'_, HashMap<PageId, Retry>> {
+        self.stuck.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// A page this sync goes on without.
+    fn skip_page(&self, page: &str, error: &VaultError) {
+        tracing::warn!("page {page} could not be read, synced without it: {error}");
+        self.stuck().entry(page.to_string()).or_default().failed();
+    }
+
+    /// `sync_page_versions`, without the pages that cannot be read.
+    fn page_versions(&self) -> Result<Vec<vault_core::PageVersion>> {
+        let (versions, failed) = self.vault.sync_page_versions_each()?;
+        for (page, error) in failed {
+            self.skip_page(&page, &error);
+        }
+        Ok(versions)
+    }
+
     pub fn handle(&self, req: HubRequest<'_>) -> HubResponse {
         match measure!("hub.handle", self.route(req)) {
             Ok(r) => r,
@@ -754,12 +801,16 @@ impl Hub {
                 }
             }
         }
+        if let Some(ids) = &mut changed {
+            let stuck = self.stuck();
+            ids.extend(stuck.iter().filter(|(_, r)| r.due()).map(|(id, _)| id.clone()));
+        }
         let purged_all = v.purged_pages();
         let known = (req.hub_purged_known as usize).min(purged_all.len());
         resp.purged = purged_all[known..].to_vec();
         resp.purged_total = purged_all.len() as u32;
         let mine: HashMap<PageId, Vec<u8>> =
-            measure!("hub.sync.page_versions", v.sync_page_versions()?)
+            measure!("hub.sync.page_versions", self.page_versions()?)
             .into_iter()
             .map(|p| (p.page, p.version))
             .collect();
@@ -816,7 +867,10 @@ impl Hub {
                 Ok(b) => b,
                 // Purged since the versions were read.
                 Err(VaultError::NotFound(_)) => continue,
-                Err(e) => return Err(e.into()),
+                Err(e) => {
+                    self.skip_page(id, &e);
+                    continue;
+                }
             };
             count_bytes!("hub.sync.export_bytes", bytes.len());
             used += bytes.len() as u64 + id.len() as u64;
@@ -875,7 +929,7 @@ impl Hub {
             .retain(|(id, _)| !incoming_restore.contains(id));
 
         let purges = v.purge_records();
-        let sync_versions: HashMap<_, _> = v.sync_page_versions()?
+        let sync_versions: HashMap<_, _> = self.page_versions()?
             .into_iter().map(|version| (version.page, version.version)).collect();
         for (id, version) in &req.request.versions {
             if version.is_empty() || incoming_restore.contains(id) {
@@ -926,10 +980,13 @@ impl Hub {
             let bytes = match v.export_updates(record.page.clone(), Vec::new()) {
                 Ok(bytes) => bytes,
                 Err(VaultError::NotFound(_)) => continue,
-                Err(e) => return Err(e.into()),
+                Err(e) => {
+                    self.skip_page(&record.page, &e);
+                    continue;
+                }
             };
-            let version = v
-                .sync_page_versions()?
+            let version = self
+                .page_versions()?
                 .into_iter()
                 .find(|p| p.page == record.page)
                 .ok_or_else(|| SyncError::Protocol("restored page disappeared".into()))?
@@ -949,20 +1006,27 @@ impl Hub {
 
     fn push_v2(&self, req: PushRequestV2) -> Result<PushResponse> {
         let mut result = PushResponse::default();
+        let mut failed = Vec::new();
         let mut records: HashMap<_, _> = req
             .restores
             .into_iter()
             .map(|record| (record.page.clone(), record))
             .collect();
         for (page, bytes) in req.request.updates {
-            let r = match records.remove(&page) {
-                Some(record) => self.vault.import_restored_updates(record, bytes)?,
-                None => self.vault.import_updates(page, bytes)?,
+            let imported = match records.remove(&page) {
+                Some(record) => self.vault.import_restored_updates(record, bytes),
+                None => self.vault.import_updates(page.clone(), bytes),
             };
-            result.created += r.created;
-            result.changed += r.changed;
-            result.conflicts += r.conflicts;
+            match imported {
+                Ok(r) => {
+                    result.created += r.created;
+                    result.changed += r.changed;
+                    result.conflicts += r.conflicts;
+                }
+                Err(error) => failed.push((page, error)),
+            }
         }
+        refuse(failed)?;
         if !records.is_empty() {
             return Err(SyncError::Protocol(
                 "restore proof has no full snapshot".into(),
@@ -972,12 +1036,14 @@ impl Hub {
     }
 
     fn push(&self, req: PushRequest) -> Result<PushResponse> {
-        let r = self.vault.import_updates_batch_legacy(
+        let (r, failed) = self.vault.import_updates_batch_each(
             req.updates
                 .into_iter()
                 .map(|(page, bytes)| PageUpdate { page, bytes })
                 .collect(),
+            true,
         )?;
+        refuse(failed)?;
         Ok(PushResponse {
             created: r.created,
             changed: r.changed,

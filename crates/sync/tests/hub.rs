@@ -548,3 +548,107 @@ fn fetch_pages_reports_what_the_hub_lacks_or_refuses() {
     );
     assert_eq!(d.fetch_pages(&[q]), FetchOutcome::Offline);
 }
+
+type Saved = [(PathBuf, Option<Vec<u8>>); 2];
+
+/// Makes one page of a closed vault unreadable; `repair` puts it back.
+fn damage(dir: &TempDir, page: &str) -> Saved {
+    let vault = dir.0.join(".vault");
+    let doc = vault.join("docs").join(format!("{page}.loro"));
+    let log = vault.join("logs").join(format!("{page}.log"));
+    let saved = [&doc, &log].map(|p| (p.clone(), fs::read(p).ok()));
+    fs::write(&doc, b"junk").unwrap();
+    let _ = fs::remove_file(&log);
+    saved
+}
+
+fn repair(saved: Saved) {
+    for (path, bytes) in saved {
+        match bytes {
+            Some(bytes) => fs::write(path, bytes).unwrap(),
+            None => fs::remove_file(path).unwrap(),
+        }
+    }
+}
+
+/// A page one side cannot read does not stop the sync: the others get
+/// through, it is named in the report, and it syncs once it is readable.
+#[test]
+fn a_bad_page_is_skipped_and_retried() {
+    let (th, ta) = (TempDir::new("badhub"), TempDir::new("bada"));
+    let h = th.open();
+    let (p, q) = (
+        h.create_page(None, "P".into()).unwrap(),
+        h.create_page(None, "Q".into()).unwrap(),
+    );
+    for page in [&p, &q] {
+        h.apply(page.clone(), vec![ins(None, nb("1", "one"))]).unwrap();
+    }
+    let hub = Hub::new(h.clone()).unwrap();
+    let server = hub.serve("127.0.0.1:0").unwrap();
+    let token = hub.pair_legacy_token("phone").unwrap();
+    let url = format!("http://{}", server.addr());
+    let a = SyncClient::new(ta.open(), &url, &token);
+    a.sync_once().unwrap();
+
+    // Damaged here: both sides changed the page, and so did another one.
+    a.vault()
+        .apply(p.clone(), vec![ins(Some("1"), nb("a", "phone"))])
+        .unwrap();
+    a.vault().flush().unwrap();
+    drop(a);
+    for page in [&p, &q] {
+        h.apply(page.clone(), vec![set_text("1", "two")]).unwrap();
+    }
+    let saved = damage(&ta, &p);
+    let a = SyncClient::new(ta.open(), &url, &token);
+    let r = a.sync_once().unwrap();
+    assert_eq!(r.failed.len(), 1, "{r:?}");
+    assert_eq!(r.failed[0].page, p);
+    assert_eq!(texts(a.vault(), &q), ["two"]);
+    // Waiting for its delay, and still named.
+    assert_eq!(a.sync_once().unwrap().failed.len(), 1);
+    repair(saved);
+    a.retry_failed_now();
+    let r = a.sync_once().unwrap();
+    assert!(r.failed.is_empty(), "{r:?}");
+    assert_eq!(texts(a.vault(), &p), ["two", "phone"]);
+    assert_eq!(texts(&h, &p), ["two", "phone"]);
+
+    // Damaged on the hub: it refuses the push of that page only, and sends
+    // a new device everything else.
+    h.flush().unwrap();
+    drop(server);
+    drop(hub);
+    drop(h);
+    let saved = damage(&th, &p);
+    let h = th.open();
+    let hub = Hub::new(h.clone()).unwrap();
+    let server = hub.serve("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.addr());
+    a.vault().flush().unwrap();
+    drop(a);
+    let a = SyncClient::new(ta.open(), &url, &token);
+    for page in [&p, &q] {
+        a.vault()
+            .apply(page.clone(), vec![set_text("1", "three")])
+            .unwrap();
+    }
+    let r = a.sync_once().unwrap();
+    assert_eq!(r.failed.len(), 1, "{r:?}");
+    assert_eq!(r.failed[0].page, p);
+    assert_eq!(texts(&h, &q), ["three"]);
+    let tc = TempDir::new("badc");
+    let c = SyncClient::new(tc.open(), &url, &hub.pair_legacy_token("laptop").unwrap());
+    c.sync_once().unwrap();
+    assert_eq!(texts(c.vault(), &q), ["three"]);
+    assert!(c.vault().load_page(p.clone()).is_err());
+
+    repair(saved);
+    hub.retry_skipped_now();
+    a.retry_failed_now();
+    assert!(a.sync_once().unwrap().failed.is_empty());
+    c.sync_once().unwrap();
+    assert_eq!(texts(c.vault(), &p), ["three", "phone"]);
+    assert_eq!(texts(&h, &p), ["three", "phone"]);
+}

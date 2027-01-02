@@ -928,97 +928,153 @@ impl Vault {
     /// conflicts. Causally new full snapshots restore purged pages. Reports each page
     /// to the change feed.
     pub fn import_updates_batch(&self, updates: Vec<PageUpdate>) -> Result<SyncImport> {
+        self.import_batch(updates, None)
+    }
+
+    /// `import_updates_batch` for sync: a page that cannot be imported is
+    /// returned with its error, and the other pages are still imported.
+    /// `legacy` applies `import_updates_batch_legacy`'s delete-wins rule.
+    pub fn import_updates_batch_each(
+        &self,
+        mut updates: Vec<PageUpdate>,
+        legacy: bool,
+    ) -> Result<(SyncImport, Vec<(PageId, VaultError)>)> {
+        let offered = updates.len();
+        if legacy {
+            updates.retain(|u| !self.inner.is_purged(&u.page));
+        }
+        let skipped = (offered - updates.len()) as u32;
+        let mut failed = Vec::new();
+        let mut report = self.import_batch(updates, Some(&mut failed))?;
+        report.skipped += skipped;
+        Ok((report, failed))
+    }
+
+    /// Without `failed` the first bad page is the batch's error.
+    fn import_batch(
+        &self,
+        updates: Vec<PageUpdate>,
+        mut failed: Option<&mut Vec<(PageId, VaultError)>>,
+    ) -> Result<SyncImport> {
         #[cfg(feature = "storage-metrics")]
         let _b = storage_metrics::span("sync.import_batch");
-        let updated: Vec<_> = updates.iter().map(|u| u.page.clone()).collect();
+        let mut updated: Vec<_> = updates.iter().map(|u| u.page.clone()).collect();
         let mut report = SyncImport::default();
         let mut cold: Vec<PageUpdate> = Vec::new();
         for u in updates {
-            if let Some(imported) = self.import_conflict_archive_update(&u)? {
-                report.created += imported.created;
-                report.changed += imported.changed;
-                report.conflicts += imported.conflicts;
-                report.skipped += imported.skipped;
-                continue;
-            }
-            if self.inner.is_purged(&u.page) {
-                let _purge = lock(&self.inner.purge_sync);
-                if !self.inner.is_purged(&u.page) {
-                    let (changed, conflicts) = self.import_hot(&u.page, &u.bytes)?;
-                    report.changed += changed as u32;
-                    report.conflicts += conflicts;
-                    continue;
+            let page = u.page.clone();
+            if let Err(error) = self.import_update(u, &mut report, &mut cold) {
+                match failed.as_deref_mut() {
+                    Some(failed) => failed.push((page, error)),
+                    None => return Err(error),
                 }
-                let purge = {
-                    let p = lock(&self.inner.purged);
-                    PurgeRecord {
-                        page: u.page.clone(),
-                        version: p.versions.get(&u.page).cloned().flatten(),
-                        device: p.devices.get(&u.page).cloned(),
-                    }
-                };
-                let blob = LoroDoc::decode_import_blob_meta(&u.bytes, true)?;
-                if purge
-                    .version
-                    .as_ref()
-                    .map(|vv| decode_vv(vv).map(|v| v.includes_vv(&blob.partial_end_vv)))
-                    .transpose()?
-                    .unwrap_or(false)
-                {
-                    report.skipped += 1;
-                    continue;
-                }
-                let full = full_restore_doc(&u.page, &u.bytes)?;
-                if purge
-                    .version
-                    .as_ref()
-                    .map(|v| decode_vv(v).map(|v| restore_coverage_includes(&full, &v)))
-                    .transpose()?
-                    .unwrap_or(false)
-                {
-                    report.skipped += 1;
-                    continue;
-                }
-                let mut doc = editor_branch(&full, &purge)?;
-                self.normalize_restored_doc(&mut doc, &purge)?;
-                let record = RestoreRecord {
-                    page: u.page.clone(),
-                    purge_version: purge.version,
-                    version: doc.doc.oplog_vv().encode(),
-                };
-                let bytes = doc.snapshot()?;
-                let r = self.install_restored_snapshot(record, bytes, false)?;
-                report.created += r.created;
-                report.changed += r.changed;
-                report.conflicts += r.conflicts;
-                report.skipped += r.skipped;
-                continue;
-            }
-            // A document file without an index row is recovered before
-            // merging, even when identical updates make no CRDT change.
-            let exists =
-                lock(&self.inner.db).exists(&u.page)? || self.inner.doc_path(&u.page).exists();
-            if exists {
-                let (changed, conflicts) = self.import_hot(&u.page, &u.bytes)?;
-                report.changed += changed as u32;
-                report.conflicts += conflicts;
-            } else if cold.iter().any(|c| c.page == u.page) {
-                // Two updates for one new page: merge them into the first.
-                let first = cold.iter_mut().find(|c| c.page == u.page).expect("page");
-                let doc = LoroDoc::new();
-                doc.import(&first.bytes)?;
-                doc.import(&u.bytes)?;
-                first.bytes = doc.export(ExportMode::Snapshot)?;
-            } else {
-                cold.push(u);
             }
         }
         if !cold.is_empty() {
-            report.created += self.import_cold(cold)?;
+            report.created += self.import_cold(cold, failed.as_deref_mut())?;
         }
-        self.repair_imported_day_notes(&updated)?;
-        self.sweep_conflict_policy()?;
+        if let Some(failed) = &failed {
+            updated.retain(|id| !failed.iter().any(|(page, _)| page == id));
+        }
+        let repaired = self
+            .repair_imported_day_notes(&updated)
+            .and_then(|()| self.sweep_conflict_policy().map(drop));
+        match repaired {
+            // Both run again later; they must not hide which pages failed.
+            Err(error) if failed.is_some() => {
+                tracing::warn!("repair after a sync import failed: {error}")
+            }
+            other => other?,
+        }
         Ok(report)
+    }
+
+    /// One update of a batch. New pages are collected in `cold`.
+    fn import_update(
+        &self,
+        u: PageUpdate,
+        report: &mut SyncImport,
+        cold: &mut Vec<PageUpdate>,
+    ) -> Result<()> {
+        if let Some(imported) = self.import_conflict_archive_update(&u)? {
+            report.created += imported.created;
+            report.changed += imported.changed;
+            report.conflicts += imported.conflicts;
+            report.skipped += imported.skipped;
+            return Ok(());
+        }
+        if self.inner.is_purged(&u.page) {
+            let _purge = lock(&self.inner.purge_sync);
+            if !self.inner.is_purged(&u.page) {
+                let (changed, conflicts) = self.import_hot(&u.page, &u.bytes)?;
+                report.changed += changed as u32;
+                report.conflicts += conflicts;
+                return Ok(());
+            }
+            let purge = {
+                let p = lock(&self.inner.purged);
+                PurgeRecord {
+                    page: u.page.clone(),
+                    version: p.versions.get(&u.page).cloned().flatten(),
+                    device: p.devices.get(&u.page).cloned(),
+                }
+            };
+            let blob = LoroDoc::decode_import_blob_meta(&u.bytes, true)?;
+            if purge
+                .version
+                .as_ref()
+                .map(|vv| decode_vv(vv).map(|v| v.includes_vv(&blob.partial_end_vv)))
+                .transpose()?
+                .unwrap_or(false)
+            {
+                report.skipped += 1;
+                return Ok(());
+            }
+            let full = full_restore_doc(&u.page, &u.bytes)?;
+            if purge
+                .version
+                .as_ref()
+                .map(|v| decode_vv(v).map(|v| restore_coverage_includes(&full, &v)))
+                .transpose()?
+                .unwrap_or(false)
+            {
+                report.skipped += 1;
+                return Ok(());
+            }
+            let mut doc = editor_branch(&full, &purge)?;
+            self.normalize_restored_doc(&mut doc, &purge)?;
+            let record = RestoreRecord {
+                page: u.page.clone(),
+                purge_version: purge.version,
+                version: doc.doc.oplog_vv().encode(),
+            };
+            let bytes = doc.snapshot()?;
+            let r = self.install_restored_snapshot(record, bytes, false)?;
+            report.created += r.created;
+            report.changed += r.changed;
+            report.conflicts += r.conflicts;
+            report.skipped += r.skipped;
+            return Ok(());
+        }
+        // A document file without an index row is recovered before
+        // merging, even when identical updates make no CRDT change.
+        let exists =
+            lock(&self.inner.db).exists(&u.page)? || self.inner.doc_path(&u.page).exists();
+        if exists {
+            let (changed, conflicts) = self.import_hot(&u.page, &u.bytes)?;
+            report.changed += changed as u32;
+            report.conflicts += conflicts;
+        } else if cold.iter().any(|c| c.page == u.page) {
+            // Two updates for one new page: merge them into the first.
+            let first = cold.iter_mut().find(|c| c.page == u.page).expect("page");
+            let doc = LoroDoc::new();
+            doc.import(&first.bytes)?;
+            doc.import(&u.bytes)?;
+            first.bytes = doc.export(ExportMode::Snapshot)?;
+        } else {
+            cold.push(u);
+        }
+        Ok(())
     }
 
     /// Version-one compatibility: even causal tombstones remain delete-wins.
@@ -1399,10 +1455,13 @@ impl Vault {
             coverage.merge(&decode_vv(v)?);
         }
         self.inner.replace_page_doc(&record, &bytes, &coverage)?;
-        self.import_cold(vec![PageUpdate {
-            page: record.page.clone(),
-            bytes,
-        }])?;
+        self.import_cold(
+            vec![PageUpdate {
+                page: record.page.clone(),
+                bytes,
+            }],
+            None,
+        )?;
         self.acknowledge_restore(record.clone())?;
         self.inner.finish_restore_journal(&record.page)?;
         Ok(SyncImport {
@@ -1436,10 +1495,13 @@ impl Vault {
                 {
                     return Err(invalid("installed restoration journal does not match page"));
                 }
-                self.import_cold(vec![PageUpdate {
-                    page: journal.record.page.clone(),
-                    bytes: doc.snapshot()?,
-                }])?;
+                self.import_cold(
+                    vec![PageUpdate {
+                        page: journal.record.page.clone(),
+                        bytes: doc.snapshot()?,
+                    }],
+                    None,
+                )?;
                 self.acknowledge_restore(journal.record.clone())?;
                 self.inner.finish_restore_journal(&journal.record.page)?;
             } else {
@@ -1549,13 +1611,20 @@ impl Vault {
         effect.imported.map(|_| (true, effect.recorded))
     }
     /// Writes pages that are new here. Returns how many.
-    fn import_cold(&self, updates: Vec<PageUpdate>) -> Result<u32> {
+    /// With `failed`, a page that does not decode is listed there and the
+    /// others are written; without, it is the error of the call.
+    fn import_cold(
+        &self,
+        updates: Vec<PageUpdate>,
+        mut failed: Option<&mut Vec<(PageId, VaultError)>>,
+    ) -> Result<u32> {
         #[cfg(feature = "storage-metrics")]
         let _c = storage_metrics::span("sync.import_cold");
         let inner = &self.inner;
         // Decoding dominates, so workers decode owned groups in parallel.
-        // A worker stops at its first error but keeps the pages it decoded
-        // before it.
+        // A strict worker stops at its first error but keeps the pages it
+        // decoded before it.
+        let keep_going = failed.is_some();
         let threads = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
             .clamp(1, 8)
@@ -1568,19 +1637,27 @@ impl Vault {
             }
             groups.last_mut().expect("group").push(update);
         }
-        let parts: Vec<(Vec<ColdPage>, Option<VaultError>)> = std::thread::scope(|sc| {
+        type Decoded = (Vec<ColdPage>, Vec<(PageId, VaultError)>);
+        let parts: Vec<Decoded> = std::thread::scope(|sc| {
             let handles: Vec<_> = groups
                 .into_iter()
                 .map(|group| {
                     sc.spawn(move || {
                         let mut pages = Vec::with_capacity(group.len());
+                        let mut errors = Vec::new();
                         for update in group {
+                            let id = update.page.clone();
                             match inner.read_cold(update) {
                                 Ok(page) => pages.push(page),
-                                Err(e) => return (pages, Some(e)),
+                                Err(e) => {
+                                    errors.push((id, e));
+                                    if !keep_going {
+                                        break;
+                                    }
+                                }
                             }
                         }
-                        (pages, None)
+                        (pages, errors)
                     })
                 })
                 .collect();
@@ -1591,9 +1668,12 @@ impl Vault {
         });
         let mut pages = Vec::with_capacity(per * parts.len());
         let mut decode_error = None;
-        for (decoded, error) in parts {
+        for (decoded, errors) in parts {
             pages.extend(decoded);
-            decode_error = decode_error.or(error);
+            match failed.as_deref_mut() {
+                Some(failed) => failed.extend(errors),
+                None => decode_error = decode_error.or(errors.into_iter().next().map(|(_, e)| e)),
+            }
         }
         if pages.is_empty() {
             return decode_error.map_or(Ok(0), Err);
@@ -1817,16 +1897,33 @@ impl Vault {
     /// Transport versions include retained conflict history for purged pages.
     /// Ordinary `page_versions` continues to describe loadable pages.
     pub fn sync_page_versions(&self) -> Result<Vec<PageVersion>> {
+        let (versions, failed) = self.sync_page_versions_each()?;
+        match failed.into_iter().next() {
+            Some((_, error)) => Err(error),
+            None => Ok(versions),
+        }
+    }
+
+    /// `sync_page_versions` for sync: a purged page whose retained history
+    /// cannot be read is left out and returned with its error.
+    pub fn sync_page_versions_each(
+        &self,
+    ) -> Result<(Vec<PageVersion>, Vec<(PageId, VaultError)>)> {
+        let mut failed = Vec::new();
         let mut versions = self.page_versions()?;
         let active: HashSet<_> = versions.iter().map(|v| v.page.clone()).collect();
         for page in self.inner.archive_page_ids()? {
             if !active.contains(&page) {
-                let doc = self.inner.read_conflict_archive(&page)?;
-                versions.push(PageVersion { page, version: doc.doc.oplog_vv().encode() });
+                match self.inner.read_conflict_archive(&page) {
+                    Ok(doc) => {
+                        versions.push(PageVersion { page, version: doc.doc.oplog_vv().encode() })
+                    }
+                    Err(error) => failed.push((page, error)),
+                }
             }
         }
         versions.sort_by(|left, right| left.page.cmp(&right.page));
-        Ok(versions)
+        Ok((versions, failed))
     }
 
     /// Confirm the current result or restore one historical side of a stable record.

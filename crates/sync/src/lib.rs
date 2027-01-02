@@ -65,6 +65,7 @@ mod encoding;
 mod hub;
 mod keys;
 pub mod open;
+mod retry;
 pub mod session;
 pub mod tls;
 pub mod wire;
@@ -72,7 +73,9 @@ pub mod wire;
 use std::fmt;
 
 pub use auth::PairedDevice;
-pub use client::{BackgroundSync, FetchOutcome, SyncClient, SyncOptions, SyncReport};
+pub use client::{
+    BackgroundSync, FetchOutcome, PageFailure, SyncClient, SyncOptions, SyncReport,
+};
 pub use hub::{Hub, HubRequest, HubResponse, HubServer};
 pub use keys::{origin_of, KeyPolicy};
 pub use session::DeviceSession;
