@@ -254,14 +254,21 @@ void main() {
       },
     );
 
-    appTest('Move to excludes the page and its children and moves it', (
+    appTest('Move to excludes the page, its children and device records', (
       tester,
     ) async {
       final s = await pumpApp(tester, mobile: false);
       final recipes = s.pages['Recipes']!, budget = s.pages['Budget']!;
+      // The newest page, so it would head the suggestions.
+      final device = await core(
+        tester,
+        (v) => v.createPage(title: 'Hub', pageType: 'node'),
+      );
       await openRowMenu(tester, recipes);
       await tapAndSettle(tester, key('tree-menu-move'));
       expect(key('move-to'), findsOneWidget);
+      expect(key('move-pick-$budget'), findsOneWidget);
+      expect(key('move-pick-$device'), findsNothing);
       expect(key('move-to-root'), findsOneWidget);
       expect(key('move-pick-$recipes'), findsNothing);
       expect(key('move-pick-${s.pages['Soups']}'), findsNothing);

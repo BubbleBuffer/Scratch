@@ -93,6 +93,31 @@ void main() {
     expect(sheets(t).topId, b);
   });
 
+  appTest('a page opened after Back replaces the forward entries', (t) async {
+    final s = await pumpApp(t, mobile: false);
+    final [a, b, c, d, e] = [
+      for (final title in [
+        'Recipes',
+        'Budget',
+        'Garden plan',
+        'Reading notes',
+        'Travel checklist',
+      ])
+        s.pages[title]!,
+    ];
+    final back = find.byKey(const ValueKey('nav-back'));
+    for (final id in [a, b, c]) {
+      await open(t, id);
+    }
+    await tapAndSettle(t, back);
+    expect(sheets(t).topId, b);
+    await open(t, d);
+    await open(t, e);
+    expect(sheets(t).canForward, isFalse);
+    await tapAndSettle(t, back);
+    expect(sheets(t).topId, d);
+  });
+
   appTest('Escape pops one sheet but a focused text field retains it', (
     t,
   ) async {
@@ -111,6 +136,39 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(t);
     expect(sheets(t).pages.map(sheets(t).idOf), [a]);
+  });
+
+  appTest('Escape closes an open block menu or link box and keeps the page', (
+    t,
+  ) async {
+    final s = await pumpApp(t, mobile: false);
+    final a = s.showcaseId;
+    await open(t, a);
+    final ed = editor(t, a);
+    final node = ed.doc!.byId['sc03']!;
+    Future<void> escape() async {
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(t);
+    }
+
+    await focusAt(t, editableWith(node.text), 0, extent: 3);
+    ed.openLink();
+    await settle(t);
+    expect(find.byKey(const ValueKey('link-field')), findsOneWidget);
+    await escape();
+    expect(find.byKey(const ValueKey('link-field')), findsNothing);
+    expect(sheets(t).pages.map(sheets(t).idOf), [a]);
+
+    ed.openBlockMenu(node, t.getRect(editableWith(node.text)));
+    await settle(t);
+    expect(find.byKey(const ValueKey('block-menu')), findsOneWidget);
+    await escape();
+    expect(find.byKey(const ValueKey('block-menu')), findsNothing);
+    expect(sheets(t).pages.map(sheets(t).idOf), [a]);
+
+    // With nothing open, Escape still goes back.
+    await escape();
+    expect(sheets(t).pages, isEmpty);
   });
 
   appTest('the Today sidebar row clears the stack back to Home', (t) async {

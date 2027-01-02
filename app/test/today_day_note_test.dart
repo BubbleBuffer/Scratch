@@ -233,6 +233,49 @@ void main() {
   for (final mobile in [false, true]) {
     final form = mobile ? 'mobile' : 'desktop';
 
+    appTest('typing on while the day note is created loses nothing on $form', (
+      tester,
+    ) async {
+      await pumpApp(tester, mobile: mobile, empty: true);
+      final day = current.app.agenda.selectedDay;
+      await settleUntil(tester, () => starter().evaluate().isNotEmpty);
+      await tester.ensureVisible(starter());
+      const sentence = 'Quick train thought for Friday';
+      await tester.enterText(starter(), sentence[0]);
+      var pressed = sentence[0];
+      final editor = find.byType(PageScreen, skipOffstage: false);
+      var swapped = 0;
+      for (var frame = 0; frame < 1500 && swapped < 12; frame++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        // Slow until the page exists, so that a write of the draft can finish;
+        // then a key in every frame, across the change of fields.
+        final swapping = editor.evaluate().isNotEmpty;
+        if (!swapping && frame % 3 != 0) continue;
+        if (swapping && starter().evaluate().isEmpty) swapped++;
+        final ch = sentence[pressed.length % sentence.length];
+        pressed += ch;
+        final field = FocusManager.instance.primaryFocus?.context
+            ?.findAncestorStateOfType<EditableTextState>();
+        // A key with no field to take it is lost, as on a phone.
+        if (field == null) continue;
+        final value = field.textEditingValue;
+        tester.testTextInput.updateEditingValue(
+          value.replaced(value.selection, ch),
+        );
+      }
+      expect(swapped, 12, reason: 'the editor took over while typing');
+      await settle(tester);
+      expect(editableWith(pressed), findsOneWidget);
+      final page = (await dayNote(tester, day))!;
+      expect(
+        (await blocksOf(tester, page)).map((b) => b.text),
+        contains(pressed),
+      );
+    });
+
     appTest('view and focus do not create a day note on $form', (tester) async {
       await pumpApp(tester, mobile: mobile, empty: true);
       final day = current.app.agenda.selectedDay;

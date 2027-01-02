@@ -5,9 +5,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notes_app/core/debounce.dart';
 import 'package:notes_app/core/models.dart';
 import 'package:notes_app/editor/block_row.dart';
 import 'package:notes_app/editor/model.dart';
+import 'package:notes_app/editor/page_screen.dart';
 import 'package:notes_app/features/getting_started.dart';
 
 import 'harness.dart';
@@ -313,6 +315,55 @@ void main() {
           ]));
       await settleUntil(tester, () => editableWith('Changed elsewhere.').evaluate().isNotEmpty);
       expect(editableWith('Changed elsewhere.'), findsOneWidget);
+    });
+
+    appTest('a title being renamed survives an outside change', (tester) async {
+      final s = await pumpApp(tester, mobile: false);
+      await openShowcase(tester);
+      final ed = tester.state<PageEditorState>(find.byType(PageScreen));
+      // A real rename delay, so the outside change arrives before it ends.
+      Debounce.instant = false;
+      await tester.enterText(
+        find.byWidgetPredicate((w) => w is EditableText && w.focusNode == ed.titleFocus),
+        'Renamed here',
+      );
+      Debounce.instant = true;
+      await core(tester, (v) => v.apply(s.showcaseId, [
+            BOp(op: OpKind.setText, id: 'sc03', kind: Kinds.paragraph, text: 'Changed elsewhere.', marks: const [], checked: false),
+          ]));
+      // One millisecond a frame stays well inside the rename delay.
+      for (var i = 0; i < 200 && editableWith('Changed elsewhere.').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(editableWith('Changed elsewhere.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(ed.titleCtl.text, 'Renamed here');
+      expect((await pageOf(tester, s.showcaseId)).title, 'Renamed here');
+    });
+
+    appTest('several inserted lines become one block each, undone at once', (tester) async {
+      final s = await pumpApp(tester, mobile: false);
+      await openShowcase(tester);
+      await focusAt(tester, editableWith(plain), 5);
+      final field = editState(tester, editableWith(plain));
+      final value = field.widget.controller.value;
+      tester.testTextInput.updateEditingValue(value.replaced(value.selection, 'one\ntwo\n\nthree'));
+      await settle(tester);
+      var blocks = await blocksOf(tester, s.showcaseId);
+      final i = blocks.indexWhere((b) => b.id == 'sc03');
+      final tail = 'three${plain.substring(5)}';
+      expect(blocks.sublist(i, i + 4).map((b) => b.text), ['${plain.substring(0, 5)}one', 'two', '', tail]);
+      expect(blocks.length, 22);
+      final last = editState(tester, editableWith(tail)).widget;
+      expect(last.focusNode.hasFocus, isTrue);
+      expect(last.controller.selection.extentOffset, 'three'.length);
+
+      await key(tester, LogicalKeyboardKey.keyZ, ctrl: true);
+      blocks = await blocksOf(tester, s.showcaseId);
+      expect(blocks.length, 19);
+      expect(blocks.firstWhere((b) => b.id == 'sc03').text, plain);
     });
 
     appTest('the page menu moves the page to the trash', (tester) async {

@@ -1,5 +1,4 @@
 // Desktop & mobile route tracking + unified Back/Forward history.
-import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -62,7 +61,6 @@ class PageStackNavigator extends NavigatorObserver with ChangeNotifier {
 
   final List<NavEntry> _history = [const NavEntry.home()];
   int _historyIndex = 0;
-  bool _replayingHistory = false;
 
   static const int maxHistory = 50;
 
@@ -72,7 +70,7 @@ class PageStackNavigator extends NavigatorObserver with ChangeNotifier {
   List<NavEntry> get history => List.unmodifiable(_history);
 
   void recordNav(NavEntry entry) {
-    if (_replayingHistory) return;
+    // Back and Forward move the index first, so their replay lands here.
     if (_history[_historyIndex] == entry) {
       if (entry.kind == NavKind.page &&
           entry.title.isNotEmpty &&
@@ -102,15 +100,6 @@ class PageStackNavigator extends NavigatorObserver with ChangeNotifier {
     _historyIndex++;
     _changed();
     return _history[_historyIndex];
-  }
-
-  Future<T> runHistoryStep<T>(Future<T> Function() fn) async {
-    _replayingHistory = true;
-    try {
-      return await fn();
-    } finally {
-      _replayingHistory = false;
-    }
   }
 
   /// Queue a target until its editor registers, without awaiting route close.

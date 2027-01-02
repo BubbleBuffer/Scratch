@@ -82,6 +82,7 @@ class PageScreen extends StatefulWidget {
     this.navigationPreview = false,
     this.embedded = false,
     this.initialEditingValue,
+    this.onInitialFocus,
   });
   final String pageId;
   final String initialTitle;
@@ -99,8 +100,12 @@ class PageScreen extends StatefulWidget {
   /// The caller owns page headings/navigation; blocks and editing stay here.
   final bool embedded;
 
-  /// Transfers a bootstrap input's caret/composition to [initialBlock].
-  final TextEditingValue? initialEditingValue;
+  /// Transfers a bootstrap input's text and caret/composition to
+  /// [initialBlock]. Read again when the block takes focus, so what the input
+  /// took while the page loaded comes along; [onInitialFocus] then says the
+  /// input can go.
+  final ValueGetter<TextEditingValue>? initialEditingValue;
+  final VoidCallback? onInitialFocus;
 
   @override
   State<PageScreen> createState() => PageEditorState();
@@ -108,6 +113,21 @@ class PageScreen extends StatefulWidget {
 
 class PageEditorState extends State<PageScreen>
     implements BlockEditingHost, HeadingProgressHost, HeadingCompletionHost {
+  /// Editors holding a live page.
+  static final _live = <PageEditorState>{};
+
+  /// Writes the title and body of every open page, for when the app is about
+  /// to go away.
+  static Future<void> saveOpenPages() => Future.wait([
+    for (final editor in _live)
+      if (!editor._saved) editor._saveOpenPage(),
+  ]);
+
+  Future<void> _saveOpenPage() {
+    _saveTitle();
+    return session.save();
+  }
+
   Doc? doc;
   // The focusable first line of an empty page stays local until a block edit.
   // Its insert is sent before that edit, in the same transaction.
@@ -274,6 +294,7 @@ class PageEditorState extends State<PageScreen>
           ? _pages.detached(widget.pageId)
           : _pages.open(widget.pageId);
       session.queue.onError = (e) => debugPrint('apply failed: $e');
+      if (!preview) _live.add(this);
       session.currentBlocks = _currentBlocks;
       session.currentTitle = _currentTitle;
       session.external.addListener(_adoptExternal);
@@ -506,7 +527,7 @@ class PageEditorState extends State<PageScreen>
       _revealNavigationBlock(widget.initialBlock!);
     }
     debugPrint('page loaded in ${sw.elapsedMilliseconds} ms');
-    final initialValue = widget.initialEditingValue;
+    final initialValue = widget.initialEditingValue?.call();
     final initialNode = d.byId[widget.initialBlock];
     if (initialValue != null && initialNode != null) {
       final controller = ctl(initialNode);
@@ -519,6 +540,10 @@ class PageEditorState extends State<PageScreen>
       SchedulerBinding.instance.addPostFrameCallback(
         (_) => titleFocus.requestFocus(),
       );
+    }
+    // No block to hand the input to: let it go.
+    if (initialValue != null && initialNode == null) {
+      widget.onInitialFocus?.call();
     }
   }
 
@@ -567,10 +592,12 @@ class PageEditorState extends State<PageScreen>
     for (final id in old.byId.keys.toList()) {
       if (!d.byId.containsKey(id)) _forget(id);
     }
-    if (!titleFocus.hasFocus && titleCtl.text != p.title) {
+    // A rename still waiting out its delay wins over the outside title.
+    final renaming = _renameTimer?.isActive ?? false;
+    if (!renaming && !titleFocus.hasFocus && titleCtl.text != p.title) {
       titleCtl.text = p.title;
     }
-    d.title = titleCtl.text;
+    d.title = renaming ? p.title : titleCtl.text;
     if (slashId != null && !d.byId.containsKey(slashId)) slashId = null;
     if (mentionId != null && !d.byId.containsKey(mentionId)) mentionId = null;
     if (menuBlockId != null && !d.byId.containsKey(menuBlockId)) {
@@ -581,6 +608,7 @@ class PageEditorState extends State<PageScreen>
       doc = d;
       _page = p;
     });
+    if (renaming) _saveTitle();
     _reportFirstLine();
   }
 
@@ -704,6 +732,7 @@ class PageEditorState extends State<PageScreen>
     if (_embedTitles != null) removeEmbedTitleResolver(_embedTitles!);
     _blockHighlightTimer?.cancel();
     if (!preview && !widget.embedded) Bakeoff.instance.screen = 'list';
+    _live.remove(this);
     _saveNow();
     _meta.removeListener(_onMeta);
     for (final c in _ctl.values) {
@@ -951,10 +980,16 @@ class PageEditorState extends State<PageScreen>
       _ensureVisible(r);
       if (_resumeBootstrapInput && widget.initialBlock == id) {
         _resumeBootstrapInput = false;
-        // The bootstrap input already wrote this text. Resume ordinary menu
-        // parsing once its real block row/caret is laid out and focused.
+        // The bootstrap input took typing until now. Save what it added and
+        // resume ordinary menu parsing at the laid out, focused caret.
+        final value = widget.initialEditingValue?.call();
+        if (value != null) {
+          ctl(n).value = value;
+          if (value.text != n.text) onChanged(n, value);
+        }
         _updateSlash(n, ctl(n).value);
         _updateMention(n, ctl(n).value, typed: true);
+        widget.onInitialFocus?.call();
       }
       return;
     }
@@ -1357,6 +1392,22 @@ class PageEditorState extends State<PageScreen>
     if (!blockRegistry.of(n.kind).multiline &&
         !_softBreak &&
         '\n'.allMatches(text).length > '\n'.allMatches(old).length) {
+      // What was inserted lies between the unchanged start and end.
+      var from = 0;
+      while (from < old.length && from < text.length && old[from] == text[from]) {
+        from++;
+      }
+      var kept = 0;
+      while (kept < old.length - from &&
+          kept < text.length - from &&
+          old[old.length - 1 - kept] == text[text.length - 1 - kept]) {
+        kept++;
+      }
+      final to = text.length - kept;
+      if ('\n'.allMatches(text.substring(from, to)).length > 1) {
+        _splitLines(n, v, from, to);
+        return;
+      }
       // Enter from a soft keyboard arrives as an inserted newline.
       var at = v.selection.baseOffset - 1;
       if (at < 0 || at >= text.length || text[at] != '\n') {
@@ -1475,6 +1526,46 @@ class PageEditorState extends State<PageScreen>
   bool _isList(Node n) => blockRegistry.of(n.kind).listItem;
 
   void split(Node n, int at) => rec('Split', () => _split(n, at));
+
+  /// Several lines inserted at once (a paste): every line break in
+  /// [from]..[to] of [v] makes a new block, as Enter there would. One undo
+  /// step.
+  void _splitLines(Node n, TextEditingValue v, int from, int to) {
+    final joined = StringBuffer();
+    final breaks = <int>[];
+    var caret = 0;
+    for (var i = 0; i < v.text.length; i++) {
+      if (i == v.selection.baseOffset) caret = joined.length;
+      final inserted = i >= from && i < to;
+      if (inserted && v.text[i] == '\n') {
+        breaks.add(joined.length);
+      } else if (!inserted || v.text[i] != '\r') {
+        joined.write(v.text[i]);
+      }
+    }
+    if (v.selection.baseOffset >= v.text.length) caret = joined.length;
+    final text = joined.toString();
+    rec('Paste', () {
+      slashId = null;
+      mentionId = null;
+      final c = ctl(n);
+      n.marks = shiftMarks(n.marks, n.text, text);
+      n.text = text;
+      c.marks = n.marks;
+      c.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: caret),
+      );
+      _push([n.setTextOp()]);
+      // From the last break back, so each split cuts what is left of [n].
+      _split(n, breaks.last);
+      final tail = doc!.byId[_pendingFocus] ?? n;
+      for (final at in breaks.reversed.skip(1)) {
+        _split(n, at);
+      }
+      focusBlock(tail, caret - breaks.last);
+    });
+  }
 
   void _split(Node n, int at) {
     final d = doc!;
@@ -2172,6 +2263,8 @@ class PageEditorState extends State<PageScreen>
     if (stack == null) return;
     final tl = stack.globalToLocal(handlesGlobal.topLeft);
     FocusManager.instance.primaryFocus?.unfocus();
+    // The page takes the keys, so Escape closes the menu.
+    _pageFocus.requestFocus();
     setState(() {
       menuBlockId = n.id;
       if (!selected.contains(n.id)) {
@@ -2755,6 +2848,20 @@ class PageEditorState extends State<PageScreen>
     final ctrl = _ctrl();
     final shift = HardwareKeyboard.instance.isShiftPressed;
     if (_historyKey(k, ctrl, shift)) return KeyEventResult.handled;
+    // Escape closes what is open, not the page under it.
+    if (k == LogicalKeyboardKey.escape) {
+      final link = linkTarget;
+      if (link != null) {
+        _linkDone(null);
+        final n = doc?.byId[link.$1];
+        if (n != null) focusBlock(n, link.$2.end);
+        return KeyEventResult.handled;
+      }
+      if (menuBlockId != null) {
+        closeBlockMenu();
+        return KeyEventResult.handled;
+      }
+    }
     if (selected.isEmpty) return KeyEventResult.ignored;
     final tops = _selectedTops();
     if (k == LogicalKeyboardKey.escape) {
