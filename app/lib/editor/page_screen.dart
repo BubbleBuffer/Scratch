@@ -567,10 +567,12 @@ class PageEditorState extends State<PageScreen>
     for (final id in old.byId.keys.toList()) {
       if (!d.byId.containsKey(id)) _forget(id);
     }
-    if (!titleFocus.hasFocus && titleCtl.text != p.title) {
+    // A rename still waiting out its delay wins over the outside title.
+    final renaming = _renameTimer?.isActive ?? false;
+    if (!renaming && !titleFocus.hasFocus && titleCtl.text != p.title) {
       titleCtl.text = p.title;
     }
-    d.title = titleCtl.text;
+    d.title = renaming ? p.title : titleCtl.text;
     if (slashId != null && !d.byId.containsKey(slashId)) slashId = null;
     if (mentionId != null && !d.byId.containsKey(mentionId)) mentionId = null;
     if (menuBlockId != null && !d.byId.containsKey(menuBlockId)) {
@@ -581,6 +583,7 @@ class PageEditorState extends State<PageScreen>
       doc = d;
       _page = p;
     });
+    if (renaming) _saveTitle();
     _reportFirstLine();
   }
 
