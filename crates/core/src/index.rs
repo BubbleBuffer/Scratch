@@ -49,6 +49,9 @@ pub(crate) struct Index {
     /// Set while a page-only search runs: external rows are excluded before
     /// ranking, the limit and corrections (`search_spec_pages`).
     pub(crate) page_scope: std::cell::Cell<bool>,
+    /// Set while a search that asks for `type:node` runs: only such a search
+    /// returns node records.
+    node_records: std::cell::Cell<bool>,
     /// Titles and the word index for typo correction, rebuilt lazily.
     fuzzy: std::cell::RefCell<fuzzy::Cache>,
     titles_guard: std::cell::Cell<Option<(i64, u64)>>,
@@ -173,6 +176,11 @@ pub(crate) const NOT_TEMPLATE: &str = "p.is_template = 0 AND NOT EXISTS(SELECT 1
      WHERE hidden.id = p.id AND hidden.role IN ('calendars', 'nodes', 'feedback')) AND NOT EXISTS(SELECT 1 FROM pages tc
      WHERE tc.id = p.parent AND tc.template = p.id)";
 
+/// The device records under the hidden Nodes page. Global search leaves them
+/// out; links, ids, their listing and `type:node` still reach them.
+const NODE_RECORD_IDS: &str = "SELECT record.id FROM pages record JOIN pages nodes ON nodes.id = record.parent
+     WHERE nodes.role = 'nodes' AND record.page_type = 'node'";
+
 /// Global discovery excludes the whole Feedback subtree. UNION also terminates
 /// safely for malformed parent cycles; the existing parent index serves recursion.
 /// Explicit child listings omit this predicate so reports remain addressable.
@@ -182,6 +190,27 @@ pub(crate) const NOT_FEEDBACK: &str = "p.id NOT IN (
         UNION
         SELECT child.id FROM pages child JOIN feedback ON child.parent = feedback.id
     ) SELECT id FROM feedback)";
+
+/// Whether SQLite reports the index file as damaged. A locked, full or
+/// unreadable one is not: nothing is moved aside for those.
+pub(crate) fn is_damaged(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    let check = || -> rusqlite::Result<String> {
+        let conn = Connection::open(path)?;
+        conn.busy_timeout(std::time::Duration::from_secs(10))?;
+        conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))
+    };
+    match check() {
+        Ok(verdict) => verdict != "ok",
+        Err(rusqlite::Error::SqliteFailure(e, _)) => matches!(
+            e.code,
+            rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase
+        ),
+        Err(_) => false,
+    }
+}
 
 impl Index {
     /// Opens (creating if needed) the index. Returns whether the schema had to
@@ -352,6 +381,7 @@ impl Index {
                 conn,
                 search_count_cache: std::cell::Cell::new(None),
                 page_scope: Default::default(),
+                node_records: Default::default(),
                 fuzzy: Default::default(),
                 titles_guard: Default::default(),
                 title_positions: Default::default(),
@@ -746,7 +776,15 @@ impl Index {
         offset: u32,
         full: bool,
     ) -> Result<SearchSpecResults> {
-        let mut results = self.search_spec_rows(spec, limit, offset, full)?;
+        self.node_records.set(spec.operators.iter().any(|op| {
+            op.key == "type"
+                && !op.property
+                && !op.negated
+                && crate::search_exec::alternatives(&op.value).iter().any(|t| fold(t) == "node")
+        }));
+        let results = self.search_spec_rows(spec, limit, offset, full);
+        self.node_records.set(false);
+        let mut results = results?;
         for hit in &mut results.hits {
             self.publish_hit(hit)?;
         }
@@ -913,9 +951,16 @@ impl Index {
                 });
             }
             let total = if let Some(set) = candidate {
-                set.ids.len().min(201) as u32
+                let mut hidden = 0;
+                if !self.node_records.get() {
+                    let mut records = self.conn.prepare_cached(NODE_RECORD_IDS)?;
+                    for id in records.query_map([], |r| r.get::<_, String>(0))? {
+                        hidden += usize::from(set.ids.contains(&id?));
+                    }
+                }
+                (set.ids.len() - hidden).min(201) as u32
             } else {
-                self.conn.prepare_cached(&format!("SELECT count(*) FROM (SELECT rowid FROM search_rows p WHERE p.in_trash = 0 AND {NOT_TEMPLATE} AND {NOT_FEEDBACK}{} LIMIT 201)", self.scope_clause("p.rowid")))?.query_row([], |r| r.get(0))?
+                self.conn.prepare_cached(&format!("SELECT count(*) FROM (SELECT rowid FROM search_rows p WHERE p.in_trash = 0 AND {NOT_TEMPLATE} AND {NOT_FEEDBACK}{}{} LIMIT 201)", self.record_clause(), self.scope_clause("p.rowid")))?.query_row([], |r| r.get(0))?
             };
             let mut hits = self.search_sorted(spec, limit, offset, candidate, None)?;
             crate::search_exec::decorate(self, spec, &mut hits)?;
@@ -1182,6 +1227,7 @@ impl Index {
             ));
             "search_rows p".to_string()
         };
+        predicate.push_str(&self.record_clause());
         predicate.push_str(&self.scope_clause("p.rowid"));
         let order = crate::search_exec::order_sql(spec, &mut parameters);
         parameters.push(Value::Integer(limit as i64));
@@ -1448,13 +1494,23 @@ impl Index {
         }
     }
 
-    /// The FTS restriction for candidates, narrowed to vault pages when scoped.
+    /// The FTS restriction for candidates, narrowed to vault pages when scoped
+    /// and without node records, over `search_rows p`.
     fn restriction(&self, candidates: Option<&Candidates>, parameter: usize) -> String {
         format!(
-            "{}{}",
+            "{}{}{}",
             search_restriction(candidates, "fts.rowid", parameter),
-            self.scope_clause("fts.rowid")
+            self.scope_clause("fts.rowid"),
+            self.record_clause()
         )
+    }
+
+    fn record_clause(&self) -> String {
+        if self.node_records.get() {
+            String::new()
+        } else {
+            format!(" AND p.id NOT IN ({NODE_RECORD_IDS})")
+        }
     }
 
     /// Search over vault pages only. External rows are excluded before
@@ -1544,7 +1600,9 @@ impl Index {
         let titles = self
             .conn
             .prepare_cached(
-                &format!("SELECT p.id, p.title, p.updated_ms FROM search_rows p WHERE p.in_trash = 0 AND {NOT_TEMPLATE} AND {NOT_FEEDBACK}"),
+                // Node records never: `type:node` words still match in FTS.
+                &format!("SELECT p.id, p.title, p.updated_ms FROM search_rows p WHERE p.in_trash = 0 AND {NOT_TEMPLATE} AND {NOT_FEEDBACK}
+                    AND p.id NOT IN ({NODE_RECORD_IDS})"),
             )?
             .query_map([], |r| {
                 Ok(fuzzy::TitleEntry::new(r.get(0)?, r.get(1)?, r.get(2)?))
@@ -1568,10 +1626,17 @@ impl Index {
         if self.titles_guard.get().is_none() {
             return;
         }
+        let node_record = m.page_type == "node"
+            && self
+                .conn
+                .prepare_cached("SELECT 1 FROM pages WHERE id = ?1 AND role = 'nodes'")
+                .and_then(|mut parent| parent.exists([m.parent.as_deref()]))
+                .unwrap_or(false);
         let mut cache = self.fuzzy.borrow_mut();
         cache.clear_title_matches();
         let mut positions = self.title_positions.borrow_mut();
         if in_trash
+            || node_record
             || m.is_template
             || matches!(m.role.as_deref(), Some("calendars" | "nodes" | "feedback"))
         {

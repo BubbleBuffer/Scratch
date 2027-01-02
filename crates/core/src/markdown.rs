@@ -266,11 +266,11 @@ pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 
 /// Blob path as written in markdown, relative to `pages/`.
 pub(crate) fn blob_link(id: &str) -> String {
-    if id.len() >= 2 {
-        format!("../.vault/blobs/{}/{id}", &id[..2])
-    } else {
-        String::new()
+    // An id from an imported or foreign block need not be a hash.
+    if id.len() < 2 {
+        return String::new();
     }
+    format!("../.vault/blobs/{}/{id}", id.get(..2).unwrap_or(id))
 }
 
 fn format_number(x: f64) -> String {

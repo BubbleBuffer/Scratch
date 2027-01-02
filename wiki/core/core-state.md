@@ -258,8 +258,8 @@ vault.rescan_mounts() -> Result<u32>
 ## Edits and durability
 
 - `apply` validates the whole batch first against a simulation of the tree (ids exist, `after` belongs to `parent`, no move into the block's own subtree, no duplicate ids, marks within the text), then applies it as one Loro commit. A failing batch changes nothing.
-- Every committed change is exported as a Loro update and appended to `.vault/logs/<id>.log` (4-byte little-endian length, then the bytes) on the caller's thread. There is no fsync.
-- Loading a page imports the snapshot, then `<id>.log.old` and `<id>.log`. A torn last frame is ignored.
+- Every committed change is exported as a Loro update and appended to `.vault/logs/<id>.log` (4-byte little-endian length, then the bytes) on the caller's thread. There is no fsync. An append that fails (disk full) cuts the log back to its previous length, and the next append carries the changes it left out.
+- Loading a page imports the snapshot, then `<id>.log.old` and `<id>.log`. A record cut off at the end of a log is copied to `<log file>.<id>.torn`, which is never deleted, and cut off the log, so the next record starts on a boundary.
 - `open` lists `.vault/logs` and queues every page found there for the writer, which finishes interrupted flushes.
 
 ## Background writer
@@ -268,8 +268,13 @@ vault.rescan_mounts() -> Result<u32>
 - Before writing a page, check snapshot/log identities and sizes plus the vault-wide sequence under the OS advisory `.vault/flush.lock`; import changed disk content into the cached Loro document first. Persist the merged snapshot durably before truncating its merged logs in place, so retained append handles remain valid and interrupted cleanup safely replays included ops.
 - Along with the markdown hash, the index stores the document version the markdown was rendered from (`md_version`). `rescan` uses it as the merge base.
 - `flush()` waits for everything queued and returns the last background error. Dropping the `Vault` flushes and stops the thread. Loaded documents stay in a cache of 32 pages; dirty pages are never evicted.
+- A page whose flush fails is retried after 0.6 s, doubling up to a minute (`flush()` and closing try at once), and is left out of `IndexCommitted`. Its id stays in `meta.unindexed` until a flush succeeds, so the next open queues it again.
 
 ## Index
+
+**Damaged index.** When opening fails with an index error and SQLite reports the file as corrupt or not a database (`PRAGMA quick_check`), `open` renames it and its `-wal`/`-shm` files to `.vault/index.<id>.damaged*` and rebuilds from the pages. Nothing is moved for other errors (locked, disk full, permissions). Damage that no open-time query touches goes unnoticed.
+
+**Node records.** Global search (`search`, `search_pages`, `search_full`, so also the Move to search) leaves out the device records under the hidden Nodes page, unless the query asks for `type:node`. Links, ids, the Nodes listing and database queries reach them as before.
 
 **Migrations (2026-11-02).** `user_version` is the *breaking generation* (`SCHEMA_VERSION` in `index.rs`, now 14). Everything else is an ordered **step** in `migrate.rs` (`STEPS`): the number of the last applied step is `meta.schema_step`, and each step runs in place on `open`, in its own transaction together with its marker, in milliseconds.
 

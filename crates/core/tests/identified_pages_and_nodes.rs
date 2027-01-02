@@ -333,8 +333,9 @@ fn node_records_are_deterministic_under_the_hidden_nodes_page() {
     assert_eq!(id, node_record_id(device));
 
     // The Nodes collection is hidden like the calendar page: not listed at the
-    // top, not searched, and its own id is not counted. The record is an
-    // ordinary page, so it is listed under Nodes, searched and counted.
+    // top, not searched, and its own id is not counted. The record is listed
+    // under Nodes and counted, but global search (which Move to uses) leaves
+    // it out unless it asks for `type:node`.
     let nodes = v.find_by_role("nodes".into()).unwrap().expect("Nodes page");
     assert!(v
         .list_children(None, 0, 100)
@@ -348,7 +349,22 @@ fn node_records_are_deterministic_under_the_hidden_nodes_page() {
 
     let hits = v.search("Hub".into(), 10).unwrap();
     assert!(hits.iter().any(|h| h.title == "Hub notes"), "control page is found");
-    assert!(hits.iter().any(|h| h.id == id), "record is found by search");
+    assert!(hits.iter().all(|h| h.id != id), "record is hidden from search");
+    assert!(
+        v.search_pages("Hub".into(), 10).unwrap().iter().all(|h| h.id != id),
+        "record is hidden from page pickers"
+    );
+    // A typo goes through the title and word corrections, a filter alone
+    // through the sorted listing: neither may bring it back.
+    for query in ["Hbu", "updated:today"] {
+        let hits = v.search(query.into(), 10).unwrap();
+        assert!(hits.iter().all(|h| h.id != id), "{query}: record is hidden");
+    }
+    assert!(v
+        .search("type:node Hub".into(), 10)
+        .unwrap()
+        .iter()
+        .any(|h| h.id == id));
     assert!(v
         .search("Nodes".into(), 10)
         .unwrap()
