@@ -1,0 +1,500 @@
+{
+  "note": {
+    "blocks": [
+      {
+        "kind": "heading1",
+        "spans": [
+          {
+            "text": "Plan"
+          }
+        ]
+      },
+      {
+        "kind": "toc"
+      },
+      {
+        "color": "blue",
+        "kind": "heading2",
+        "spans": [
+          {
+            "text": "Days"
+          }
+        ]
+      },
+      {
+        "kind": "heading3",
+        "spans": [
+          {
+            "text": "Notes"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "bold": true,
+            "color": "green_background",
+            "text": "Bold"
+          },
+          {
+            "bold": true,
+            "text": " and "
+          },
+          {
+            "bold": true,
+            "italic": true,
+            "text": "italic"
+          },
+          {
+            "italic": true,
+            "text": ", "
+          },
+          {
+            "code": true,
+            "italic": true,
+            "text": "code"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "strike": true,
+            "text": "see"
+          },
+          {
+            "text": " "
+          },
+          {
+            "page": true,
+            "text": "Rome"
+          },
+          {
+            "text": " or "
+          },
+          {
+            "text": "the guide",
+            "url": "https://example.com/guide"
+          },
+          {
+            "text": " on "
+          },
+          {
+            "date": true,
+            "text": "Friday",
+            "underline": true
+          },
+          {
+            "text": ".",
+            "underline": true
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "text": "bad link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "their file"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "page": true,
+            "text": "the money"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "a search"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": []
+      },
+      {
+        "children": [
+          {
+            "kind": "bulleted",
+            "spans": [
+              {
+                "text": "Socks"
+              }
+            ]
+          }
+        ],
+        "kind": "bulleted",
+        "spans": [
+          {
+            "text": "Pack"
+          }
+        ]
+      },
+      {
+        "kind": "numbered",
+        "spans": [
+          {
+            "text": "Third"
+          }
+        ],
+        "start": 3
+      },
+      {
+        "kind": "numbered",
+        "spans": [
+          {
+            "text": "Fourth"
+          }
+        ]
+      },
+      {
+        "checked": true,
+        "kind": "todo",
+        "spans": [
+          {
+            "text": "Book flights"
+          }
+        ]
+      },
+      {
+        "kind": "quote",
+        "spans": [
+          {
+            "text": "Two\nlines"
+          }
+        ]
+      },
+      {
+        "kind": "divider"
+      },
+      {
+        "children": [
+          {
+            "kind": "paragraph",
+            "spans": [
+              {
+                "text": "the passport"
+              }
+            ]
+          }
+        ],
+        "color": "yellow_background",
+        "icon": "💡",
+        "kind": "callout",
+        "spans": [
+          {
+            "text": "Remember"
+          }
+        ]
+      },
+      {
+        "children": [
+          {
+            "kind": "paragraph",
+            "spans": [
+              {
+                "text": "Inside"
+              }
+            ]
+          }
+        ],
+        "kind": "toggle",
+        "spans": [
+          {
+            "text": "More"
+          }
+        ]
+      },
+      {
+        "kind": "toggleheading1",
+        "spans": [
+          {
+            "text": "Large"
+          }
+        ]
+      },
+      {
+        "kind": "toggleheading2",
+        "spans": [
+          {
+            "text": "Medium"
+          }
+        ]
+      },
+      {
+        "kind": "toggleheading3",
+        "spans": [
+          {
+            "text": "Small"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "language": "rust",
+        "text": "let a = 1;\n<b>"
+      },
+      {
+        "align": [
+          "start",
+          "end",
+          "center"
+        ],
+        "head": [
+          [
+            {
+              "text": "City"
+            }
+          ],
+          [
+            {
+              "text": "Nights"
+            }
+          ],
+          [
+            {
+              "text": "Link"
+            }
+          ]
+        ],
+        "kind": "table",
+        "rows": [
+          [
+            [
+              {
+                "bold": true,
+                "text": "Rome"
+              },
+              {
+                "text": " "
+              },
+              {
+                "code": true,
+                "text": "a|b"
+              }
+            ],
+            [
+              {
+                "strike": true,
+                "text": "2"
+              },
+              {
+                "text": " "
+              },
+              {
+                "italic": true,
+                "text": "3"
+              }
+            ],
+            [
+              {
+                "text": "site",
+                "url": "https://example.com"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "page": true,
+                "text": "Rome"
+              }
+            ],
+            [
+              {
+                "text": "<u>4</u>"
+              }
+            ],
+            [
+              {
+                "text": "theirs"
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "kind": "image",
+        "spans": [
+          {
+            "text": "A dot"
+          }
+        ],
+        "url": "/s/TOKEN/a/4ff6ab670a58c14270e034e2090d9a432caa263a14e0a25785386b0c12f880b5",
+        "width": 50
+      },
+      {
+        "kind": "file",
+        "name": "plan.pdf",
+        "size": 6,
+        "url": "/s/TOKEN/a/a27fa2bacd5796b82680016a6b8865a616a9e4f6b6a198d3776ddc07536e3158"
+      },
+      {
+        "kind": "bookmark",
+        "spans": [
+          {
+            "text": "Booking"
+          }
+        ],
+        "url": "https://example.com/trip"
+      },
+      {
+        "kind": "page",
+        "title": "Rome"
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "kind": "paragraph",
+                "spans": [
+                  {
+                    "text": "Left"
+                  }
+                ]
+              }
+            ],
+            "kind": "column"
+          },
+          {
+            "children": [
+              {
+                "kind": "page",
+                "title": "Tasks"
+              }
+            ],
+            "kind": "column"
+          }
+        ],
+        "kind": "columns"
+      },
+      {
+        "head": [
+          [
+            {
+              "text": "Name"
+            }
+          ],
+          [
+            {
+              "text": "Stage"
+            }
+          ]
+        ],
+        "kind": "database",
+        "rows": [
+          [
+            [
+              {
+                "page": true,
+                "text": "Flights"
+              }
+            ],
+            [
+              {
+                "text": "Booked"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "page": true,
+                "text": "Hotel"
+              }
+            ],
+            []
+          ]
+        ],
+        "title": "Tasks"
+      },
+      {
+        "kind": "quote",
+        "spans": [
+          {
+            "text": "We chose trains."
+          }
+        ]
+      },
+      {
+        "kind": "quote",
+        "spans": [
+          {
+            "text": "Rome"
+          }
+        ]
+      },
+      {
+        "kind": "code",
+        "language": "query",
+        "text": "is:todo"
+      },
+      {
+        "kind": "code",
+        "language": "view",
+        "text": "{\"kind\":\"Table\"}"
+      },
+      {
+        "kind": "quote",
+        "spans": [
+          {
+            "text": "Vote"
+          }
+        ]
+      }
+    ],
+    "icon": "🐾",
+    "properties": [
+      {
+        "name": "Status",
+        "value": "Done"
+      }
+    ],
+    "title": "Trip"
+  },
+  "page": {
+    "description": "Plan Days Notes Bold and italic, code, see Rome or the guide on Friday. bad link, their file, the money and a search Pack Socks Third Fourth Book flights Two lines Remember the passport More Inside…",
+    "fonts": "/fonts",
+    "from": {
+      "label": "Scratch",
+      "url": null
+    },
+    "icon": "/icon.png",
+    "meta": [
+      {
+        "content": "noindex",
+        "name": "robots"
+      },
+      {
+        "content": "no-referrer",
+        "name": "referrer"
+      }
+    ],
+    "preview": {
+      "icon": {
+        "height": 192,
+        "url": "https://notes.example.com/icon-192.png",
+        "width": 192
+      },
+      "image": {
+        "alt": "A dot",
+        "height": 1,
+        "url": "https://notes.example.com/s/TOKEN/a/4ff6ab670a58c14270e034e2090d9a432caa263a14e0a25785386b0c12f880b5",
+        "width": 1
+      },
+      "site": "Scratch",
+      "url": "https://notes.example.com/s/TOKEN"
+    }
+  },
+  "version": 1
+}

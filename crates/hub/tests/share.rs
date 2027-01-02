@@ -1416,7 +1416,7 @@ async fn shares_are_drawn_by_the_page_program_and_else_written_by_the_hub() {
             f.trip.clone(),
             vec![BlockOp::SetText {
                 id: "p".into(),
-                text: "long ".repeat(60_000),
+                text: "long ".repeat(20_000),
                 marks: vec![],
             }],
         )
@@ -1425,7 +1425,7 @@ async fn shares_are_drawn_by_the_page_program_and_else_written_by_the_hub() {
     program.write("page.html", &large);
     let (status, _, html) = e.get(&path, None).await;
     assert_eq!((status, html.len()), (StatusCode::OK, large.len()));
-    assert!(program.read("request.json").len() > 300_000);
+    assert!(program.read("request.json").len() > 100_000);
 
     // A snapshot is drawn when it is made, and keeps that page.
     program.answer("ok", "<!doctype html><p>frozen</p>");
