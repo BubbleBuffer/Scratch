@@ -1134,7 +1134,24 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
   bool _ready = false, _extending = false;
   double _cellHeight = 124;
   int _weeks(DateTime month) => calendarMonthWeeks(month);
-  double _height(DateTime month) => 28 + _weeks(month) * _cellHeight;
+  double _height(DateTime month) => _MonthHeading.height + _weeks(month) * _cellHeight;
+
+  /// The scroll offset showing [day]'s month from its start, or further down
+  /// when [day]'s week would not be fully visible from there.
+  double _target(DateTime day) {
+    final month = calendarMonth(day);
+    final from = calendarMonday(month), to = calendarMonday(day);
+    final week = DateTime.utc(to.year, to.month, to.day)
+            .difference(DateTime.utc(from.year, from.month, from.day))
+            .inDays ~/
+        7;
+    // The week's bottom edge, below the month's start.
+    final bottom = _MonthHeading.height + (week + 1) * _cellHeight;
+    final over = bottom - _scroll.position.viewportDimension;
+    // Never so far that the pinned heading covers the week.
+    final most = week * _cellHeight;
+    return _offset(month) + math.max(0.0, math.min(over, most));
+  }
   double _offset(DateTime month) {
     var result = 0.0;
     for (
@@ -1177,7 +1194,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      final target = _offset(month)
+      final target = _target(day)
           .clamp(0.0, _scroll.position.maxScrollExtent);
       if (MediaQuery.disableAnimationsOf(context)) {
         _scroll.jumpTo(target);
@@ -1235,7 +1252,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) return;
         _scroll.jumpTo(
-          _offset(calendarMonth(widget.selected))
+          _target(widget.selected)
               .clamp(0.0, _scroll.position.maxScrollExtent),
         );
         _ready = true;
@@ -1279,7 +1296,7 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
                 controller: _scroll,
                 slivers: [
                   for (var n = 0; n < _count; n++)
-                    ..._monthSlivers(context, calendarMonth(_first, n)),
+                    _monthSliver(context, calendarMonth(_first, n)),
                   const SliverToBoxAdapter(child: SizedBox(height: CalendarMonth.end)),
                 ],
               ),
@@ -1290,33 +1307,36 @@ class _ContinuousMonthsState extends State<_ContinuousMonths> {
     );
   }
 
-  List<Widget> _monthSlivers(BuildContext context, DateTime month) => [
-    SliverPersistentHeader(
-      pinned: true,
-      delegate: _MonthHeading(
-        calendarMonthTitle(month),
-        context.colors,
-        context.type.uiSmall,
+  // Grouped so that the next month's heading pushes this one off the top.
+  Widget _monthSliver(BuildContext context, DateTime month) => SliverMainAxisGroup(
+    slivers: [
+      SliverPersistentHeader(
+        pinned: true,
+        delegate: _MonthHeading(
+          calendarMonthTitle(month),
+          context.colors,
+          context.type.uiSmall,
+        ),
       ),
-    ),
-    SliverList(
-      delegate: SliverChildBuilderDelegate((context, week) {
-        final firstDay = calendarAddDays(calendarMonday(month), week * 7);
-        return SizedBox(
-          height: _cellHeight,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var d = 0; d < 7; d++)
-                Expanded(
-                  child: _dayCell(context, calendarAddDays(firstDay, d), month),
-                ),
-            ],
-          ),
-        );
-      }, childCount: _weeks(month)),
-    ),
-  ];
+      SliverList(
+        delegate: SliverChildBuilderDelegate((context, week) {
+          final firstDay = calendarAddDays(calendarMonday(month), week * 7);
+          return SizedBox(
+            height: _cellHeight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var d = 0; d < 7; d++)
+                  Expanded(
+                    child: _dayCell(context, calendarAddDays(firstDay, d), month),
+                  ),
+              ],
+            ),
+          );
+        }, childCount: _weeks(month)),
+      ),
+    ],
+  );
   Widget _dayCell(BuildContext context, DateTime day, DateTime month) {
     final mobile = context.sizeClass.isCompact;
     final items = widget.store.onDay(day);
@@ -1455,10 +1475,11 @@ class _MonthHeading extends SliverPersistentHeaderDelegate {
   final String title;
   final AppColors colors;
   final TypeSpec type;
+  static const double height = 28;
   @override
-  double get minExtent => 28;
+  double get minExtent => height;
   @override
-  double get maxExtent => 28;
+  double get maxExtent => height;
   @override
   Widget build(
     BuildContext context,

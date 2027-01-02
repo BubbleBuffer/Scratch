@@ -92,6 +92,41 @@ void main() {
     );
   });
 
+  for (final (size, mobile) in [
+    (const Size(1280, 720), false),
+    (const Size(412, 915), true),
+  ]) {
+    appTest('month view shows one month heading and the selected week at '
+        '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+      final tv = await pumpApp(tester, mobile: mobile, empty: true);
+      tester.view.physicalSize = size * tester.view.devicePixelRatio;
+      await settle(tester);
+      // A fifth week: not visible from the month's start at these sizes.
+      tv.app.agenda.selectDay(DateTime(2026, 10, 29));
+      unawaited(openCalendar(calendarContext(tester)));
+      await settle(tester);
+      final scroll = find.byKey(const ValueKey('calendar-month-scroll'));
+      Finder heading(String title) => find
+          .descendant(of: scroll, matching: find.text(title))
+          .hitTestable();
+      expect(heading('August 2026'), findsNothing);
+      expect(heading('September 2026'), findsNothing);
+      expect(heading('October 2026'), findsOneWidget);
+      final view = tester.getRect(scroll);
+      final week = tester.getRect(
+        find.byKey(const ValueKey('calendar-day-2026-10-29-10')),
+      );
+      expect(week.top, greaterThanOrEqualTo(view.top + 28));
+      expect(week.bottom, lessThanOrEqualTo(view.bottom + 0.5));
+      // The next month's heading takes the place of October's.
+      final controller = tester.widget<CustomScrollView>(scroll).controller!;
+      controller.jumpTo(controller.offset + week.height * 5 + 28);
+      await settle(tester);
+      expect(heading('October 2026'), findsNothing);
+      expect(heading('November 2026'), findsOneWidget);
+    });
+  }
+
   appTest('continuous months extend on scroll and day creation is prefilled', (
     tester,
   ) async {
