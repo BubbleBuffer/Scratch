@@ -674,7 +674,7 @@ fn a_failing_hub_ends_the_sync_without_marking_pages() {
     let pages: Vec<_> = (0..6)
         .map(|i| a.vault().create_page(None, format!("{i}")).unwrap())
         .collect();
-    for status in [500, 507] {
+    for status in [502, 507] {
         proxy.shim.fail_push.store(status, Ordering::SeqCst);
         let error = a.sync_once().unwrap_err();
         assert!(matches!(error, SyncError::Status(s, _) if s == status), "{error}");
@@ -684,6 +684,93 @@ fn a_failing_hub_ends_the_sync_without_marking_pages() {
     let r = a.sync_once().unwrap();
     assert!(r.failed.is_empty(), "{r:?}");
     assert!(pages.iter().all(|p| h.load_page(p.clone()).is_ok()));
+}
+
+/// Six pages the hub answers 500 for, ahead of a good one: the sync fails,
+/// and the next one gets past them.
+#[test]
+fn pages_a_failing_hub_refused_wait_so_the_next_sync_gets_past_them() {
+    let (th, ta) = (TempDir::new("pasthub"), TempDir::new("pasta"));
+    let h = th.open();
+    let hub = Hub::new(h.clone()).unwrap();
+    let server = hub.serve("127.0.0.1:0").unwrap();
+    let proxy = support::start_proxy(server.addr());
+    let a = SyncClient::new(ta.open(), &proxy.url, &hub.pair_legacy_token("phone").unwrap());
+    let mut bad: Vec<_> = (0..7)
+        .map(|i| a.vault().create_page(None, format!("{i}")).unwrap())
+        .collect();
+    // Pages are pushed in id order, so this one comes last.
+    bad.sort();
+    let good = bad.pop().unwrap();
+    refuse(&proxy, "/push", bad);
+
+    let error = a.sync_once().unwrap_err();
+    assert!(matches!(error, SyncError::Status(500, _)), "{error}");
+    let r = a.sync_once().unwrap();
+    assert_eq!(r.failed.len(), 6, "{r:?}");
+    assert!(h.load_page(good).is_ok());
+}
+
+/// The same for attachments, up and down.
+#[test]
+fn attachments_a_failing_hub_refused_wait_too() {
+    let (th, ta, tb) = (TempDir::new("pbhub"), TempDir::new("pba"), TempDir::new("pbb"));
+    let h = th.open();
+    let hub = Hub::new(h.clone()).unwrap();
+    let server = hub.serve("127.0.0.1:0").unwrap();
+    let (up, down) = (support::start_proxy(server.addr()), support::start_proxy(server.addr()));
+    let token = hub.pair_legacy_token("phone").unwrap();
+    let a = SyncClient::new(ta.open(), &up.url, &token);
+    let page = a.vault().create_page(None, "Photos".into()).unwrap();
+    let mut bad: Vec<_> = (0..7u8)
+        .map(|i| {
+            let (block, bytes) = (format!("{i}"), vec![0x89, b'P', b'N', b'G', i]);
+            let id = a.vault().add_attachment_bytes(format!("{i}.png"), bytes).unwrap();
+            let image = NewBlock {
+                kind: BlockKind::Image,
+                ..nb(&block, "")
+            };
+            let target = BlockOp::SetTarget {
+                id: block.clone(),
+                target: Some(id.clone()),
+            };
+            a.vault().apply(page.clone(), vec![ins(None, image), target]).unwrap();
+            id
+        })
+        .collect();
+    // Sent and fetched in id order, so this one comes last.
+    bad.sort();
+    let good = bad.pop().unwrap();
+    refuse(&up, "/blobs/", bad.clone());
+    refuse(&down, "/blobs/", bad.clone());
+
+    let error = a.sync_once().unwrap_err();
+    assert!(matches!(error, SyncError::Status(500, _)), "{error}");
+    let r = a.sync_once().unwrap();
+    assert_eq!((r.blobs_sent, r.failed_attachments.len()), (1, 6), "{r:?}");
+
+    // The hub gets them all after all; the other device cannot fetch six.
+    SyncClient::new(a.vault().clone(), &format!("http://{}", server.addr()), &token)
+        .sync_once()
+        .unwrap();
+    let b = SyncClient::new(tb.open(), &down.url, &hub.pair_legacy_token("laptop").unwrap());
+    b.sync_once().unwrap();
+    let error = b.fetch_missing_attachments().unwrap_err();
+    assert!(matches!(error, SyncError::Status(500, _)), "{error}");
+    assert_eq!(b.fetch_missing_attachments().unwrap(), 1);
+    assert!(b.vault().attachment_path(good).is_ok());
+}
+
+/// Makes the hub behind `proxy` answer 500 to requests under `path` that
+/// name one of `ids`, in the path or the body.
+fn refuse(proxy: &support::Proxy, path: &'static str, ids: Vec<String>) {
+    let picks = move |at: &str, body: &[u8]| {
+        at.starts_with(path)
+            && ids.iter().any(|id| {
+                at.ends_with(id.as_str()) || body.windows(id.len()).any(|w| w == id.as_bytes())
+            })
+    };
+    assert!(proxy.shim.refuse.set(Box::new(picks)).is_ok());
 }
 
 /// An attachment that cannot be sent or fetched does not stop the sync: the

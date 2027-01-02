@@ -13,7 +13,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 
 use vault_core::*;
@@ -82,7 +82,12 @@ pub struct Shim {
     /// Answer every `/push` with this status instead of the hub (0: off): a
     /// hub that fails as a whole.
     pub fail_push: Arc<AtomicU16>,
+    /// Answer 500 to the requests this picks, by path and decoded body: a
+    /// hub that fails on single pages or attachments.
+    pub refuse: Arc<OnceLock<Refuse>>,
 }
+
+pub type Refuse = Box<dyn Fn(&str, &[u8]) -> bool + Send + Sync>;
 
 pub struct Proxy {
     pub url: String,
@@ -205,8 +210,18 @@ fn relay(
     let mut from = BufReader::new(client.try_clone()?);
     let (start, headers, body) = read_message(&mut from)?;
     let path = start.split_whitespace().nth(1).unwrap_or("").to_string();
-    let fail = shim.fail_push.load(Ordering::SeqCst);
-    if fail != 0 && path == "/push" {
+    let mut fail = shim.fail_push.load(Ordering::SeqCst);
+    if path != "/push" {
+        fail = 0;
+    }
+    if let Some(refuse) = shim.refuse.get() {
+        let zstd = header(&headers, "Content-Encoding") == Some("zstd");
+        let message = if zstd { decode(&body) } else { body.clone() };
+        if refuse(&path, &message) {
+            fail = 500;
+        }
+    }
+    if fail != 0 {
         let mut client = client;
         return client.write_all(
             format!("HTTP/1.1 {fail} Failing\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
