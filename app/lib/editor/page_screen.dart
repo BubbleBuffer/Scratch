@@ -1360,6 +1360,22 @@ class PageEditorState extends State<PageScreen>
     if (!blockRegistry.of(n.kind).multiline &&
         !_softBreak &&
         '\n'.allMatches(text).length > '\n'.allMatches(old).length) {
+      // What was inserted lies between the unchanged start and end.
+      var from = 0;
+      while (from < old.length && from < text.length && old[from] == text[from]) {
+        from++;
+      }
+      var kept = 0;
+      while (kept < old.length - from &&
+          kept < text.length - from &&
+          old[old.length - 1 - kept] == text[text.length - 1 - kept]) {
+        kept++;
+      }
+      final to = text.length - kept;
+      if ('\n'.allMatches(text.substring(from, to)).length > 1) {
+        _splitLines(n, v, from, to);
+        return;
+      }
       // Enter from a soft keyboard arrives as an inserted newline.
       var at = v.selection.baseOffset - 1;
       if (at < 0 || at >= text.length || text[at] != '\n') {
@@ -1478,6 +1494,46 @@ class PageEditorState extends State<PageScreen>
   bool _isList(Node n) => blockRegistry.of(n.kind).listItem;
 
   void split(Node n, int at) => rec('Split', () => _split(n, at));
+
+  /// Several lines inserted at once (a paste): every line break in
+  /// [from]..[to] of [v] makes a new block, as Enter there would. One undo
+  /// step.
+  void _splitLines(Node n, TextEditingValue v, int from, int to) {
+    final joined = StringBuffer();
+    final breaks = <int>[];
+    var caret = 0;
+    for (var i = 0; i < v.text.length; i++) {
+      if (i == v.selection.baseOffset) caret = joined.length;
+      final inserted = i >= from && i < to;
+      if (inserted && v.text[i] == '\n') {
+        breaks.add(joined.length);
+      } else if (!inserted || v.text[i] != '\r') {
+        joined.write(v.text[i]);
+      }
+    }
+    if (v.selection.baseOffset >= v.text.length) caret = joined.length;
+    final text = joined.toString();
+    rec('Paste', () {
+      slashId = null;
+      mentionId = null;
+      final c = ctl(n);
+      n.marks = shiftMarks(n.marks, n.text, text);
+      n.text = text;
+      c.marks = n.marks;
+      c.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: caret),
+      );
+      _push([n.setTextOp()]);
+      // From the last break back, so each split cuts what is left of [n].
+      _split(n, breaks.last);
+      final tail = doc!.byId[_pendingFocus] ?? n;
+      for (final at in breaks.reversed.skip(1)) {
+        _split(n, at);
+      }
+      focusBlock(tail, caret - breaks.last);
+    });
+  }
 
   void _split(Node n, int at) {
     final d = doc!;
