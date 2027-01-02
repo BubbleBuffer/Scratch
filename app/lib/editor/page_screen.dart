@@ -2231,6 +2231,8 @@ class PageEditorState extends State<PageScreen>
     if (stack == null) return;
     final tl = stack.globalToLocal(handlesGlobal.topLeft);
     FocusManager.instance.primaryFocus?.unfocus();
+    // The page takes the keys, so Escape closes the menu.
+    _pageFocus.requestFocus();
     setState(() {
       menuBlockId = n.id;
       if (!selected.contains(n.id)) {
@@ -2814,6 +2816,20 @@ class PageEditorState extends State<PageScreen>
     final ctrl = _ctrl();
     final shift = HardwareKeyboard.instance.isShiftPressed;
     if (_historyKey(k, ctrl, shift)) return KeyEventResult.handled;
+    // Escape closes what is open, not the page under it.
+    if (k == LogicalKeyboardKey.escape) {
+      final link = linkTarget;
+      if (link != null) {
+        _linkDone(null);
+        final n = doc?.byId[link.$1];
+        if (n != null) focusBlock(n, link.$2.end);
+        return KeyEventResult.handled;
+      }
+      if (menuBlockId != null) {
+        closeBlockMenu();
+        return KeyEventResult.handled;
+      }
+    }
     if (selected.isEmpty) return KeyEventResult.ignored;
     final tops = _selectedTops();
     if (k == LogicalKeyboardKey.escape) {
