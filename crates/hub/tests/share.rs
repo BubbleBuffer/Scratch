@@ -1716,15 +1716,14 @@ async fn the_page_program_gets_the_note_as_data() {
     let sent = program.read("request.json");
     assert!(sent.contains(&n.image));
     // Neither another page's attachment nor a title the note does not show.
-    for secret in [
+    for absent in [
         n.foreign.as_str(),
         "Unshared budget",
         "Unshown sub-page",
         "/open/",
     ] {
-        assert!(!sent.contains(secret), "{secret} in {sent}");
+        assert!(!sent.contains(absent), "{absent} in {sent}");
     }
-
     let sent = sent
         .replace(&e.hub_url, "https://notes.example.com")
         .replace(path.trim_start_matches("/s/"), "TOKEN");
