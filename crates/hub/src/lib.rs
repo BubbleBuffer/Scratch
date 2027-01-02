@@ -16,7 +16,9 @@ mod mcp;
 mod mcp_agent;
 mod mcp_log;
 mod mcp_oauth;
+mod note_data;
 mod oidc;
+mod page_program;
 mod render;
 mod web;
 
@@ -260,7 +262,10 @@ pub async fn start_with(
     let hub_vault = hub.vault().clone();
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     let base = link_base(&config, addr.port());
-    let web = web::Web::open(&config.vault_dir(), base.clone(), login.is_some());
+    let program = Some(&config.page_program_dir)
+        .filter(|d| !d.as_os_str().is_empty())
+        .map(|d| page_program::PageProgram::new(d));
+    let web = web::Web::open(&config.vault_dir(), base.clone(), login.is_some(), program);
     let state = Arc::new(AppState {
         hub,
         stopping: AtomicBool::new(false),
@@ -361,6 +366,7 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/shares", get(web::list).post(web::create))
         .route("/shares/{id}", axum::routing::delete(web::revoke))
         .route("/icon.png", get(web::icon))
+        .route("/icon-192.png", get(web::small_icon))
         .route("/auth/web", get(login::web_start))
         .route("/auth/web/logout", post(web::logout))
         .route("/auth/start", get(login::start))
@@ -384,6 +390,9 @@ fn router(state: Arc<AppState>) -> Router {
             "/.well-known/oauth-protected-resource/mcp/agent",
             axum::routing::any(mcp_agent::metadata),
         );
+    if state.web.program.is_some() {
+        app = app.route("/fonts/{name}", get(page_program::font));
+    }
     if let Some(body) = state.assetlinks.clone() {
         app = app.route(
             "/.well-known/assetlinks.json",

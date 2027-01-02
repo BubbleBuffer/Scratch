@@ -38,6 +38,10 @@ pub struct Config {
     pub require_device_keys: bool,
     /// Maximum tar archive bytes per markdown source, before base64.
     pub import_source_limit_bytes: usize,
+    /// The folder of the program that draws shared pages: `note_page` and its
+    /// `fonts/`. Empty: the hub writes them itself, as it does when the
+    /// program fails.
+    pub page_program_dir: PathBuf,
     pub oidc: OidcConfig,
     pub mcp_oauth: McpOAuthConfig,
     /// Opt-in BubblePaw MCP gateway. Requires the existing MCP OAuth config.
@@ -185,6 +189,7 @@ impl Default for Config {
             trust_proxy: true,
             require_device_keys: false,
             import_source_limit_bytes: 64 << 20,
+            page_program_dir: PathBuf::new(),
             oidc: OidcConfig::default(),
             mcp_oauth: McpOAuthConfig::default(),
             mcp_agent_enabled: false,
@@ -315,6 +320,9 @@ impl Config {
             self.import_source_limit_bytes = v.parse().map_err(|_| {
                 "NOTES_HUB_IMPORT_SOURCE_LIMIT_BYTES must be a positive integer".to_string()
             })?;
+        }
+        if let Some(v) = var("PAGE_PROGRAM_DIR") {
+            self.page_program_dir = v.into();
         }
         let o = &mut self.oidc;
         if let Some(v) = var("OIDC_ISSUER") {

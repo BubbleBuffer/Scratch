@@ -11,7 +11,7 @@ use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TagEnd};
 use vault_core::{Block, BlockKind, MarkKind, Page, PropDef, Vault};
 
 /// Rows shown for one database table.
-const MAX_ROWS: u32 = 200;
+pub(crate) const MAX_ROWS: u32 = 200;
 /// Characters of the preview card description.
 const DESCRIPTION_CHARS: usize = 200;
 
@@ -88,7 +88,7 @@ pub(crate) fn page_assets(page: &Page) -> BTreeSet<String> {
 }
 
 /// The first image block's attachment, in reading order.
-fn first_image(blocks: &[Block]) -> Option<String> {
+pub(crate) fn first_image(blocks: &[Block]) -> Option<String> {
     for b in blocks {
         if b.kind == BlockKind::Image {
             if let Some(t) = b.target.as_deref().filter(|t| is_attachment_id(t)) {
@@ -104,7 +104,7 @@ fn first_image(blocks: &[Block]) -> Option<String> {
 
 /// Plain text of the page for the card description: prose blocks only,
 /// cut at a word boundary near [`DESCRIPTION_CHARS`].
-fn description(blocks: &[Block]) -> String {
+pub(crate) fn description(blocks: &[Block]) -> String {
     fn walk(blocks: &[Block], out: &mut String) {
         for b in blocks {
             if out.chars().count() > DESCRIPTION_CHARS {
@@ -154,7 +154,7 @@ fn description(blocks: &[Block]) -> String {
 /// How the markdown names each linked page, mirroring the core's
 /// `link_names` for the same blocks: the title when it is usable and unique
 /// among them, else the id. Returned as name → id.
-fn link_targets(v: &Vault, blocks: &[Block]) -> HashMap<String, String> {
+pub(crate) fn link_targets(v: &Vault, blocks: &[Block]) -> HashMap<String, String> {
     fn walk(b: &[Block], out: &mut Vec<String>) {
         for x in b {
             for m in &x.marks {
@@ -199,7 +199,7 @@ fn link_targets(v: &Vault, blocks: &[Block]) -> HashMap<String, String> {
 
 /// Whether `page` can be opened by a signed-in viewer: it exists and is not
 /// in the trash.
-fn live_page(v: &Vault, id: &str) -> Option<Page> {
+pub(crate) fn live_page(v: &Vault, id: &str) -> Option<Page> {
     v.load_page(id.to_string()).ok().filter(|p| !p.in_trash)
 }
 
@@ -218,12 +218,12 @@ fn page_link_html(v: &Vault, id: &str, text_html: &str, opts: &RenderOpts) -> (S
 }
 
 /// The attachment id in a markdown blob path (`../.vault/blobs/ab/<id>`).
-fn blob_of(dest: &str) -> Option<&str> {
+pub(crate) fn blob_of(dest: &str) -> Option<&str> {
     let id = dest.strip_prefix("../.vault/blobs/")?.split('/').nth(1)?;
     is_attachment_id(id).then_some(id)
 }
 
-fn safe_url(dest: &str) -> bool {
+pub(crate) fn safe_url(dest: &str) -> bool {
     let d = dest.trim().to_ascii_lowercase();
     d.starts_with("https://") || d.starts_with("http://") || d.starts_with("mailto:")
 }
@@ -360,7 +360,7 @@ fn markdown_html(
     html
 }
 
-fn schema_of(v: &Vault, page: &Page) -> Vec<PropDef> {
+pub(crate) fn schema_of(v: &Vault, page: &Page) -> Vec<PropDef> {
     let Some(parent) = page.parent.clone() else {
         return Vec::new();
     };

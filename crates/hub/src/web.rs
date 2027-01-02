@@ -11,6 +11,9 @@
 //!   or private (a web session needed), a snapshot (HTML and attachments
 //!   frozen in `.vault/hub/shares/<id>/`) or live (rendered per request).
 //!   Revoked links answer 410.
+//! - With a page program configured (`page_program.rs`), it draws the shares
+//!   from `note_data.rs`'s request. When it gives no page, the share is
+//!   written here as without it.
 //! - `GET|POST /shares`, `DELETE /shares/<id>`: the share API for a device
 //!   token (with `X-Device`, checked like `/sync`) or a web session (with a
 //!   same-origin `Origin` on changes). Agent tokens are refused.
@@ -22,7 +25,7 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use axum::extract::rejection::{FormRejection, JsonRejection};
-use axum::extract::{Form, Path, Query, State};
+use axum::extract::{Form, FromRequest, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -33,6 +36,8 @@ use vault_sync::DEVICE_HEADER;
 
 use crate::agent_tokens::write_atomic;
 use crate::html::{self, Card, Chrome};
+use crate::note_data;
+use crate::page_program::PageProgram;
 use crate::render::{self, is_attachment_id, RenderOpts};
 use crate::AppState;
 
@@ -40,6 +45,10 @@ pub(crate) const COOKIE: &str = "scratch_session";
 const SESSION_MS: i64 = 30 * 24 * 3600 * 1000;
 const MAX_SESSIONS: usize = 1000;
 const ICON: &[u8] = include_bytes!("../assets/icon-512.png");
+/// The picture of a link preview without a picture of its own.
+const SMALL_ICON: &[u8] = include_bytes!("../assets/icon-192.png");
+/// In a snapshot's folder: its `index.html` came from the page program.
+const DRAWN_MARK: &str = "drawn";
 
 const PAGE_CSP: &str = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; \
                         base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -358,16 +367,24 @@ pub(crate) struct Web {
     base: String,
     /// Browser login is configured.
     login: bool,
+    /// Draws the shares, when configured.
+    pub program: Option<PageProgram>,
 }
 
 impl Web {
-    pub fn open(vault_root: &FsPath, base: String, login: bool) -> Web {
+    pub fn open(
+        vault_root: &FsPath,
+        base: String,
+        login: bool,
+        program: Option<PageProgram>,
+    ) -> Web {
         let dir = vault_root.join(".vault").join("hub");
         Web {
             sessions: Sessions::open(&dir),
             shares: Shares::open(&dir),
             base,
             login,
+            program,
         }
     }
 
@@ -473,12 +490,20 @@ fn not_found() -> Response {
 }
 
 pub(crate) async fn icon() -> Response {
+    png(ICON)
+}
+
+pub(crate) async fn small_icon() -> Response {
+    png(SMALL_ICON)
+}
+
+fn png(bytes: &'static [u8]) -> Response {
     (
         [
             (header::CONTENT_TYPE, "image/png"),
             (header::CACHE_CONTROL, "public, max-age=86400"),
         ],
-        ICON,
+        bytes,
     )
         .into_response()
 }
@@ -552,13 +577,14 @@ pub(crate) async fn open_page(
         );
         let image = match &r.first_image {
             Some(a) => format!("{base}{asset_base}/{a}"),
-            None => format!("{base}/icon.png"),
+            None => format!("{base}/icon-192.png"),
         };
         let url = format!("{base}/open/{id}");
         let card = Card {
             title: &r.title,
             description: &r.description,
             image_url: &image,
+            own_image: r.first_image.is_some(),
             url: &url,
         };
         Some(html::page_document(
@@ -724,11 +750,12 @@ fn share_access(state: &AppState, token: &str, headers: &HeaderMap, asset: bool)
             ));
         }
         let url = state.web.share_url(&share.token);
-        let icon = format!("{}/icon.png", state.web.base);
+        let icon = format!("{}/icon-192.png", state.web.base);
         let card = Card {
             title: "Private note",
             description: "",
             image_url: &icon,
+            own_image: false,
             url: &url,
         };
         let sign_in = format!("/auth/web?return=/s/{}", share.token);
@@ -768,13 +795,14 @@ fn share_document(v: &Vault, page: &Page, base: &str, token: &str) -> (String, r
     );
     let image = match &r.first_image {
         Some(a) => format!("{base}{asset_base}/{a}"),
-        None => format!("{base}/icon.png"),
+        None => format!("{base}/icon-192.png"),
     };
     let url = format!("{base}/s/{token}");
     let card = Card {
         title: &r.title,
         description: &r.description,
         image_url: &image,
+        own_image: r.first_image.is_some(),
         url: &url,
     };
     let doc = html::page_document(&r, &card, Chrome::Share);
@@ -794,25 +822,48 @@ pub(crate) async fn share_page(
     let cache = share_cache(&share);
     let doc = match share.kind {
         Kind::Snapshot => {
-            let path = state.web.shares.snapshot_dir(&share.id).join("index.html");
-            tokio::fs::read_to_string(path).await.ok()
+            let dir = state.web.shares.snapshot_dir(&share.id);
+            let drawn = dir.join(DRAWN_MARK).exists();
+            let doc = tokio::fs::read_to_string(dir.join("index.html")).await;
+            doc.ok().map(|doc| (doc, drawn))
         }
-        Kind::Live => {
-            let vault = state.hub.vault().clone();
-            let base = state.web.base.clone();
-            let (page, token) = (share.page.clone(), share.token.clone());
-            blocking(move || {
-                let p = live_page(&vault, &page)?;
-                Some(share_document(&vault, &p, &base, &token).0)
-            })
-            .await
-            .flatten()
-        }
+        Kind::Live => live_document(&state, &share).await,
     };
     match doc {
-        Some(doc) => html_response(StatusCode::OK, doc, PAGE_CSP, cache),
+        // A drawn page loads the program's fonts.
+        Some((doc, true)) => {
+            let csp = format!("{PAGE_CSP}; font-src 'self'");
+            html_response(StatusCode::OK, doc, &csp, cache)
+        }
+        Some((doc, false)) => html_response(StatusCode::OK, doc, PAGE_CSP, cache),
         None => not_found(),
     }
+}
+
+/// A live share's document, and whether the page program drew it. Leaving
+/// drops the future, which ends the program.
+async fn live_document(state: &AppState, share: &Share) -> Option<(String, bool)> {
+    let vault = state.hub.vault().clone();
+    let base = state.web.base.clone();
+    let (page, token) = (share.page.clone(), share.token.clone());
+    let draw = state.web.program.is_some();
+    let (p, request) = blocking({
+        let (vault, base, token) = (vault.clone(), base.clone(), token.clone());
+        move || {
+            let p = live_page(&vault, &page)?;
+            let request = draw.then(|| note_data::share_request(&vault, &p, &base, &token));
+            Some((p, request))
+        }
+    })
+    .await
+    .flatten()?;
+    if let (Some(program), Some(request)) = (&state.web.program, request) {
+        if let Some(doc) = program.draw(request).await {
+            return Some((doc.to_string(), true));
+        }
+    }
+    let doc = blocking(move || share_document(&vault, &p, &base, &token).0).await?;
+    Some((doc, false))
 }
 
 /// `GET /s/<token>/a/<attachment id>`.
@@ -980,16 +1031,25 @@ pub(crate) struct CreateBody {
     kind: Kind,
 }
 
-/// Renders a snapshot into `dir`: `index.html`, each attachment by id, and
-/// `assets.json` (id → mime and name).
+/// Renders a snapshot into `dir`: `index.html`, each attachment by id,
+/// `assets.json` (id → mime and name), and [`DRAWN_MARK`] for a drawn one.
+/// On a blocking thread: it waits for the page program there.
 fn write_snapshot(
     v: &Vault,
     page: &Page,
     base: &str,
     token: &str,
     dir: &FsPath,
+    program: Option<&PageProgram>,
 ) -> Result<(), String> {
-    let (doc, _) = share_document(v, page, base, token);
+    let drawn = program.and_then(|p| {
+        let request = note_data::share_request(v, page, base, token);
+        tokio::runtime::Handle::current().block_on(p.draw(request))
+    });
+    let doc = match &drawn {
+        Some(doc) => doc.to_string(),
+        None => share_document(v, page, base, token).0,
+    };
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let mut assets = SnapshotAssets::new();
     for a in render::page_assets(page) {
@@ -1002,21 +1062,22 @@ fn write_snapshot(
         }
     }
     save_json(&dir.join("assets.json"), &assets)?;
+    if drawn.is_some() {
+        std::fs::write(dir.join(DRAWN_MARK), b"").map_err(|e| e.to_string())?;
+    }
     write_atomic(&dir.join("index.html"), doc.as_bytes()).map_err(|e| e.to_string())
 }
 
 /// A page's content version for snapshot reuse: a hash of what a snapshot
 /// shows (title, icon, properties, body). Attachments count only through
-/// their references in the body.
-fn content_version(v: &Vault, page: &Page) -> String {
-    let r = render::render_page(
-        v,
-        page,
-        &RenderOpts {
-            asset_base: "/a",
-            link_pages: false,
-        },
-    );
+/// their references in the body. A drawn page also shows colours, widths and
+/// the like, so then the program's note counts too.
+fn content_version(v: &Vault, page: &Page, drawn: bool) -> String {
+    let opts = RenderOpts {
+        asset_base: "/a",
+        link_pages: false,
+    };
+    let r = render::render_page(v, page, &opts);
     let mut s = String::new();
     for part in [
         r.title.as_str(),
@@ -1026,6 +1087,9 @@ fn content_version(v: &Vault, page: &Page) -> String {
     ] {
         s.push_str(part);
         s.push('\0');
+    }
+    if drawn {
+        s.push_str(&note_data::note(v, page, &opts).to_string());
     }
     sha256_hex(s.as_bytes())
 }
@@ -1037,12 +1101,14 @@ fn content_version(v: &Vault, page: &Page) -> String {
 pub(crate) async fn create(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    body: Result<Json<CreateBody>, JsonRejection>,
+    req: Request,
 ) -> Response {
     let who = match principal(&state, &headers, true).await {
         Ok(w) => w,
         Err(r) => return r,
     };
+    // Read only now: nobody signed out makes the hub take a body.
+    let body: Result<Json<CreateBody>, JsonRejection> = Json::from_request(req, &()).await;
     let Ok(Json(b)) = body else {
         return json_error(StatusCode::BAD_REQUEST, "invalid_request");
     };
@@ -1070,7 +1136,8 @@ pub(crate) async fn create(
                 created: now_ms(),
                 created_by: who,
                 revoked: None,
-                content: (b.kind == Kind::Snapshot).then(|| content_version(vault, &p)),
+                content: (b.kind == Kind::Snapshot)
+                    .then(|| content_version(vault, &p, st.web.program.is_some())),
             };
             let shares = &st.web.shares;
             if let Some(existing) = shares.reusable(&share) {
@@ -1083,7 +1150,9 @@ pub(crate) async fn create(
                 (StatusCode::INTERNAL_SERVER_ERROR, "server_error")
             };
             if b.kind == Kind::Snapshot {
-                write_snapshot(vault, &p, &st.web.base, &token, &dir).map_err(server_error)?;
+                let program = st.web.program.as_ref();
+                write_snapshot(vault, &p, &st.web.base, &token, &dir, program)
+                    .map_err(server_error)?;
             }
             match shares.add(share.clone()).map_err(server_error)? {
                 Some(existing) => {

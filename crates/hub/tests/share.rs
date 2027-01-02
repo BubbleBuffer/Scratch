@@ -310,6 +310,11 @@ struct Env {
 }
 
 async fn env() -> Env {
+    env_with(PathBuf::new()).await
+}
+
+/// [`env`] with the page program in `page_program_dir` (empty: none).
+async fn env_with(page_program_dir: PathBuf) -> Env {
     let issuer = start_issuer(false).await;
     let dir = TempDir::new("share");
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -321,6 +326,7 @@ async fn env() -> Env {
         data_dir: dir.0.clone(),
         public_url: hub_url.clone(),
         trust_proxy: false,
+        page_program_dir,
         oidc: OidcConfig {
             issuer: issuer.url.clone(),
             client_id: CLIENT_ID.into(),
@@ -843,7 +849,9 @@ async fn shares_public_private_snapshot_live_and_revoke() {
             og(&html, "og:image").unwrap(),
             format!("{}{}/a/{}", e.hub_url, path(s), f.image)
         );
-        assert!(html.contains("name=\"twitter:card\""));
+        // The note's own picture: the large card.
+        assert!(html.contains("name=\"twitter:card\" content=\"summary_large_image\""));
+        assert!(og(&html, "og:image:width").is_none());
         // Page links are text for a signed-out reader.
         assert!(!html.contains(&format!("/open/{}", f.other)), "{html}");
         assert!(
@@ -873,6 +881,15 @@ async fn shares_public_private_snapshot_live_and_revoke() {
         assert_eq!(og(&html, "og:title").as_deref(), Some("Private note"));
         assert_eq!(og(&html, "og:site_name").as_deref(), Some("Scratch"));
         assert!(og(&html, "og:description").is_none(), "{html}");
+        // No picture of its own: the small icon, with its size.
+        assert_eq!(
+            og(&html, "og:image").unwrap(),
+            format!("{}/icon-192.png", e.hub_url)
+        );
+        assert_eq!(og(&html, "og:image:width").as_deref(), Some("192"));
+        assert_eq!(og(&html, "og:image:height").as_deref(), Some("192"));
+        assert_eq!(og(&html, "og:image:type").as_deref(), Some("image/png"));
+        assert!(html.contains("name=\"twitter:card\" content=\"summary\""));
         assert!(!html.contains("Trip") && !html.contains("Original") && !html.contains("Lisbon"));
         let (status, _, _) = e.get(&format!("{}/a/{}", path(s), f.image), None).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -1255,4 +1272,472 @@ async fn write_screenshot_pages() {
     fs::write(dir.join("shares.html"), html).unwrap();
     let (_, _, json) = e.get("/shares?all=1", Some(&cookie)).await;
     fs::write(dir.join("shares.json"), json).unwrap();
+}
+
+// ---- the page program ----
+
+/// A program folder: the stand-in linked as `note_page`, and one font.
+#[cfg(unix)]
+struct Program(TempDir);
+
+#[cfg(unix)]
+impl Program {
+    fn new() -> Program {
+        let p = Program(TempDir::new("program"));
+        p.link();
+        fs::create_dir(p.0 .0.join("fonts")).unwrap();
+        p.write("fonts/body.woff2", "a font");
+        p.answer("ok", "<!doctype html><p>drawn</p>");
+        p
+    }
+
+    /// Linked, not written: running a file just written can fail while
+    /// another test starts a process.
+    fn link(&self) {
+        std::os::unix::fs::symlink(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/note_page.sh"),
+            self.0 .0.join("note_page"),
+        )
+        .unwrap();
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        fs::write(self.0 .0.join(name), text).unwrap();
+    }
+
+    fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.0 .0.join(name)).unwrap_or_default()
+    }
+
+    fn answer(&self, mode: &str, page: &str) {
+        self.write("mode", mode);
+        self.write("page.html", page);
+    }
+
+    fn runs(&self) -> usize {
+        self.read("runs").lines().count()
+    }
+
+    fn running(pid: &str) -> bool {
+        // Gone, or dead and waiting to be collected.
+        fs::read_to_string(format!("/proc/{}/stat", pid.trim())).is_ok_and(|s| !s.contains(") Z "))
+    }
+}
+
+/// The path of a share's URL.
+fn share_path(e: &Env, share: &Value) -> String {
+    share["url"]
+        .as_str()
+        .unwrap()
+        .trim_start_matches(&e.hub_url)
+        .to_string()
+}
+
+fn csp(headers: &HeaderMap) -> &str {
+    headers["content-security-policy"].to_str().unwrap()
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn shares_are_drawn_by_the_page_program_and_else_written_by_the_hub() {
+    let program = Program::new();
+    let e = env_with(program.0 .0.clone()).await;
+    let f = fixture(e.vault());
+    let token = e.device_token(DEVICE).await;
+    let live = e.share(&token, &f.trip, "public", "live").await;
+    let path = share_path(&e, &live);
+    let own = "<h1 class=\"title\">Trip</h1>";
+
+    // A program that fails, says nothing or is not there: the hub's page.
+    for (mode, runs) in [("fail", 1), ("empty", 2), ("missing", 2)] {
+        program.write("mode", mode);
+        if mode == "missing" {
+            fs::remove_file(program.0 .0.join("note_page")).unwrap();
+        }
+        let (status, headers, html) = e.get(&path, None).await;
+        assert_eq!(status, StatusCode::OK, "{mode}");
+        assert!(html.contains(own), "{mode}: {html}");
+        assert!(!csp(&headers).contains("font-src"), "{mode}");
+        assert_eq!(program.runs(), runs, "{mode}");
+    }
+    program.link();
+
+    // Its page, once: a reload is not drawn again.
+    program.answer("ok", "<!doctype html><p>drawn</p>");
+    for _ in 0..2 {
+        let (status, headers, html) = e.get(&path, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(html, "<!doctype html><p>drawn</p>");
+        assert!(csp(&headers).contains("font-src 'self'"));
+        assert!(!csp(&headers).contains("script-src"));
+        assert_eq!(headers["cache-control"], "no-cache");
+        assert_eq!(headers["x-robots-tag"], "noindex");
+        assert_eq!(headers["referrer-policy"], "no-referrer");
+    }
+    assert_eq!(program.runs(), 3);
+
+    // The folder's fonts, and nothing beside them.
+    let (status, headers, body) = e.get("/fonts/body.woff2", None).await;
+    assert_eq!((status, body.as_str()), (StatusCode::OK, "a font"));
+    assert_eq!(headers["content-type"], "font/woff2");
+    assert!(headers["cache-control"]
+        .to_str()
+        .unwrap()
+        .contains("max-age=31536000"));
+    for bad in ["/fonts/..%2Fmode", "/fonts/none.woff2"] {
+        assert_eq!(e.get(bad, None).await.0, StatusCode::NOT_FOUND, "{bad}");
+    }
+
+    // A note without a picture has only the icon in its preview.
+    let plain = e.vault().create_page(None, "Plain".into()).unwrap();
+    let share = e.share(&token, &plain, "public", "live").await;
+    e.get(&share_path(&e, &share), None).await;
+    let request: Value = serde_json::from_str(&program.read("request.json")).unwrap();
+    let preview = &request["page"]["preview"];
+    assert_eq!(
+        preview["icon"]["url"],
+        format!("{}/icon-192.png", e.hub_url)
+    );
+    assert_eq!(
+        (&preview["icon"]["width"], &preview["icon"]["height"]),
+        (&192.into(), &192.into())
+    );
+    assert!(preview.get("image").is_none(), "{preview}");
+    let (status, headers, icon) = e.get_bytes("/icon-192.png", None).await;
+    assert_eq!(
+        (status, &headers["content-type"]),
+        (StatusCode::OK, &"image/png".parse().unwrap())
+    );
+    assert_eq!(icon[16..24], [0, 0, 0, 192, 0, 0, 0, 192]);
+
+    // A request and a page both far larger than a pipe.
+    e.vault()
+        .apply(
+            f.trip.clone(),
+            vec![BlockOp::SetText {
+                id: "p".into(),
+                text: "long ".repeat(60_000),
+                marks: vec![],
+            }],
+        )
+        .unwrap();
+    let large = format!("<!doctype html>{}", "x".repeat(1_500_000));
+    program.write("page.html", &large);
+    let (status, _, html) = e.get(&path, None).await;
+    assert_eq!((status, html.len()), (StatusCode::OK, large.len()));
+    assert!(program.read("request.json").len() > 300_000);
+
+    // A snapshot is drawn when it is made, and keeps that page.
+    program.answer("ok", "<!doctype html><p>frozen</p>");
+    let snap = e.share(&token, &f.trip, "public", "snapshot").await;
+    let runs = program.runs();
+    program.write("page.html", "<!doctype html><p>later</p>");
+    let (_, headers, html) = e.get(&share_path(&e, &snap), None).await;
+    assert_eq!(html, "<!doctype html><p>frozen</p>");
+    assert!(csp(&headers).contains("font-src 'self'"));
+
+    // A revoked link stays closed although its page is in memory.
+    assert_eq!(e.revoke(&token, &live["id"]).await, StatusCode::NO_CONTENT);
+    let (status, _, html) = e.get(&path, None).await;
+    assert_eq!(status, StatusCode::GONE);
+    assert!(!html.contains("xxxx"));
+    assert_eq!(program.runs(), runs);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_hanging_page_program_is_killed() {
+    let program = Program::new();
+    let e = env_with(program.0 .0.clone()).await;
+    let f = fixture(e.vault());
+    let token = e.device_token(DEVICE).await;
+    let live = e.share(&token, &f.trip, "public", "live").await;
+    let path = share_path(&e, &live);
+    program.write("mode", "hang");
+
+    // When the visitor leaves.
+    let gone = e
+        .http
+        .get(format!("{}{path}", e.hub_url))
+        .timeout(Duration::from_secs(1))
+        .send()
+        .await;
+    assert!(gone.is_err());
+    let pid = program.read("pid");
+    assert!(!pid.is_empty());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!Program::running(&pid), "the visitor left");
+
+    // After ten seconds, and the visitor gets the hub's page.
+    let (status, _, html) = e.get(&path, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("<h1 class=\"title\">Trip</h1>"), "{html}");
+    assert_ne!(program.read("pid"), pid);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!Program::running(&program.read("pid")), "too slow");
+}
+
+/// A note with every kind of block, overlapping marks, a mention of a page
+/// whose title it does not name, and another page's attachment.
+struct Everything {
+    page: String,
+    image: String,
+    foreign: String,
+}
+
+fn everything(v: &Vault) -> Everything {
+    let rome = v.create_page(None, "Rome".into()).unwrap();
+    v.set_icon(rome.clone(), Some("🏛".into())).unwrap();
+    let hidden = v.create_page(None, "Unshared budget".into()).unwrap();
+    let page = v.create_page(None, "Trip".into()).unwrap();
+    v.set_icon(page.clone(), Some("🐾".into())).unwrap();
+    v.set_property(
+        page.clone(),
+        "Status".into(),
+        PropValue::Text("Done".into()),
+    )
+    .unwrap();
+    // A sub-page the note does not show.
+    v.create_page(Some(page.clone()), "Unshown sub-page".into())
+        .unwrap();
+    let image = v
+        .add_attachment_bytes("dot.png".into(), PNG.to_vec())
+        .unwrap();
+    let file = v
+        .add_attachment_bytes("plan.pdf".into(), b"a plan".to_vec())
+        .unwrap();
+    let foreign = v
+        .add_attachment_bytes("theirs.bin".into(), b"not this page's".to_vec())
+        .unwrap();
+
+    let tasks = v.create_page(Some(page.clone()), "Tasks".into()).unwrap();
+    v.make_collection(tasks.clone()).unwrap();
+    let schema = v
+        .set_schema(
+            tasks.clone(),
+            vec![PropDef {
+                key: String::new(),
+                name: "Stage".into(),
+                kind: PropKind::Text,
+                options: vec![],
+                config: String::new(),
+            }],
+        )
+        .unwrap();
+    let row = v
+        .create_page(Some(tasks.clone()), "Flights".into())
+        .unwrap();
+    v.set_property(row, schema[0].key.clone(), PropValue::Text("Booked".into()))
+        .unwrap();
+    v.create_page(Some(tasks.clone()), "Hotel".into()).unwrap();
+
+    let mut ops: Vec<BlockOp> = Vec::new();
+    // The last block of each parent.
+    let mut last: HashMap<Option<&str>, String> = HashMap::new();
+    let mut add = |id: &'static str,
+                   parent: Option<&'static str>,
+                   kind: BlockKind,
+                   text: &str,
+                   marks: Vec<Mark>| {
+        ops.push(BlockOp::Insert {
+            parent: parent.map(str::to_string),
+            after: last.insert(parent, id.into()),
+            block: NewBlock {
+                id: id.into(),
+                kind,
+                text: text.into(),
+                marks,
+                checked: id == "todo",
+            },
+        });
+    };
+    // A mark over the first `words` in `text`.
+    let mark = |text: &str, words: &str, kind: MarkKind| {
+        let start = text[..text.find(words).unwrap()].chars().count() as u32;
+        Mark {
+            start,
+            end: start + words.chars().count() as u32,
+            kind,
+        }
+    };
+    add("h1", None, BlockKind::Heading1, "Plan", vec![]);
+    add("toc", None, BlockKind::TableOfContents, "", vec![]);
+    add("h2", None, BlockKind::Heading2, "Days", vec![]);
+    add("h3", None, BlockKind::Heading3, "Notes", vec![]);
+    let t = "Bold and italic, code, see Rome or the guide on Friday.";
+    let marks = vec![
+        mark(t, "Bold and italic", MarkKind::Bold),
+        mark(t, "Bold", MarkKind::Color("green_background".into())),
+        mark(t, "italic, code", MarkKind::Italic),
+        mark(t, "code", MarkKind::Code),
+        mark(t, "see", MarkKind::Strike),
+        mark(t, "Rome", MarkKind::PageLink(rome.clone())),
+        mark(
+            t,
+            "the guide",
+            MarkKind::Link("https://example.com/guide".into()),
+        ),
+        mark(t, "Friday", MarkKind::Date("2027-03-05".into())),
+        mark(t, "Friday.", MarkKind::Underline),
+    ];
+    add("p", None, BlockKind::Paragraph, t, marks);
+    let t = "bad link, their file, the money and a search";
+    let blob = format!("../.vault/blobs/{}/{foreign}", &foreign[..2]);
+    let marks = vec![
+        mark(t, "bad link", MarkKind::Link("javascript:alert(1)".into())),
+        mark(t, "their file", MarkKind::Link(blob)),
+        mark(t, "the money", MarkKind::PageLink(hidden.clone())),
+        mark(t, "a search", MarkKind::Query("is:todo".into())),
+    ];
+    add("p2", None, BlockKind::Paragraph, t, marks);
+    add("empty", None, BlockKind::Paragraph, "", vec![]);
+    add("b1", None, BlockKind::Bulleted, "Pack", vec![]);
+    add("b2", Some("b1"), BlockKind::Bulleted, "Socks", vec![]);
+    add("n1", None, BlockKind::Numbered, "Third", vec![]);
+    add("n2", None, BlockKind::Numbered, "Fourth", vec![]);
+    add("todo", None, BlockKind::Todo, "Book flights", vec![]);
+    add("quote", None, BlockKind::Quote, "Two\nlines", vec![]);
+    add("hr", None, BlockKind::Divider, "", vec![]);
+    add("callout", None, BlockKind::Callout, "Remember", vec![]);
+    add(
+        "in-callout",
+        Some("callout"),
+        BlockKind::Paragraph,
+        "the passport",
+        vec![],
+    );
+    add("toggle", None, BlockKind::Toggle, "More", vec![]);
+    add(
+        "in-toggle",
+        Some("toggle"),
+        BlockKind::Paragraph,
+        "Inside",
+        vec![],
+    );
+    add("t1", None, BlockKind::ToggleHeading1, "Large", vec![]);
+    add("t2", None, BlockKind::ToggleHeading2, "Medium", vec![]);
+    add("t3", None, BlockKind::ToggleHeading3, "Small", vec![]);
+    add("code", None, BlockKind::Code, "let a = 1;\n<b>", vec![]);
+    let t = "| City | Nights | Link |\n| :-- | --: | :-: |\n\
+             | **Rome** `a\\|b` | ~~2~~ *3* | [site](https://example.com) |\n\
+             | [[Rome]] | <u>4</u> | [theirs](javascript:alert(1)) |";
+    let mut in_wikilink = mark(t, "[[Rome]]", MarkKind::PageLink(rome.clone()));
+    in_wikilink.start += 2;
+    in_wikilink.end -= 2;
+    add("table", None, BlockKind::Table, t, vec![in_wikilink]);
+    add("image", None, BlockKind::Image, "A dot", vec![]);
+    add("file", None, BlockKind::File, "plan.pdf", vec![]);
+    add("bookmark", None, BlockKind::Bookmark, "Booking", vec![]);
+    add("sub", None, BlockKind::LinkToPage, "", vec![]);
+    add("columns", None, BlockKind::ColumnList, "", vec![]);
+    add("left", Some("columns"), BlockKind::Column, "", vec![]);
+    add("right", Some("columns"), BlockKind::Column, "", vec![]);
+    add(
+        "in-left",
+        Some("left"),
+        BlockKind::Paragraph,
+        "Left",
+        vec![],
+    );
+    // Below the top level a database is only its name.
+    add("inner-db", Some("right"), BlockKind::Database, "", vec![]);
+    add("db", None, BlockKind::Database, "", vec![]);
+    add("chat", None, BlockKind::ChatRef, "We chose trains.", vec![]);
+    add("embed", None, BlockKind::Embed, "", vec![]);
+    add("query", None, BlockKind::Query, "is:todo", vec![]);
+    add(
+        "view",
+        None,
+        BlockKind::View,
+        "{\"kind\":\"Table\"}",
+        vec![],
+    );
+    add(
+        "poll",
+        None,
+        BlockKind::Unknown("poll".into()),
+        "Vote",
+        vec![],
+    );
+
+    for (id, target) in [
+        ("callout", "💡"),
+        ("code", "rust ignore"),
+        ("image", image.as_str()),
+        ("file", file.as_str()),
+        ("bookmark", "https://example.com/trip"),
+        ("sub", rome.as_str()),
+        ("inner-db", tasks.as_str()),
+        ("db", tasks.as_str()),
+        ("embed", rome.as_str()),
+        ("view", rome.as_str()),
+    ] {
+        ops.push(BlockOp::SetTarget {
+            id: id.into(),
+            target: Some(target.into()),
+        });
+    }
+    for (id, color) in [("h2", "blue"), ("callout", "yellow_background")] {
+        ops.push(BlockOp::SetColor {
+            id: id.into(),
+            color: Some(color.into()),
+        });
+    }
+    ops.push(BlockOp::SetWidth {
+        id: "image".into(),
+        width: Some(50),
+    });
+    ops.push(BlockOp::SetNumberedStart {
+        id: "n1".into(),
+        numbered_start: Some(3),
+    });
+    v.apply(page.clone(), ops).unwrap();
+    Everything {
+        page,
+        image,
+        foreign,
+    }
+}
+
+/// The golden file is also a sample request for the page program.
+/// `UPDATE_GOLDEN=1` rewrites it.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_page_program_gets_the_note_as_data() {
+    let program = Program::new();
+    let e = env_with(program.0 .0.clone()).await;
+    let n = everything(e.vault());
+    let token = e.device_token(DEVICE).await;
+    let live = e.share(&token, &n.page, "public", "live").await;
+    let path = share_path(&e, &live);
+    let (status, _, html) = e.get(&path, None).await;
+    assert_eq!(status, StatusCode::OK, "{html}");
+
+    let sent = program.read("request.json");
+    assert!(sent.contains(&n.image));
+    // Neither another page's attachment nor a title the note does not show.
+    for secret in [
+        n.foreign.as_str(),
+        "Unshared budget",
+        "Unshown sub-page",
+        "/open/",
+    ] {
+        assert!(!sent.contains(secret), "{secret} in {sent}");
+    }
+
+    let sent = sent
+        .replace(&e.hub_url, "https://notes.example.com")
+        .replace(path.trim_start_matches("/s/"), "TOKEN");
+    let sent: Value = serde_json::from_str(&sent).unwrap();
+    let golden = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/note-page-request.json"
+    );
+    let pretty = serde_json::to_string_pretty(&sent).unwrap();
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        fs::write(golden, format!("{pretty}\n")).unwrap();
+    }
+    let want = fs::read_to_string(golden).unwrap_or_else(|_| "null".into());
+    let want: Value = serde_json::from_str(&want).unwrap();
+    assert_eq!(sent, want, "got:\n{pretty}");
 }
