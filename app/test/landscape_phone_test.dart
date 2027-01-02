@@ -42,6 +42,9 @@ void main() {
     expect(find.byKey(const ValueKey('mobile-sidebar-open')), findsOneWidget);
     expect(find.byKey(const ValueKey('sidebar-settings')), findsNothing);
     _expectInsideInsets(tester, 'Today');
+    await openMobileTree(tester);
+    _expectInsideInsets(tester, 'Sidebar');
+    await closeMobileTreeWithBack(tester);
 
     // Overflows on any of these screens fail the test by themselves.
     await tapAndSettle(tester, find.byKey(const ValueKey('switch-calendar')));
@@ -51,6 +54,7 @@ void main() {
     await settle(tester);
 
     await tapAndSettle(tester, find.byKey(const ValueKey('mobile-search-btn')));
+    _expectInsideInsets(tester, 'Search');
     await tester.binding.handlePopRoute();
     await settle(tester);
 
@@ -67,5 +71,6 @@ void main() {
     unawaited(openPage(tester.element(find.byType(HomeScreen)), current.showcaseId, ''));
     await settle(tester);
     expect(find.byType(PageScreen), findsOneWidget);
+    _expectInsideInsets(tester, 'Page');
   });
 }

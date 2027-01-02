@@ -2,6 +2,8 @@
 // ellipsis menu, the Run on picker (a popover at 700 px and wider, a bottom
 // sheet below), assigning, and the runner chip for each state.
 
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +104,34 @@ void main() {
       );
     },
   );
+
+  appTest('phone in landscape: the picker popover opens at its card button', (
+    tester,
+  ) async {
+    final f = await pumpApp(
+      tester,
+      mobile: true,
+      runners: RunnerAssignments(FakeRunnerBackend.demo()),
+    );
+    const side = 48.0;
+    final dpr = tester.view.devicePixelRatio;
+    tester.view.physicalSize = const Size(915, 412) * dpr;
+    tester.view.padding = FakeViewPadding(left: side * dpr, right: side * dpr);
+    tester.view.viewPadding = tester.view.padding;
+    await settle(tester);
+    final garden = f.pages['Garden plan']!;
+    await _openBoard(tester, garden);
+    final button = tester.getRect(cardMenuTrigger(garden));
+    await _openPicker(tester, garden);
+
+    expect(find.byType(SheetSurface), findsNothing);
+    final picker = tester.getRect(
+      find.ancestor(of: find.text('Run on'), matching: find.byType(MenuSurface)).first,
+    );
+    // Right edges aligned, unless that would pass the left margin.
+    final right = math.max(button.right, side + 8 + picker.width);
+    expect(picker.right, closeTo(right, 6));
+  });
 
   appTest('each assignment state shows its chip text and reason on the card', (
     tester,
