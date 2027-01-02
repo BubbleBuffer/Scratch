@@ -15,7 +15,7 @@ Before this, a device was a claimed id plus a bearer token that never expired: 3
 
 ## How it works
 
-**The key.** `crates/sync/src/device_key.rs` keeps one plain `KeyFile` per vault at `<vault>/.vault/device-key.json` (mode 0600 on Unix), created on first need. Nothing under `.vault/` is synced, exported or sent to the hub. The library's `DeviceId` (the key id, like `K7MQ-2X9F-D4RT-8WHN`) is the bridge's `device_key_id(vault)`. The vault device id (`.vault/device`) stays as it is; the hub binds the key to it.
+**The key.** `crates/sync/src/device_key.rs` keeps one plain `KeyFile` per vault at `<vault>/.vault/device-key.json` (mode 0600 on Unix), created on first need. The file is published complete with a hard link, which fails if another process got there first; where links are refused (Android's SELinux policy, some file systems) it is renamed into place under a lock on `.vault/device-key.lock`, and an existing key still wins. Nothing under `.vault/` is synced, exported or sent to the hub. The library's `DeviceId` (the key id, like `K7MQ-2X9F-D4RT-8WHN`) is the bridge's `device_key_id(vault)`. The vault device id (`.vault/device`) stays as it is; the hub binds the key to it.
 
 **The hub entry.** A `tokens.json` entry gains optional `pubkey` (hex) and `key_id`. An entry with them is *key-bound*: its bare token is refused everywhere except `POST /auth/upgrade` and `POST /auth/signout`.
 

@@ -27,7 +27,9 @@ pub(crate) const PROOF_ROLE: RelayRole = RelayRole::Viewer;
 const FILE: &str = "device-key.json";
 
 /// Serializes creation within this process; across processes the file is
-/// created with a hard link, which fails if it already exists.
+/// published with a hard link, which fails if it already exists, or where
+/// hard links are refused with a rename under a file lock
+/// ([`publish_without_link`]).
 static CREATE: Mutex<()> = Mutex::new(());
 
 fn key_path(vault_root: &str) -> PathBuf {
@@ -55,6 +57,15 @@ fn read_key(path: &Path) -> Result<Option<DeviceKey>> {
 /// The vault's device key, created (and saved, mode 0600 on Unix) if the
 /// vault has none yet.
 pub fn load_or_create(vault_root: &str) -> Result<DeviceKey> {
+    load_or_create_with(vault_root, |from, to| fs::hard_link(from, to))
+}
+
+/// [`load_or_create`] with the hard link as a parameter, so a file system
+/// that refuses links can be tested anywhere.
+fn load_or_create_with(
+    vault_root: &str,
+    link: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> Result<DeviceKey> {
     let path = key_path(vault_root);
     if let Some(key) = read_key(&path)? {
         return Ok(key);
@@ -76,15 +87,33 @@ pub fn load_or_create(vault_root: &str) -> Result<DeviceKey> {
         f.sync_all()?;
         drop(f);
         // Fails if another process created the file first; then theirs wins.
-        match fs::hard_link(&tmp, &path) {
+        match link(&tmp, &path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
-            Err(e) => Err(e),
+            // Android's SELinux policy denies apps hard links, and some
+            // file systems have none.
+            Err(_) => publish_without_link(&tmp, &path),
         }
     })();
     let _ = fs::remove_file(&tmp);
     written.map_err(|e| key_err(&path, e))?;
     read_key(&path)?.ok_or_else(|| key_err(&path, "the device key file vanished"))
+}
+
+/// Moves `tmp` to `path` unless a file is there, which then wins. The lock
+/// on `device-key.lock` makes the check and the rename one step across
+/// processes; a crash in between leaves only the temporary file.
+fn publish_without_link(tmp: &Path, path: &Path) -> io::Result<()> {
+    let lock = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path.with_extension("lock"))?;
+    lock.lock()?;
+    if path.try_exists()? {
+        return Ok(());
+    }
+    fs::rename(tmp, path)
 }
 
 /// The key id (the library's [`DeviceId`], like `K7MQ-2X9F-D4RT-8WHN`) of
@@ -178,6 +207,31 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             let mode = fs::metadata(dir.join(".vault").join(FILE)).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Where hard links are refused (Android), the key is still created
+    /// once, complete and private, and a later writer never replaces it.
+    #[test]
+    fn key_is_created_once_without_hard_links() {
+        let dir = std::env::temp_dir().join(format!("vault-sync-nolink-{}", crate::random_hex().unwrap()));
+        let root = dir.to_string_lossy().into_owned();
+        let refuse = |_: &Path, _: &Path| Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        let a = load_or_create_with(&root, refuse).unwrap();
+        let b = load_or_create_with(&root, refuse).unwrap();
+        assert_eq!(a.public_key(), b.public_key());
+        let path = key_path(&root);
+        let text = fs::read_to_string(&path).unwrap();
+        // The loser of a race: it wrote its own temporary file, too late.
+        let tmp = path.with_extension("late");
+        fs::write(&tmp, "another key").unwrap();
+        publish_without_link(&tmp, &path).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         }
         let _ = fs::remove_dir_all(&dir);
     }
