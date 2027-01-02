@@ -35,6 +35,7 @@ A TOML file. Each key can be overridden by `NOTES_HUB_<KEY>` (`NOTES_HUB_OIDC_<K
 | `android_package`, `android_sha256_certs` | empty | Android App Links. The package (`de.bubblebuffer.notes`) and the SHA-256 fingerprints (`AA:BB:...`, 32 bytes, either case; several for key rotation) of its signing certificates. Set both or neither; with both, `GET /.well-known/assetlinks.json` serves the Digital Asset Links statement for `delegate_permission/common.handle_all_urls`, and with neither that route does not exist. Environment: `NOTES_HUB_ANDROID_PACKAGE`, `NOTES_HUB_ANDROID_SHA256_CERTS` (comma or space separated). The app's manifest verifies `https://hub.example.com/open/*`. |
 | `trust_proxy` | `true` | Use the first `X-Forwarded-For` hop as the client address in logs. Set it to `false` if the hub is reachable without Caddy. It affects nothing else: the public URL is configured, not derived from headers. |
 | `import_source_limit_bytes` | `67108864` | Per-source tar archive bytes before base64; override with `NOTES_HUB_IMPORT_SOURCE_LIMIT_BYTES`. |
+| `page_program_dir` | empty | Folder of the program that draws share pages: `note_page` and `fonts/` ([Sharing](../integrations/sharing.md#page-program)). Empty: the hub writes them itself. Environment: `NOTES_HUB_PAGE_PROGRAM_DIR`. |
 | `oidc.issuer` | empty | Issuer URL (Authentik: `https://<authentik>/application/o/<slug>/`). Empty turns login off, and only `--pair` tokens work. |
 | `oidc.client_id` | | The OIDC client ID (required with the issuer). |
 | `oidc.client_secret` | empty | Optional: leave it empty for a public client, which signs in with PKCE only (no secret). With a secret the hub is a confidential client and sends it with HTTP Basic auth at the token endpoint. Environment: `NOTES_HUB_OIDC_CLIENT_SECRET` (empty clears it). |
@@ -94,7 +95,8 @@ Operator steps for signing in are in [Provider sign-in](hub-deploy.md#provider-s
 | `GET /auth/web?return=<path>`, `POST /auth/web/logout` | The web viewer's sign-in (same provider and `/auth/callback` as the app login; ends in the `scratch_session` cookie) and sign-out. [Sharing](../integrations/sharing.md#web-viewer-and-sign-in). |
 | `GET /s/<token>`, `GET /s/<token>/a/<attachment>` | A share link and its page's attachments: public, or private (web session); snapshot or live; 410 once revoked. |
 | `GET /shares?page=<id>`, `GET /shares?all=1`, `POST /shares`, `DELETE /shares/{id}` | List (one page or all), create (idempotent, 200 `existing` for a reused link) and revoke share links: device token and `X-Device`, or a web session with the hub's own `Origin`. Agent tokens are refused. A browser `GET /shares` with a session is the Shared links page. |
-| `GET /icon.png` | The app icon, for preview cards. |
+| `GET /icon.png`, `GET /icon-192.png` | The app icon: the pages' own (512 px), and the one link previews show (192 px). |
+| `GET /fonts/<name>` | A file of the page program's `fonts/` folder, cached for a year. Only with `page_program_dir` set. |
 | `/sync`, `/push`, `/changes`, `/blobs/<id>` | The sync protocol, unchanged ([Sync (state)](sync-state.md#protocol)). Paths outside the explicit hub routes fall through to `Hub::handle` on a blocking thread, with the body streamed through a sync reader only after the token check. |
 | `GET /auth/start?device=<id>&name=<label>&redirect=<uri>[&state=<s>]` | Starts a login (below). |
 | `GET /auth/callback?code&state` | The issuer's redirect back. |

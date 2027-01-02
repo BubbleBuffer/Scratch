@@ -4,7 +4,7 @@ layer: state
 summary: "Note sharing: the hub's signed-in web viewer at /open, share links at /s/<token> (public or private, snapshot or live) with preview cards, and the app's Share popup."
 parent: "[[integrations/index]]"
 status: current
-covers: ["crates/hub/src/web.rs", "crates/hub/src/render.rs", "crates/hub/src/html.rs", "app/lib/features/share/**"]
+covers: ["crates/hub/src/web.rs", "crates/hub/src/render.rs", "crates/hub/src/html.rs", "crates/hub/src/note_data.rs", "crates/hub/src/page_program.rs", "app/lib/features/share/**"]
 ---
 
 # Sharing
@@ -27,6 +27,17 @@ Routes, config and security for the hub as a whole are in [Hub server](../sync/h
 - **Images and files.** These point at the route that serves the page, `/open/<id>/a/<attachment>` or `/s/<token>/a/<attachment>`. Each request passes the same access check as the page, and only attachments the page itself uses (its image and file blocks, plus its cover) are served. Attachments are sent with `X-Content-Type-Options: nosniff` and a sandboxing CSP. Anything that isn't an image is sent as a download.
 - **Links.** A link to another page is a real link only in the signed-in viewer, and only when the target page exists and isn't in the trash. Otherwise it's plain text, as it always is on share pages. External links are kept only for `http`, `https` and `mailto`, and get `rel="noopener noreferrer nofollow"`.
 - **Look.** The page's CSS is inline and uses the app's palette and fonts, light and dark through `prefers-color-scheme`. Images are capped at the page width and 70% of the window height. Pages load nothing from outside.
+
+## Page program
+
+With `page_program_dir` set, share links (not the `/open` viewer) are drawn by a separate program, `note_page` in that folder, with its fonts in `fonts/` beside it.
+
+- **Request.** [note_data.rs](../../crates/hub/src/note_data.rs) sends the note as JSON (`version` 1) on stdin, built from the blocks themselves, so colours, callouts, toggles, columns and image widths survive. The hub decides what is in it: the same attachment, link and database rules as above. A sample is [note-page-request.json](../../crates/hub/tests/data/note-page-request.json).
+- **Answer.** The whole HTML document on stdout, exit 0. One process per page, no shell, an empty environment, at most two at once, 10 seconds.
+- **Fallback.** A program that is missing, fails, takes too long or writes nothing leaves the visitor with the page `render.rs` writes, and one warning in the log.
+- **Memory.** Written pages are kept by a hash of the request (32 MiB in all), so a reload is not drawn again. The access check always comes first.
+- **Fonts and policy.** `GET /fonts/<name>` serves the files of `fonts/`; only pages from the program get `font-src 'self'`.
+- **Snapshots** are drawn once, when they are made. Existing ones stay as they are. Their content version also covers the request's note, so asking again after the program was turned on makes a new link; the old one keeps working.
 
 ## Web viewer and sign-in
 
@@ -74,7 +85,7 @@ Who can open a link and what it shows:
 
 Every share page carries `<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`, has no script, and doesn't include subpages. A token opens only its own page and that page's attachments. Databases can't be shared (400 `databases_not_shareable`).
 
-**Preview cards.** Public links (and the signed-in viewer) carry Open Graph and Twitter tags: the title; a description made from the first ~200 characters of text, cut at a word; the first image, or else the app icon at `/icon.png`; and the site name Scratch. Private links carry only `og:title` "Private note", the icon and the site name.
+**Preview cards.** Public links (and the signed-in viewer) carry Open Graph and Twitter tags: the title; a description made from the first ~200 characters of text, cut at a word; the site name Scratch; and a picture. A note with a picture shows its first one as a large card. Without one the card is small and shows the 192 px app icon (`/icon-192.png`) with its size and type stated, so chat apps don't guess between a huge and a small picture. Private links carry only `og:title` "Private note", that icon and the site name. The hub's own pages write these tags themselves; the [page program](#page-program) gets them as data (`page.preview`, with the picture's size where the file says it at once).
 
 ## Share API
 

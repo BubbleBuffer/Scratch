@@ -86,6 +86,8 @@ pub(crate) struct Card<'a> {
     pub description: &'a str,
     /// Absolute.
     pub image_url: &'a str,
+    /// `image_url` is the note's own picture, not the 192 px app icon.
+    pub own_image: bool,
     /// Absolute.
     pub url: &'a str,
 }
@@ -95,13 +97,24 @@ fn card_tags(c: &Card) -> String {
     let d = escape(c.description);
     let i = escape(c.image_url);
     let u = escape(c.url);
+    // Without a stated size some apps show the icon huge and some small.
+    let (size, large) = if c.own_image {
+        ("", "summary_large_image")
+    } else {
+        (
+            "<meta property=\"og:image:width\" content=\"192\">\n\
+             <meta property=\"og:image:height\" content=\"192\">\n\
+             <meta property=\"og:image:type\" content=\"image/png\">\n",
+            "summary",
+        )
+    };
     let mut s = format!(
         "<meta property=\"og:site_name\" content=\"Scratch\">\n\
          <meta property=\"og:type\" content=\"article\">\n\
          <meta property=\"og:title\" content=\"{t}\">\n\
          <meta property=\"og:url\" content=\"{u}\">\n\
          <meta property=\"og:image\" content=\"{i}\">\n\
-         <meta name=\"twitter:card\" content=\"summary\">\n\
+         {size}<meta name=\"twitter:card\" content=\"{large}\">\n\
          <meta name=\"twitter:title\" content=\"{t}\">\n\
          <meta name=\"twitter:image\" content=\"{i}\">\n"
     );
@@ -239,7 +252,8 @@ pub(crate) fn shares_document(nonce: &str) -> String {
     let empty = Card {
         title: "Shared links",
         description: "",
-        image_url: "/icon.png",
+        image_url: "/icon-192.png",
+        own_image: false,
         url: "",
     };
     let mut html = head("Shared links · Scratch", &empty);
@@ -282,7 +296,8 @@ pub(crate) fn message_document(
     let empty = Card {
         title,
         description: "",
-        image_url: "/icon.png",
+        image_url: "/icon-192.png",
+        own_image: false,
         url: "",
     };
     let mut html = head(&format!("{title} · Scratch"), card.unwrap_or(&empty));
