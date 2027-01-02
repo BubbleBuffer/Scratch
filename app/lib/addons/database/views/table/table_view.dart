@@ -485,9 +485,11 @@ class _TableRowState extends State<_TableRow> {
         constraints: widget.wrapAny
             ? BoxConstraints(minHeight: h)
             : BoxConstraints.tightFor(height: h),
+        // Never null: Container would change its subtree's shape and drop
+        // the cell's context, which the editor opened from it still uses.
         foregroundDecoration: _activeCell == col.key
             ? BoxDecoration(border: Border.all(color: c.focus, width: Stroke.bold))
-            : null,
+            : const BoxDecoration(),
         decoration: BoxDecoration(
           border: line ? Border(right: BorderSide(color: c.gridLine)) : null,
         ),
