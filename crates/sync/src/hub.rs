@@ -489,9 +489,6 @@ impl Hub {
         let _ = req.respond(resp);
     }
 
-    /// Answers one request: routing, the token and device check, and the
-    /// sync handlers. Blocking (a `/changes` long-poll waits up to 60 s),
-    /// so async servers call it on a blocking thread.
     /// Test hook: skipped pages are tried again in the next sync.
     #[doc(hidden)]
     pub fn retry_skipped_now(&self) {
@@ -500,14 +497,26 @@ impl Hub {
         }
     }
 
+    /// Test hook: how often a skipped page counted as failed.
+    #[doc(hidden)]
+    pub fn skipped_attempts(&self, page: &str) -> u32 {
+        self.stuck().get(page).map_or(0, Retry::attempts)
+    }
+
     fn stuck(&self) -> std::sync::MutexGuard<'_, HashMap<PageId, Retry>> {
         self.stuck.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// A page this sync goes on without.
     fn skip_page(&self, page: &str, error: &VaultError) {
-        tracing::warn!("page {page} could not be read, synced without it: {error}");
-        self.stuck().entry(page.to_string()).or_default().failed();
+        let mut stuck = self.stuck();
+        let retry = stuck.entry(page.to_string()).or_default();
+        // One request reads the page several times: only a new entry or one
+        // whose delay passed counts, so the delay grows with real retries.
+        if retry.due() {
+            tracing::warn!("page {page} could not be read, synced without it: {error}");
+            retry.failed();
+        }
     }
 
     /// `sync_page_versions`, without the pages that cannot be read.
@@ -519,6 +528,9 @@ impl Hub {
         Ok(versions)
     }
 
+    /// Answers one request: routing, the token and device check, and the
+    /// sync handlers. Blocking (a `/changes` long-poll waits up to 60 s),
+    /// so async servers call it on a blocking thread.
     pub fn handle(&self, req: HubRequest<'_>) -> HubResponse {
         match measure!("hub.handle", self.route(req)) {
             Ok(r) => r,

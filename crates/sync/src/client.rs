@@ -62,12 +62,23 @@ pub struct SyncReport {
     /// were synced; these are tried again later.
     #[serde(default)]
     pub failed: Vec<PageFailure>,
+    /// Attachments that could not be sent or fetched and are still pending;
+    /// tried again later, as pages are.
+    #[serde(default)]
+    pub failed_attachments: Vec<AttachmentFailure>,
 }
 
 /// A page a sync went on without, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageFailure {
     pub page: PageId,
+    pub error: String,
+}
+
+/// An attachment a sync went on without, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttachmentFailure {
+    pub attachment: String,
     pub error: String,
 }
 
@@ -151,6 +162,48 @@ struct Pending {
     error: String,
 }
 
+/// Attachments that did not get through, by direction.
+#[derive(Default)]
+struct Blobs {
+    unsent: HashMap<String, Pending>,
+    unfetched: HashMap<String, Pending>,
+}
+
+fn blob_failed(pending: &mut HashMap<String, Pending>, id: String, error: &SyncError) {
+    tracing::warn!("attachment {id} could not be synced: {error}");
+    let entry = pending.entry(id).or_default();
+    entry.retry.failed();
+    entry.error = error.to_string();
+}
+
+/// Server errors in a row, without a success in between, after which it is
+/// the hub that is failing, not what is sent to it.
+const HUB_FAILING: u32 = 5;
+
+/// Tells a hub that refuses single pages or attachments from one that fails.
+#[derive(Default)]
+struct Streak(u32);
+
+impl Streak {
+    /// The hub's answer about one page or attachment. The inner error: the
+    /// hub refused this one, and the sync goes on without it. The outer
+    /// one (no connection, 401, 403, 507, ...): the sync fails.
+    fn judge<T>(&mut self, answer: Result<T>) -> Result<Result<T>> {
+        match answer {
+            Ok(v) => {
+                self.0 = 0;
+                Ok(Ok(v))
+            }
+            Err(e @ SyncError::Status(400 | 404 | 413, _)) => Ok(Err(e)),
+            Err(e @ SyncError::Status(500, _)) if self.0 + 1 < HUB_FAILING => {
+                self.0 += 1;
+                Ok(Err(e))
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
 /// What one `run` goes on without.
 #[derive(Default)]
 struct Skip {
@@ -188,6 +241,8 @@ pub struct SyncClient {
     http: Http,
     budget: u64,
     state: Mutex<State>,
+    /// Apart from `state`: fetching attachments does not wait for a sync.
+    blobs: Mutex<Blobs>,
 }
 
 /// The HTTP side, cloneable for the long-poll thread.
@@ -466,6 +521,7 @@ impl SyncClient {
             vault,
             budget: BUDGET,
             state: Mutex::new(State::default()),
+            blobs: Mutex::default(),
         }
     }
 
@@ -554,6 +610,7 @@ impl SyncClient {
                         })
                         .collect();
                     report.failed.sort_by(|a, b| a.page.cmp(&b.page));
+                    report.failed_attachments = self.failed_attachments();
                     return Ok(report);
                 }
                 false if !restarted => {
@@ -576,6 +633,26 @@ impl SyncClient {
         for pending in lock(&self.state).pending.values_mut() {
             pending.retry.now();
         }
+        let mut blobs = lock(&self.blobs);
+        let Blobs { unsent, unfetched } = &mut *blobs;
+        for pending in unsent.values_mut().chain(unfetched.values_mut()) {
+            pending.retry.now();
+        }
+    }
+
+    fn failed_attachments(&self) -> Vec<AttachmentFailure> {
+        let blobs = lock(&self.blobs);
+        let mut failed: Vec<AttachmentFailure> = blobs
+            .unsent
+            .iter()
+            .chain(&blobs.unfetched)
+            .map(|(id, p)| AttachmentFailure {
+                attachment: id.clone(),
+                error: p.error.clone(),
+            })
+            .collect();
+        failed.sort_by(|a, b| a.attachment.cmp(&b.attachment));
+        failed
     }
 
     /// One sync from `st.base`; false if the hub answered `reset`.
@@ -632,6 +709,16 @@ impl SyncClient {
             .into_iter()
             .filter(|b| !st.hub_blobs.contains(b))
             .collect();
+        {
+            // Failed uploads wait for their delay, as pending pages do; one
+            // whose file is gone is forgotten.
+            let unsent = &mut lock(&self.blobs).unsent;
+            unsent.retain(|id, _| blobs.contains(id));
+            if !full {
+                blobs.retain(|id| unsent.get(id).is_none_or(|p| p.retry.due()));
+            }
+        }
+        let mut streak = Streak::default();
         let mut hub_purged = match (&base, full) {
             (Some(b), false) => b.hub_purged,
             _ => 0,
@@ -771,13 +858,31 @@ impl SyncClient {
                 report.changed += r.changed;
                 report.conflicts += r.conflicts;
             }
-            for (page, hub, e) in self.push(&resp.need, report, st.zstd, st.purge_v2)? {
+            for (page, hub, e) in self.push(&resp.need, &mut streak, report, st.zstd, st.purge_v2)? {
                 skip.fail(&mut st.pending, &page, hub, &e);
             }
-            for b in &resp.need_blobs {
-                self.put_blob(b, report)?;
+            let mut refused = HashMap::new();
+            for id in &resp.need_blobs {
+                // Unreadable here, or refused by the hub.
+                let sent = match self.read_blob(id) {
+                    Ok((name, bytes)) => streak.judge(self.put_blob(id, &name, &bytes, report))?,
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = sent {
+                    refused.insert(id.clone(), e);
+                }
             }
-            st.hub_blobs.extend(req.blobs);
+            let mut blob_state = lock(&self.blobs);
+            for id in req.blobs {
+                if !refused.contains_key(&id) {
+                    blob_state.unsent.remove(&id);
+                    st.hub_blobs.insert(id);
+                }
+            }
+            for (id, e) in refused {
+                blob_failed(&mut blob_state.unsent, id, &e);
+            }
+            drop(blob_state);
             // The hub now has at least what was sent (it either had it or
             // got it from the push) and what it sent.
             for (id, lv) in req.versions {
@@ -855,6 +960,7 @@ impl SyncClient {
     fn push(
         &self,
         need: &PageBytes,
+        streak: &mut Streak,
         report: &mut SyncReport,
         compress: bool,
         purge_v2: bool,
@@ -875,30 +981,28 @@ impl SyncClient {
         };
         let hub: HashMap<&str, &Vec<u8>> = need.iter().map(|(id, hv)| (id.as_str(), hv)).collect();
         // A batch the hub rejects is sent again page by page, to find the
-        // pages it rejects. A hub that is away or refuses the sign-in is the
-        // sync's error.
+        // pages it rejects. A hub that is away, refuses the sign-in or keeps
+        // failing is the sync's error ([`Streak`]).
         let mut send = |batch: PageBytes, report: &mut SyncReport| -> Result<()> {
-            let rejected = |e: &SyncError| matches!(e, SyncError::Status(400 | 404 | 413 | 500, _));
-            let alone = batch.len() == 1;
-            let mut refused = Vec::new();
-            match self.send_push(batch.clone(), report, compress, purge_v2) {
-                Ok(()) => return Ok(()),
-                Err(e) if !rejected(&e) => return Err(e),
-                Err(e) if alone => refused.push((batch[0].0.clone(), e)),
-                Err(_) => {
-                    for page in batch {
-                        let id = page.0.clone();
-                        match self.send_push(vec![page], report, compress, purge_v2) {
-                            Ok(()) => {}
-                            Err(e) if rejected(&e) => refused.push((id, e)),
-                            Err(e) => return Err(e),
-                        }
-                    }
-                }
-            }
-            for (id, e) in refused {
+            let mut refuse = |id: PageId, e: SyncError| {
                 let version = hub.get(id.as_str()).map(|v| (*v).clone()).unwrap_or_default();
                 failed.push((id, version, e.to_string()));
+            };
+            if batch.len() > 1 {
+                match self.send_push(batch.clone(), report, compress, purge_v2) {
+                    Ok(()) => {
+                        streak.0 = 0;
+                        return Ok(());
+                    }
+                    Err(SyncError::Status(400 | 404 | 413 | 500, _)) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            for page in batch {
+                let id = page.0.clone();
+                if let Err(e) = streak.judge(self.send_push(vec![page], report, compress, purge_v2))? {
+                    refuse(id, e);
+                }
             }
             Ok(())
         };
@@ -969,15 +1073,19 @@ impl SyncClient {
         Ok(())
     }
 
-    fn put_blob(&self, id: &str, report: &mut SyncReport) -> Result<()> {
+    /// An attachment's name and bytes, as `put_blob` sends them.
+    fn read_blob(&self, id: &str) -> Result<(String, Vec<u8>)> {
         let path = self.vault.attachment_path(id.to_string())?;
         let name = self.vault.attachment_info(id.to_string())?.name;
-        let bytes = std::fs::read(path)?;
+        Ok((name, std::fs::read(path)?))
+    }
+
+    fn put_blob(&self, id: &str, name: &str, bytes: &[u8], report: &mut SyncReport) -> Result<()> {
         let r = self.http.call(
             "PUT",
             &format!("/blobs/{id}"),
-            Some(&bytes),
-            Some(&name),
+            Some(bytes),
+            Some(name),
             Zstd::default(),
             false,
         )?;
@@ -992,21 +1100,46 @@ impl SyncClient {
         if self.vault.attachment_path(id.to_string()).is_ok() {
             return Ok(());
         }
-        let r = self
-            .http
-            .call("GET", &format!("/blobs/{id}"), None, None, Zstd::default(), false)?;
+        let reply = self.get_blob(id)?;
+        self.store_blob(id, reply)
+    }
+
+    fn get_blob(&self, id: &str) -> Result<Reply> {
+        self.http
+            .call("GET", &format!("/blobs/{id}"), None, None, Zstd::default(), false)
+    }
+
+    fn store_blob(&self, id: &str, reply: Reply) -> Result<()> {
         self.vault
-            .store_attachment(id.to_string(), r.name.unwrap_or_default(), r.body)?;
+            .store_attachment(id.to_string(), reply.name.unwrap_or_default(), reply.body)?;
         Ok(())
     }
 
     /// Downloads every attachment that pages here use but that is missing.
-    /// Returns how many were fetched.
+    /// Returns how many were fetched. One that fails does not stop the
+    /// others: it is named in the next report and tried again after a delay.
     pub fn fetch_missing_attachments(&self) -> Result<u32> {
+        let missing = self.vault.missing_attachments()?;
+        lock(&self.blobs).unfetched.retain(|id, _| missing.contains(id));
         let mut n = 0;
-        for id in self.vault.missing_attachments()? {
-            self.fetch_attachment(&id)?;
-            n += 1;
+        let mut streak = Streak::default();
+        let mut refused = Vec::new();
+        for id in missing {
+            if lock(&self.blobs).unfetched.get(&id).is_some_and(|p| !p.retry.due()) {
+                continue;
+            }
+            let reply = streak.judge(self.get_blob(&id))?;
+            match reply.and_then(|r| self.store_blob(&id, r)) {
+                Ok(()) => {
+                    lock(&self.blobs).unfetched.remove(&id);
+                    n += 1;
+                }
+                Err(e) => refused.push((id, e)),
+            }
+        }
+        let mut blobs = lock(&self.blobs);
+        for (id, e) in refused {
+            blob_failed(&mut blobs.unfetched, id, &e);
         }
         Ok(n)
     }
@@ -1146,9 +1279,10 @@ impl SyncClient {
             }
             let seq = self.vault.poll_sync_changes(u32::MAX).seq;
             lock(status).syncing = true;
-            let result = self.sync_once().and_then(|r| {
+            let result = self.sync_once().and_then(|mut r| {
                 if opts.prefetch_attachments {
                     self.fetch_missing_attachments()?;
+                    r.failed_attachments = self.failed_attachments();
                 }
                 Ok(r)
             });
@@ -1162,12 +1296,15 @@ impl SyncClient {
                 Ok(r) => {
                     covered = seq;
                     s.last_ok_ms = Some(now_ms());
-                    // The sync succeeded, but not for every page.
-                    let failed: Vec<String> = r
+                    // The sync succeeded, but not for everything.
+                    let pages = r
                         .failed
                         .iter()
-                        .map(|f| format!("page {} could not be synced: {}", f.page, f.error))
-                        .collect();
+                        .map(|f| format!("page {} could not be synced: {}", f.page, f.error));
+                    let attachments = r.failed_attachments.iter().map(|f| {
+                        format!("attachment {} could not be synced: {}", f.attachment, f.error)
+                    });
+                    let failed: Vec<String> = pages.chain(attachments).collect();
                     s.last_error = (!failed.is_empty()).then(|| failed.join("; "));
                     s.last_report = Some(r);
                     backoff = Duration::from_secs(1);

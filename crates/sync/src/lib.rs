@@ -74,7 +74,7 @@ use std::fmt;
 
 pub use auth::PairedDevice;
 pub use client::{
-    BackgroundSync, FetchOutcome, PageFailure, SyncClient, SyncOptions, SyncReport,
+    AttachmentFailure, BackgroundSync, FetchOutcome, PageFailure, SyncClient, SyncOptions, SyncReport,
 };
 pub use hub::{Hub, HubRequest, HubResponse, HubServer};
 pub use keys::{origin_of, KeyPolicy};

@@ -3,8 +3,11 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+mod support;
 
 use vault_core::*;
 use vault_sync::{
@@ -643,6 +646,8 @@ fn a_bad_page_is_skipped_and_retried() {
     c.sync_once().unwrap();
     assert_eq!(texts(c.vault(), &q), ["three"]);
     assert!(c.vault().load_page(p.clone()).is_err());
+    // Read many times by now, but its delay never passed: one failure.
+    assert_eq!(hub.skipped_attempts(&p), 1);
 
     repair(saved);
     hub.retry_skipped_now();
@@ -651,4 +656,85 @@ fn a_bad_page_is_skipped_and_retried() {
     c.sync_once().unwrap();
     assert_eq!(texts(c.vault(), &p), ["three", "phone"]);
     assert_eq!(texts(&h, &p), ["three", "phone"]);
+}
+
+/// A hub that fails as a whole ends the sync, and no page counts as bad.
+#[test]
+fn a_failing_hub_ends_the_sync_without_marking_pages() {
+    let (th, ta) = (TempDir::new("failhub"), TempDir::new("faila"));
+    let h = th.open();
+    let hub = Hub::new(h.clone()).unwrap();
+    let server = hub.serve("127.0.0.1:0").unwrap();
+    let proxy = support::start_proxy(server.addr());
+    let a = SyncClient::new(ta.open(), &proxy.url, &hub.pair_legacy_token("phone").unwrap());
+    a.sync_once().unwrap();
+    let pages: Vec<_> = (0..6)
+        .map(|i| a.vault().create_page(None, format!("{i}")).unwrap())
+        .collect();
+    for status in [500, 507] {
+        proxy.shim.fail_push.store(status, Ordering::SeqCst);
+        let error = a.sync_once().unwrap_err();
+        assert!(matches!(error, SyncError::Status(s, _) if s == status), "{error}");
+    }
+    proxy.shim.fail_push.store(0, Ordering::SeqCst);
+    // Nothing waits for a delay: all go through at once.
+    let r = a.sync_once().unwrap();
+    assert!(r.failed.is_empty(), "{r:?}");
+    assert!(pages.iter().all(|p| h.load_page(p.clone()).is_ok()));
+}
+
+/// An attachment that cannot be sent or fetched does not stop the sync: the
+/// rest gets through, it is named in the report, and it follows later.
+#[test]
+fn a_bad_attachment_is_skipped_and_retried() {
+    let (th, ta, tb) = (TempDir::new("blobhub"), TempDir::new("bloba"), TempDir::new("blobb"));
+    let h = th.open();
+    let hub = Hub::new(h.clone()).unwrap();
+    let server = hub.serve("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.addr());
+    let client = |dir: &TempDir, label| {
+        SyncClient::new(dir.open(), &url, &hub.pair_legacy_token(label).unwrap())
+    };
+    let (a, b) = (client(&ta, "phone"), client(&tb, "laptop"));
+    let page = a.vault().create_page(None, "Photos".into()).unwrap();
+    let images = [("bad", 1u8), ("good", 2)].map(|(block, byte)| {
+        let bytes = vec![0x89, b'P', b'N', b'G', byte];
+        let id = a.vault().add_attachment_bytes(format!("{block}.png"), bytes).unwrap();
+        let image = NewBlock {
+            kind: BlockKind::Image,
+            ..nb(block, "")
+        };
+        let target = BlockOp::SetTarget {
+            id: block.into(),
+            target: Some(id.clone()),
+        };
+        a.vault().apply(page.clone(), vec![ins(None, image), target]).unwrap();
+        id
+    });
+    let [bad, good] = images;
+    // The bytes no longer match the id, so the hub refuses them.
+    let file = PathBuf::from(a.vault().attachment_path(bad.clone()).unwrap());
+    let original = fs::read(&file).unwrap();
+    fs::write(&file, b"junk").unwrap();
+
+    let r = a.sync_once().unwrap();
+    assert_eq!(r.blobs_sent, 1, "{r:?}");
+    assert_eq!(r.failed_attachments.len(), 1, "{r:?}");
+    assert_eq!(r.failed_attachments[0].attachment, bad);
+    // The hub does not have it, so the other device cannot fetch it either.
+    b.sync_once().unwrap();
+    assert_eq!(b.fetch_missing_attachments().unwrap(), 1);
+    assert!(b.vault().attachment_path(good).is_ok());
+    assert_eq!(b.sync_once().unwrap().failed_attachments[0].attachment, bad);
+
+    fs::write(&file, original).unwrap();
+    // Waiting for its delay, and still named.
+    let r = a.sync_once().unwrap();
+    assert_eq!((r.blobs_sent, r.failed_attachments.len()), (0, 1), "{r:?}");
+    a.retry_failed_now();
+    let r = a.sync_once().unwrap();
+    assert!(r.blobs_sent == 1 && r.failed_attachments.is_empty(), "{r:?}");
+    b.retry_failed_now();
+    assert_eq!(b.fetch_missing_attachments().unwrap(), 1);
+    assert!(b.sync_once().unwrap().failed_attachments.is_empty());
 }

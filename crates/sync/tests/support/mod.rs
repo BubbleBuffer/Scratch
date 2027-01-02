@@ -12,7 +12,7 @@ use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -79,6 +79,9 @@ pub struct Shim {
     /// Drop the purge-device header from requests: the hub sees a client
     /// that does not ask for device ids (a capability-off v2 peer).
     pub hide_device_request: Arc<AtomicBool>,
+    /// Answer every `/push` with this status instead of the hub (0: off): a
+    /// hub that fails as a whole.
+    pub fail_push: Arc<AtomicU16>,
 }
 
 pub struct Proxy {
@@ -202,6 +205,14 @@ fn relay(
     let mut from = BufReader::new(client.try_clone()?);
     let (start, headers, body) = read_message(&mut from)?;
     let path = start.split_whitespace().nth(1).unwrap_or("").to_string();
+    let fail = shim.fail_push.load(Ordering::SeqCst);
+    if fail != 0 && path == "/push" {
+        let mut client = client;
+        return client.write_all(
+            format!("HTTP/1.1 {fail} Failing\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .as_bytes(),
+        );
+    }
     let hide = shim.hide_capability.load(Ordering::SeqCst);
     let hide_device_req = shim.hide_device_request.load(Ordering::SeqCst);
     let hub_headers: Vec<(String, String)> = headers

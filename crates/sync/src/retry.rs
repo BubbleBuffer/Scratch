@@ -18,6 +18,10 @@ impl Retry {
         self.at = Some(Instant::now() + FIRST * (1 << (self.attempts - 1).min(6)));
     }
 
+    pub fn attempts(&self) -> u32 {
+        self.attempts
+    }
+
     pub fn due(&self) -> bool {
         self.at.is_none_or(|at| Instant::now() >= at)
     }
