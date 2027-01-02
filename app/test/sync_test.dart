@@ -39,6 +39,7 @@ void main() {
       final sync = tv.app.sync;
       await real(tester, () => sync.startHub('0.0.0.0:0'));
       await settle(tester);
+      expect(key('sync-indicator'), findsNothing, reason: 'no device is paired yet');
 
       await tapAndSettle(tester, key('sidebar-settings'));
       // Devices are part of the "Sync and devices" page, below the sync part.
@@ -82,6 +83,13 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
       expect(key('settings-nav-sync'), findsNothing);
+      // A hub with a paired device and no client of its own.
+      expect(find.text('Hub on'), findsOneWidget);
+      expect(find.text('Synced'), findsNothing);
+      await tapAndSettle(tester, key('sync-indicator'));
+      expect(find.textContaining('Serving this vault on'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
       await real(tester, () => other.vault.renamePage(tv.pages['Budget']!, 'Budget 2027'));
       await real(tester, () => other.client!.syncOnce());
       await settleUntil(tester, () => find.text('Budget 2027').evaluate().isNotEmpty);

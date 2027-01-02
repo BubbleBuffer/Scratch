@@ -1,5 +1,5 @@
 // The sync indicator in the top bar: a cloud icon (and on desktop a short
-// label) for synced, syncing, offline and error. Tapping it shows the
+// label) for synced, syncing, offline, error and a serving hub. Tapping it shows the
 // details (hub, last sync, the error) with "Sync now" and "Sync settings".
 // Hidden while sync is off.
 
@@ -16,6 +16,7 @@ import 'sync_icons.dart';
 String phaseLabel(SyncPhase p) => switch (p) {
       SyncPhase.off => 'Sync off',
       SyncPhase.synced => 'Synced',
+      SyncPhase.hubOn => 'Hub on',
       SyncPhase.syncing => 'Syncing…',
       SyncPhase.offline => 'Offline',
       SyncPhase.error => 'Sync error',
@@ -24,6 +25,7 @@ String phaseLabel(SyncPhase p) => switch (p) {
 SyncIco phaseIcon(SyncPhase p) => switch (p) {
       SyncPhase.off => SyncIco.cloud,
       SyncPhase.synced => SyncIco.cloudCheck,
+      SyncPhase.hubOn => SyncIco.cloud,
       SyncPhase.syncing => SyncIco.cloudSync,
       SyncPhase.offline => SyncIco.cloudOff,
       SyncPhase.error => SyncIco.cloudAlert,
